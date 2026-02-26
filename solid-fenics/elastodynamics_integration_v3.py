@@ -68,18 +68,27 @@ a_old = Function(V)
 zero = Constant((0.0,0.0,0.0))
 bc = DirichletBC(V, zero, left)
 
+#strain tensor
 def sigma(r):
     return 2.0*mu*sym(grad(r)) + lmbda*tr(sym(grad(r)))*Identity(len(r))
 
+
+#mass form
 def m(u, u_):
     return rho*inner(u, u_)*dx
 
+
+#elastic stiffness form
 def k(u, u_):
     return inner(sigma(u), sym(grad(u_)))*dx
 
+
+#damping
 def c(u, u_):
     return eta_m*m(u, u_) + eta_k*k(u, u_)
 
+
+#work energy form
 def Wext(u_):
     return dot(u_, t_aero) * ds_aero(5)
 
@@ -208,6 +217,7 @@ for i in range(Nsteps):
     if line == "":
         raise RuntimeError("Coupling server disconnected while sending force data")
     data = json.loads(line)
+    #what is force here?? need to take a look at the .json files being written
     forces = np.array(data["force"])
     if not np.isfinite(forces).all():
         raise RuntimeError(f"Non-finite force data at solid step {i+1}")
@@ -215,6 +225,8 @@ for i in range(Nsteps):
     if forces_prev is None:
         forces_eff = forces.copy()
     else:
+        #doubtful if this is the way we interpolate forces for generalized alpha method???
+        #or what is this then?
         forces_eff = force_relax*forces + (1.0-force_relax)*forces_prev
     forces_prev = forces_eff.copy()
 
@@ -241,6 +253,7 @@ for i in range(Nsteps):
     u_tip[i+1] = u(0.05,1.0,0.0)[1]
 
     # Send geometry for the next fluid step (not needed after final force)
+    # need to check message passing and all the .json files and verify
     if i < Nsteps - 1:
         m_panels = len(forces_eff)
         u_cp = []
