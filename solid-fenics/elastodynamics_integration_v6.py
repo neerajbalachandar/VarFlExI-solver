@@ -1,4 +1,4 @@
-# Airfoil geometry with the new meshing and mapping and features chordwise and spanwise discretization
+# Airfoil geometry with the new meshing and mapping and features chordwise and spanwise discretization and geometry superimposed
 
 from dolfin import *
 import numpy as np
@@ -29,7 +29,8 @@ n_span_comm = 100
 n_chord_comm = 5
 m_panels_comm = n_span_comm * n_chord_comm
 eta_span_comm = np.linspace(0.0, 1.0, n_span_comm)
-eta_chord_comm = np.linspace(0.0, 1.0, n_chord_comm)
+eta_chord_edges = np.linspace(0.0, 1.0, n_chord_comm + 1)
+eta_chord_comm = eta_chord_edges[:-1] + 0.75 * (eta_chord_edges[1:] - eta_chord_edges[:-1])
 
 
 def chord_at(y_val):
@@ -105,7 +106,7 @@ Vsig = TensorFunctionSpace(mesh, "DG", 0)
 
 t_aero = Function(Vt, name="AerodynamicTraction")
 
-E = 10000.0
+E = 1000.0
 nu = 0.2
 mu = Constant(E/(2.0*(1.0+nu)))
 lmbda = Constant(E*nu/((1.0+nu)*(1.0-2.0*nu)))
