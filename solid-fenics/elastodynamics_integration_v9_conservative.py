@@ -1,5 +1,5 @@
-# Airfoil geometry with the new meshing and mapping and features chordwise and spanwise discretization and geometry superimposed, along with better and correct particle shedding
-# along with shedding stabilised fluid - v6, work conservation, AOA 20deg
+# Airfoil geometry with chordwise/spanwise coupling, work-conservative transfer,
+# and SI-unit parameterization.
 from dolfin import *
 import numpy as np
 import matplotlib.pyplot as plt
@@ -11,33 +11,44 @@ from scipy.spatial import cKDTree
 parameters["form_compiler"]["cpp_optimize"] = True
 parameters["form_compiler"]["optimize"] = True
 
-T = 4.0
-Nsteps = 200
+T = 4.0                     # s
+Nsteps = 400
 dt_value = T/Nsteps
 dt = Constant(dt_value)
 
-span = 1.0
-root_chord = 0.12
-tip_chord = 0.08
+span = 1.0                  # m
+root_chord = 0.12           # m
+tip_chord = 0.12            # m
 thickness_ratio = 0.12
 leading_edge_sweep = 0.0
 
 # Speed-tuned mesh for interactive coupled runs.
-nx, ny, nz = 24, 120, 6
-mesh = BoxMesh(Point(0.0, 0.0, -0.5), Point(1.0, span, 0.5), nx, ny, nz)
-span_strips = 200
-# Must match fluid-side panel count (fluid-rvpm/fluid_explicit_vpm.jl with n=50 -> m=100)
+nx, ny, nz = 12, 120, 6
+
+mesh = BoxMesh(Point(0.0, 0.0, -1.5e-3), Point(1.0, span, 1.5e-3), nx, ny, nz)
+# span_strips = 200
+
+# Match fluid panels - rectangular meshes, projected meshes
 n_span = 80
-n_chord = 12
+n_chord = 8
+
+
+# Solid sends geometry with n_span, n_chord, eta_span, eta_chordas flattened 1D arrays, two for locating and two for parametrizing
 m_panels_comm = n_span * n_chord
 eta_span_comm = np.linspace(0.0, 1.0, n_span)
+
+# expand...
 eta_chord_edges = np.linspace(0.0, 1.0, n_chord + 1)
 eta_chord_comm = eta_chord_edges[:-1] + 0.75 * (eta_chord_edges[1:] - eta_chord_edges[:-1])
 
 # Conservative coupling controls
-work_conservative_mode = True
-rbf_epsilon = 0.06
-aoa_deg = 20.0
+work_conservative_mode = True # Can we use both at once, relaxation and conservation?
+rbf_epsilon = 1.0 # shape parameter of local Gaussian RBF for conservative mapping - was 0.06
+aoa_deg = 8.0 # deg
+
+# Work-conservation convergence test
+work_rel_tol = 1.0e-3
+work_conv_window = 10
 
 
 def chord_at(y_val):
@@ -50,6 +61,7 @@ def x_leading_edge_at(y_val):
     return leading_edge_sweep * eta
 
 
+# So if we are extending to anti-symmetric airfoils, how can we do it?
 def naca_half_thickness(xi):
     xi_clip = min(max(xi, 0.0), 1.0)
     return 5.0 * thickness_ratio * (
@@ -61,6 +73,7 @@ def naca_half_thickness(xi):
     )
 
 
+# Projecting the cuboidal mesh to the airfoil
 coords = mesh.coordinates()
 min_half_t = 0.10 * root_chord * thickness_ratio / nz
 for i in range(coords.shape[0]):
@@ -75,37 +88,43 @@ for i in range(coords.shape[0]):
     coords[i, 0] = x_le + xi * chord
     coords[i, 2] = zeta * half_t
 
+# Left and right boundaries defined. Here, in this function x = [x,y,z]
 def left(x, on_boundary):
     return near(x[1], 0.) and on_boundary
 
 def right(x, on_boundary):
-    return near(x[1], 1.) and on_boundary
+    return near(x[1], span) and on_boundary
 
+# integer tags for 2D facets of 3D mesh, are used to define ds_aero and integrate only on that boundary
+# Marker-based traction path - inbuilt Fenics
 facet_markers = MeshFunction("size_t", mesh, mesh.topology().dim() - 1)
 facet_markers.set_all(0)
 
+# y is handled using binning/projection, so every node gets assigned to a span bin directly
+# Geometric tolerances used to decide whether a mesh node is “close enough” to your aerodynamic surface/panel target locations, for x and z
 panel_tol_x = 0.75 * (root_chord / nx)
 panel_tol_z = 1.25 * (root_chord * thickness_ratio / nz)
 
+# AeroSurface is a subdomain wherever you want to give the aeroforce
 class AeroSurface(SubDomain):
     def inside(self, X, on_boundary):
         if not on_boundary:
             return False
-        y_val = X[1]
-        chord = chord_at(y_val)
+        y_val = X[1] 
+        chord = chord_at(y_val) # chord length at given y_val
         if chord <= 0.0:
             return False
         x_le = x_leading_edge_at(y_val)
         xi = (X[0] - x_le) / chord
-        if xi < -0.02 or xi > 1.02:
+        if xi < -0.02 or xi > 1.02: # 0.02 tolerance, why is panel_tol_x not used here?
             return False
         z_surf = chord * naca_half_thickness(xi)
         return abs(abs(X[2]) - z_surf) <= panel_tol_z
 
 aero_surface = AeroSurface()
-aero_surface.mark(facet_markers, 5)
+aero_surface.mark(facet_markers, 5) # All the facets (2D grid) surrounding the boundary are marked 5 - basically the surfaces of the airfoil
 
-ds_aero = Measure("ds", domain=mesh, subdomain_data=facet_markers)
+ds_aero = Measure("ds", domain=mesh, subdomain_data=facet_markers) # In Wext, only that boundary gets aerodynamic traction contribution.
 
 V = VectorFunctionSpace(mesh, "CG", 1)
 Vt = VectorFunctionSpace(mesh, "CG", 1)
@@ -113,18 +132,25 @@ Vsig = TensorFunctionSpace(mesh, "DG", 0)
 
 t_aero = Function(Vt, name="AerodynamicTraction")
 
-E = 10000.0
-nu = 0.2
+# Problem Defn (SI)
+E = 6.8e10
+nu = 0.35
 mu = Constant(E/(2.0*(1.0+nu)))
 lmbda = Constant(E*nu/((1.0+nu)*(1.0-2.0*nu)))
-rho = Constant(1.0)
-eta_m = Constant(0.5)
-eta_k = Constant(0.5)
+rho_s = 1600.0               # kg/m^3
+rho = Constant(rho_s)
+eta_m = Constant(0.8)        # 1/s (Rayleigh mass coefficient)
+eta_k = Constant(1.0e-4)     # s   (Rayleigh stiffness coefficient)
 
-alpha_m = Constant(0.2)
-alpha_f = Constant(0.4)
+alpha_m = Constant(0.10)
+alpha_f = Constant(0.20)
 gamma = Constant(0.5+alpha_f-alpha_m)
 beta = Constant((gamma+0.5)**2/4.)
+
+print(
+    f"SI setup (solid): span={span} m, c_root={root_chord} m, c_tip={tip_chord} m, "
+    f"E={E:.3e} Pa, rho_s={rho_s} kg/m^3, AoA={aoa_deg} deg"
+)
 
 du = TrialFunction(V)
 u_ = TestFunction(V)
@@ -134,27 +160,24 @@ v_old = Function(V)
 a_old = Function(V)
 
 zero = Constant((0.0,0.0,0.0))
-bc = DirichletBC(V, zero, left)
+bc = DirichletBC(V, zero, left) # BC defined on the left boundary
 
+# Linear model, needs to be changed ---------------------------------------------------HIGH PRIORITY--------------------------------------------------------------
 #strain tensor
 def sigma(r):
     return 2.0*mu*sym(grad(r)) + lmbda*tr(sym(grad(r)))*Identity(len(r))
-
 
 #mass form
 def m(u, u_):
     return rho*inner(u, u_)*dx
 
-
 #elastic stiffness form
 def k(u, u_):
     return inner(sigma(u), sym(grad(u_)))*dx
 
-
 #damping
 def c(u, u_):
     return eta_m*m(u, u_) + eta_k*k(u, u_)
-
 
 #work energy form
 def Wext(u_):
@@ -202,6 +225,8 @@ res = m(avg(a_old, a_new, alpha_m), u_) \
     + k(avg(u_old, du, alpha_f), u_) \
     - Wext(u_)
 
+# See printing residuals --------------------------
+
 a_form = lhs(res)
 L_form = rhs(res)
 
@@ -209,11 +234,13 @@ K, _ = assemble_system(a_form, L_form, bc)
 solver = LUSolver(K, "mumps")
 solver.parameters["symmetric"] = True
 
+# What is this? and should we try printing it?
 panel_node_cache = {}
 coupling_node_cache = {}
-max_abs_force_component = 1.0e6
+max_abs_force_component = 5.0e3
 
 
+# Ensuring parametric eta works fine \in [0,1], and normalization - Returns eta as 1D array
 def as_eta_array(values, n):
     if values is None:
         return np.linspace(0.0, 1.0, n)
@@ -226,8 +253,10 @@ def as_eta_array(values, n):
         if arr[-1] > 0.0:
             arr = arr / arr[-1]
     return arr
+# Isn't it already normalised? What advantage is giving?
 
 
+# 
 def interp_profile(x_src, vals_src, x_dst):
     x_src = np.asarray(x_src, dtype=float).reshape(-1)
     vals_src = np.asarray(vals_src, dtype=float)
@@ -374,7 +403,7 @@ def update_aero_traction(t_aero, forces, n_span, n_chord, eta_chord):
             continue
         fx, fy, fz = forces[panel_idx]
         i_span = panel_idx // n_chord
-        j_chord = panel_idx % n_chord
+        j_chord = panel_idx % n_chordnbr_ids, nbr_
 
         y_mid = (i_span + 0.5) * span / n_span
         c_mid = chord_at(y_mid)
@@ -458,9 +487,13 @@ def parse_force_payload(data, n_span_out, n_chord_out, eta_span_out, eta_chord_o
     return forces, False
 
 def get_aero_surface_node_ids():
+    '''We are using the logic of "inside" fn defn from AeroSurface class, where the cells which have global coordinates
+    taken from tabulate.dof, are checked if they are inside the boundary and then appended to the sorted 
+    array called "aero_node_ids", as the internal numbering of the dofs are not in order of the mesh'''
     Vscalar = Vt.sub(0).collapse()
     coords = Vscalar.tabulate_dof_coordinates().reshape((-1, 3))
     ids = []
+
     for i_node, X in enumerate(coords):
         y_val = X[1]
         chord = chord_at(y_val)
@@ -477,6 +510,8 @@ def get_aero_surface_node_ids():
     return np.array(sorted(set(ids)), dtype=np.int64), coords
 
 def extract_coupling_node_indices(n_span, n_chord, eta_chord, coords):
+    '''Use KD trees for linking the coordinates of the nodes at the surface
+    written as outer_surface_coords (global vertices) to the control point locations obtained from eta_coord'''
     eta_chord = as_eta_array(eta_chord, n_chord)
     tree = cKDTree(coords)
     targets = []
@@ -494,6 +529,8 @@ def extract_coupling_node_indices(n_span, n_chord, eta_chord, coords):
     ids = idx.astype(np.int64).tolist()
     return np.asarray(ids, dtype=np.int64)
 
+# Is this for the continuous distribution of forces mapped in the solid solver 
+# from the fluid solver using RBFs
 def build_local_rbf_map(fluid_points, solid_points, epsilon, n_neighbors=32):
     fluid_points = np.asarray(fluid_points, dtype=float)
     solid_points = np.asarray(solid_points, dtype=float)
@@ -518,6 +555,7 @@ def build_local_rbf_map(fluid_points, solid_points, epsilon, n_neighbors=32):
     row_sum = np.maximum(row_sum, 1e-16)
     nbr_w /= row_sum
     return nbr_ids, nbr_w
+
 
 def map_displacements_to_fluid(u_nodes, nbr_ids, nbr_w):
     n_f, k = nbr_ids.shape
@@ -581,8 +619,8 @@ def local_project(v, V, u=None):
     else:
         solver.solve_local_rhs(u)
 
-sig = Function(Vsig, name="sigma")
-#change after this run
+sig = Function(Vsig, name="sigma") # Stress output field
+
 out_dir = "../results"
 os.makedirs(out_dir, exist_ok=True)
 xdmf_path = os.path.join(out_dir, "elastodynamics-results.xdmf")
@@ -601,9 +639,13 @@ print(f"Configured AoA metadata: {aoa_deg} deg")
 
 # Communication discretization (must match fluid panel count)
 print("Building interface node sets...")
-aero_node_ids, scalar_coords = get_aero_surface_node_ids()
-cp_node_ids = extract_coupling_node_indices(n_span, n_chord, eta_chord_comm, scalar_coords)
-cp_nodes = scalar_coords[cp_node_ids, :]
+
+# Vertices of the cells in the surface
+aero_node_ids, outer_surface_coords = get_aero_surface_node_ids()
+# Control point of the cells in the surface linked to the nearest node
+cp_node_ids = extract_coupling_node_indices(n_span, n_chord, eta_chord_comm, outer_surface_coords)
+
+cp_nodes = outer_surface_coords[cp_node_ids, :]
 np.savetxt(os.path.join(out_dir, "coupling_nodes.csv"), cp_nodes, delimiter=",", header="x,y,z", comments="")
 print(f"Interface nodes ready: aero={len(aero_node_ids)}, coupling={len(cp_node_ids)}")
 
@@ -611,19 +653,26 @@ print(f"Interface nodes ready: aero={len(aero_node_ids)}, coupling={len(cp_node_
 # fluid panel displacements u_f = G * u_s_nodes
 # solid nodal forces      F_s = G^T * F_f
 interface_node_ids = aero_node_ids
-interface_coords = scalar_coords[interface_node_ids, :]
+interface_coords = outer_surface_coords[interface_node_ids, :]
 print("Building local RBF transfer map...")
+# Fluid points are coordinates of control points in the fluid, interface coords being the global coordinates of the nodes
+# in the solid domain, both are used for the rbf map wherein the relation is established as k neighbours for 
+# finding the nbr ids and coordinates
 nbr_ids, nbr_w = build_local_rbf_map(cp_nodes, interface_coords, rbf_epsilon, n_neighbors=16)
 print(f"Conservative mapping: {cp_nodes.shape[0]} fluid points <- {interface_coords.shape[0]} solid interface nodes")
 
-# Explicit operators used in paper-style formulation:
+# Explicit operators:
 #   u_f = T_u u_s
 #   F_s = T_f F_f, with T_f = S^{-1} T_u^T A
 # Here aerodynamic payload is panel-total force, so A = I.
 A_diag = np.ones((cp_nodes.shape[0],), dtype=float)
+# How is the S calculated?
 S_lumped = compute_S_lumped(len(interface_node_ids), nbr_ids, nbr_w, A_diag)
 print(f"Operator setup: A=I ({len(A_diag)} dofs), S_lumped min/max = {S_lumped.min():.3e}/{S_lumped.max():.3e}")
 
+# Dof indices of displacement in x,y,z directions as in the solid solver
+# To read/write nodal vectors per component (for mapping and force insertion),
+# code needs exact index lists for each component.
 dofs_u_x = np.asarray(V.sub(0).dofmap().dofs(), dtype=np.int64)
 dofs_u_y = np.asarray(V.sub(1).dofmap().dofs(), dtype=np.int64)
 dofs_u_z = np.asarray(V.sub(2).dofmap().dofs(), dtype=np.int64)
@@ -649,9 +698,12 @@ print("Initial geometry sent.")
 time = np.linspace(0, T, Nsteps+1)
 u_tip = np.zeros((Nsteps+1,))
 energies = np.zeros((Nsteps+1,4))
-E_damp = 0
-force_relax = 1.0 if work_conservative_mode else 0.20
+E_damp = 0.5 # Damping increased from 0
+force_relax = 1.0 if work_conservative_mode else 0.20 # What is the way around for conservative work using relaxation?
 forces_prev = None
+work_rel_errors = np.full((Nsteps,), np.nan, dtype=float)
+work_Wf = np.full((Nsteps,), np.nan, dtype=float)
+work_Ws = np.full((Nsteps,), np.nan, dtype=float)
 
 for i in range(Nsteps):
     print(f"Solid step {i+1}/{Nsteps}: waiting for force...")
@@ -700,6 +752,9 @@ for i in range(Nsteps):
         Wf = float(np.sum(u_cp_prev * (forces_eff * A_diag[:, None])))
         Ws = float(np.sum(u_nodes_prev * (Fs_coeff * S_lumped[:, None])))
         rel_work_err = abs(Wf - Ws) / max(abs(Wf), abs(Ws), 1e-16)
+        work_rel_errors[i] = rel_work_err
+        work_Wf[i] = Wf
+        work_Ws[i] = Ws
         if i == 0 or (i + 1) % 20 == 0:
             print(f"Work audit step {i+1}: Wf={Wf:.6e}, Ws={Ws:.6e}, rel_err={rel_work_err:.3e}")
     else:
@@ -770,6 +825,36 @@ sock_file.close()
 sock.close()
 print("Solid solver finished.")
 print(f"Solid field outputs: {xdmf_path}")
+
+if work_conservative_mode:
+    valid = np.isfinite(work_rel_errors)
+    if np.any(valid):
+        errs = work_rel_errors[valid]
+        i_last = np.where(valid)[0][-1]
+        final_err = float(errs[-1])
+        max_err = float(np.max(errs))
+        mean_err = float(np.mean(errs))
+        w = min(work_conv_window, len(errs))
+        tail = errs[-w:]
+        tail_max = float(np.max(tail))
+        tail_mean = float(np.mean(tail))
+        conserved = tail_max <= work_rel_tol
+
+        print(
+            "Work conservation summary: "
+            f"final={final_err:.3e}, mean={mean_err:.3e}, max={max_err:.3e}, "
+            f"tail({w}) mean={tail_mean:.3e}, tail({w}) max={tail_max:.3e}, "
+            f"tol={work_rel_tol:.1e}"
+        )
+        if conserved:
+            print(f"Work conservation converged over last {w} steps.")
+        else:
+            print(
+                f"WARNING: Work conservation NOT converged over last {w} steps "
+                f"(tail max {tail_max:.3e} > tol {work_rel_tol:.1e})."
+            )
+    else:
+        print("WARNING: No valid work-audit samples were collected.")
 
 plt.figure()
 plt.plot(time,u_tip)

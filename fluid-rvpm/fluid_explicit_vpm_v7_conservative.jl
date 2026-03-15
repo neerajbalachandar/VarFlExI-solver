@@ -78,25 +78,16 @@ function vlm.VLMSolver._V_Ainf_out(A::Vector{<:vlm.VLMSolver.FWrap},
 end
 
 
-
-
-
-
-
-
-
-
-
 #------------------------------------------------------MAIN----------------------------------------------------
 # SIMULATION PARAMETERS
-AOA             = 20.0
-magVinf         = 10
-rho             = 0.10
+AOA             = 8.0
+magVinf         = 50
+rho             = 1.0
 
 # Match solid geometry (cantilever wing: y in [0, span])
 span            = 1.0
 root_chord      = 0.12
-tip_chord       = 0.08
+tip_chord       = 0.12
 leading_edge_sweep = 0.0
 
 b               = span
@@ -115,7 +106,7 @@ dt              = ttot/nsteps
 
 # VPM parameters
 # FLOWUnsteady expects integer particle release count per step.
-p_per_step      = 1
+p_per_step      = 2
 lambda_vpm      = 2.0
 sigma_vpm_overwrite = lambda_vpm * magVinf * dt / p_per_step
 sigma_vlm_solver = -1
@@ -125,17 +116,20 @@ unsteady_shedcrit = 0.01
 vlm_rlx          = 0.35
 
 # Coupling stabilization (numerical damping)
-geom_relax       = 0.20           # 0<geom_relax<=1; lower is more damping
-force_relax      = 0.20           # 0<force_relax<=1
+geom_relax       = 1.0           # 0<geom_relax<=1; lower is more damping
+force_relax      = 1.0           # 0<force_relax<=1
 max_abs_disp     = 0.01*b         # clamp incoming displacement magnitude
+
+# Run the simulation once without capping
 max_abs_force    = 1.0e6          # clamp outgoing per-panel force component
 max_abs_gamma    = 1.0e4          # cap pathological circulation spikes
+
 disp_scale_x     = 1.00           # debug alignment: apply full displacement
 disp_scale_y     = 1.00           # debug alignment: apply full displacement
 disp_scale_z     = 1.00           # full normal update
 
 # 2D coupling grid (span x chord) used for socket data exchange
-n_chord     = 12
+n_chord     = 8
 eta_chord_edges  = collect(range(0.0, 1.0; length=n_chord+1))
 eta_chord_cp     = [(eta_chord_edges[j] + 0.75*(eta_chord_edges[j+1]-eta_chord_edges[j]))
                      for j in 1:n_chord]
@@ -146,10 +140,9 @@ eta_chord_vortex = [(eta_chord_edges[j] + 0.25*(eta_chord_edges[j+1]-eta_chord_e
 eta_chord_le     = [eta_chord_edges[j] for j in 1:n_chord]
 eta_chord_te     = [eta_chord_edges[j+1] for j in 1:n_chord]
 
+# If needed switch to tilting the geometry - based on solid solver
 Vinf(X,t) = magVinf*[cosd(AOA), 0.0, sind(AOA)]
 
-
-# Primary Question - why do we have a geometry definition here? if the solid fenics has a geom use the same, why confuse?
 # GEOMETRY
 println("Initializing geometry...")
 
@@ -167,6 +160,7 @@ function make_cantilever_template(span, c_root, c_tip, x_tip, z_tip, twist_root,
     return wing
 end
 
+# chordwise discretization
 function split_wing_chordwise(wing_base, eta_edges::Vector{Float64})
     nrows = length(eta_edges) - 1
     rows = Vector{typeof(wing_base)}(undef, nrows)
@@ -248,6 +242,8 @@ save_path = normpath(joinpath(@__DIR__, "..", "results", "fluid"))
 run_name = "fluid_explicit_vpm_v7_conservative"
 mkpath(save_path)
 
+# Shedding of vortex particles and dissipation is periodic. why?
+
 # Maximum number of particles (must be Int for FLOWVPM.ParticleField constructor)
 max_particles = Int((nsteps+1) * (vlm.get_m(vehicle.vlm_system) * (p_per_step+1) + p_per_step))
 
@@ -294,6 +290,11 @@ vpm_fmm_settings = vpm.FMM(
     min_ncrit=3
 )
 
+
+
+
+
+
 # GEOMETRY UPDATE
 function update_geometry_absolute(wing, wing_ref, u_cp, u_vortex, u_le, u_te)
 
@@ -334,7 +335,8 @@ function update_geometry_absolute(wing, wing_ref, u_cp, u_vortex, u_le, u_te)
     end
 
     # Rebuild horseshoes next call without clearing wing.sol["Gamma"].
-    wing._HSs = nothing
+    # Is this the reason for the periodic gaps between horseshoes - between different displacement acceptance from solid
+    # wing._HSs = nothing
 end
 
 function read_json_line(sock::TCPSocket, tag::String)
@@ -354,6 +356,8 @@ function read_json_line(sock::TCPSocket, tag::String)
 end
 
 uniform_eta(n::Int) = n <= 1 ? [0.0] : collect(range(0.0, 1.0; length=n))
+
+
 
 function interp_profile(eta_src::Vector{Float64}, vals::Matrix{Float64}, eta::Float64)
     n = length(eta_src)
