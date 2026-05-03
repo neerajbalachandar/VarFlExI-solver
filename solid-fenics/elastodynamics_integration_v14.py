@@ -10,8 +10,8 @@ parameters["form_compiler"]["cpp_optimize"] = True
 parameters["form_compiler"]["optimize"] = True
 
 
-T = float(os.getenv("COUPLING_TTOT", "10.0"))
-Nsteps = int(os.getenv("COUPLING_NSTEPS", "2000"))
+T = float(os.getenv("COUPLING_TTOT", "5.0"))
+Nsteps = int(os.getenv("COUPLING_NSTEPS", "1000"))
 dt_value = T / Nsteps
 dt = Constant(dt_value)
 
