@@ -1094,7 +1094,19 @@ for i_step in range(Nsteps):
             converged = True
             break
         linear_solver.solve(A, dq_newton.vector(), b)
+
+        print(
+            "dq norm =",
+            dq_newton.vector().norm("l2")
+        )
+        
         q.vector().axpy(1.0, dq_newton.vector())
+
+        print(
+            "q norm =",
+            q.vector().norm("l2")
+        )
+        
         q.vector().apply("insert")
 
         print(
@@ -1103,7 +1115,7 @@ for i_step in range(Nsteps):
             f"Residual = {r_norm:.6e}"
         )
 
-        
+
     if not converged:
         raise RuntimeError(
             f"Newton failed at solid step {i_step + 1}: "
