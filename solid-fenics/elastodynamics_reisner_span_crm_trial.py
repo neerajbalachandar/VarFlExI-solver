@@ -827,8 +827,8 @@ def build_common_refinement_operator(mesh_obj, trial_space, eta_span_vals):
     C = np.zeros((ndofs, n_panels), dtype=float)
 
     bary_rule, bary_weights = triangle_quadrature_rule()
-    cells = list(cells(mesh_obj))
-    for cell in cells:
+    mesh_cells = list(cells(mesh_obj))
+    for cell in mesh_cells:
         cell_index = cell.index()
         vert_ids = cell.entities(0)
         tri = mesh_obj.coordinates()[vert_ids, :2]
