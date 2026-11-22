@@ -62,7 +62,6 @@ function rungekutta3_with_state_source(pfield, dt, source!;
         source_norm_sq = 0.0
         circulation_source_norm_sq = 0.0
         core_source_norm_sq = 0.0
-        source_values = Any[]
         for i in 1:vpm.get_np(pf)
             particle = vpm.get_particle(pf, i)
             if vpm.is_static(particle)
@@ -76,10 +75,6 @@ function rungekutta3_with_state_source(pfield, dt, source!;
             all(isfinite, source.circulation) || error("MMS circulation source returned non-finite values")
             isfinite(source.core) || error("MMS core source returned a non-finite value")
             stage_sources[i] = source
-            push!(source_values, Dict("particle_slot"=>i,
-                "position"=>Float64.(source.position),
-                "circulation"=>Float64.(source.circulation),
-                "core"=>Float64(source.core)))
             source_norm_sq += sum(abs2, source.position)
             circulation_source_norm_sq += sum(abs2, source.circulation)
             core_source_norm_sq += abs2(source.core)
@@ -90,7 +85,6 @@ function rungekutta3_with_state_source(pfield, dt, source!;
             position_source_l2_norm=sqrt(source_norm_sq),
             circulation_source_l2_norm=sqrt(circulation_source_norm_sq),
             core_source_l2_norm=sqrt(core_source_norm_sq),
-            source_values=source_values,
         ))
         return nothing
     end

@@ -8,39 +8,37 @@ using Dates
 using Statistics
 
 include(joinpath(@__DIR__, "src", "force_utils.jl"))
+# F2: structural geometry is applied after FLOWUnsteady's prev-state snapshot,
+# so that Vkin = -(X^{n+1}-X^n)/dt reaches the no-penetration condition.
+include(joinpath(@__DIR__, "src", "kinematic_hook.jl"))
+
+env_flag(name, default) = lowercase(strip(get(ENV, name, default))) in ("1", "true", "yes", "on")
+
+# Heathcote, Wang & Gursul (2008) heave: kG = 2*pi*f*c/(2U) -> f = kG*U/(pi*c).
+# The same VALIDATION_KG is read by the validation solid (which imposes the
+# heave as its root Dirichlet condition); the fluid only reports it (F19).
+VALIDATION_KG = parse(Float64, get(ENV, "VALIDATION_KG", "1.82"))
+VALIDATION_HEAVE_AMP = parse(Float64, get(ENV, "VALIDATION_HEAVE_AMP", "0.175"))  # a_root/c
 
 function wing_maneuver(;
     disp_plot=true,
     vehicle_velocity::Real=0.30,
-    angle_of_attack::Real=0.0)
+    angle_of_attack::Real=0.0,
+    chord::Real=0.1)
 
-    chord = 0.1
-
-    kG = 1.90
+    kG = VALIDATION_KG
 
     freq = kG * vehicle_velocity / (π * chord)
 
-    h_non_dim = 0.175
+    a_root = VALIDATION_HEAVE_AMP * chord
 
-    a_root = h_non_dim * chord
-
-    ω = 2π * freq
-
-    println("Validation frequency = $freq Hz")
+    println("Validation kG        = $kG")
+    println("Validation frequency = $freq Hz (heave imposed by the solid root BC)")
     println("Root amplitude       = $a_root m")
 
-    vehicle_velocity_func(t) = begin
-
-        t_phys = t * ttot
-
-        vz = -a_root * ω * cos(ω * t_phys)
-
-        [
-            vehicle_velocity,
-            0.0,
-            0.0 # no need for defining twice
-        ]
-    end
+    # The maneuver is inactive (Simulation Vref = 0): the free stream comes from
+    # Vinf and the heave comes from the solid geometry through the kinematic hook.
+    vehicle_velocity_func(t) = [vehicle_velocity, 0.0, 0.0]
 
     # No pitching rotation
     vehicle_angle_func(t) = [
@@ -68,8 +66,10 @@ function wing_maneuver(;
 end
 
 
-# Keep FLOWVLM robust against colinearity/typing edge cases.
-vlm.VLMSolver._regularize(true)
+# S13: FLOWVLM's core_rad = 1e-9 m^4 is added to |r1 x r2|^2. At this model scale
+# (c = 0.1 m, panel width 3.75 mm) that weakens the nearest trailing leg by ~4.8%.
+# Off by default (FLOWVLM default and the MMS path); FLUID_VLM_REGULARIZE=1 restores it.
+vlm.VLMSolver._regularize(env_flag("FLUID_VLM_REGULARIZE", "0"))
 
 function vlm.VLMSolver._V_AB(A::Vector{<:vlm.VLMSolver.FWrap}, B, C, gamma; ign_col::Bool=false)
     r0 = B - A
@@ -168,8 +168,25 @@ sigma_vlm_solver = -1
 sigma_vlm_surf = 0.005 * b
 shed_starting = true
 use_unsteady_shedding = true
-unsteady_shedcrit = 0.0
-vlm_rlx = 0.35
+# N1: FLOWUnsteady's VLM2VPM sheds trailing particles when crit <= 0 and the
+# spanwise (unsteady, dGamma) and starting particles only when crit > 0. It is
+# called twice per step (pre-solve with -1, post-solve with this value), so 0.0
+# shed the trailing wake twice and never shed dGamma (no Kelvin wake, no
+# Wagner/Theodorsen lag, ~10% lift loss). A tiny positive value sheds each once.
+unsteady_shedcrit = parse(Float64, get(ENV, "FLUID_UNSTEADY_SHEDCRIT", "1.0e-10"))
+if use_unsteady_shedding && unsteady_shedcrit <= 0
+    @warn "FLUID_UNSTEADY_SHEDCRIT=$(unsteady_shedcrit) <= 0: FLOWUnsteady re-sheds the " *
+          "trailing wake and never sheds the dGamma (Kelvin) wake. Only for reproducing legacy runs."
+end
+# Gamma under-relaxation: an IIR filter G_n = r G* + (1-r) G_{n-1}, with lag
+# atan((1-r) sin(w dt)/(1-(1-r) cos(w dt))) and gain r/|1-(1-r)e^{-i w dt}|.
+# -1 disables it. At the validation step (U dt/c = 0.015, kG 1.82, rigid
+# heave a/c = 0.175, wake-coupled, shedcrit 1e-10) r = -1 DIVERGES within ~30
+# steps (step-to-step sawtooth in Gamma); r = 0.85 ran 2 periods but with a
+# growing sawtooth (0.0072 vs 0.0042 at r = 0.7); r = 0.7 is stable with a lag
+# of 1.34 deg / gain 0.9991 at kG 1.82 (0.35, the old value: 5.77 deg / 0.992).
+# See review/changes_validation.md section 3.5.
+vlm_rlx = parse(Float64, get(ENV, "FLUID_VLM_RLX", "0.7"))
 shed_boundarylayer = lowercase(get(ENV, "FLUID_SHED_BOUNDARYLAYER", "false")) in ("1", "true", "yes")
 boundarylayer_prescribed_cd = parse(Float64, get(ENV, "FLUID_BOUNDARYLAYER_CD", "0.1"))
 boundarylayer_dipole_width = parse(Float64, get(ENV, "FLUID_BOUNDARYLAYER_D", "0.0"))
@@ -177,10 +194,42 @@ if shed_boundarylayer && boundarylayer_dipole_width <= 0
     error("FLUID_SHED_BOUNDARYLAYER requires FLUID_BOUNDARYLAYER_D > 0")
 end
 
-# Make a balance for this
+# Temporal relaxations are first-order IIR filters in this non-iterated
+# (explicit) coupling: they only add lag and amplitude loss, they do not make
+# the coupling more accurate. Default 1.0 (off); see review/changes_validation.md.
+geom_relax = parse(Float64, get(ENV, "FLUID_GEOM_RELAX", "1.0"))
+force_relax = parse(Float64, get(ENV, "FLUID_FORCE_RELAX", "1.0"))
+(0 < geom_relax <= 1 && 0 < force_relax <= 1) ||
+    error("FLUID_GEOM_RELAX and FLUID_FORCE_RELAX must lie in (0, 1]")
 
-geom_relax = parse(Float64, get(ENV, "FLUID_GEOM_RELAX", "0.8"))
-force_relax = parse(Float64, get(ENV, "FLUID_FORCE_RELAX", "0.8"))
+# F2: apply the received structural geometry after FLOWUnsteady's snapshot of
+# the previous geometry (kinematic hook). 0 = legacy (immediate apply, Vkin = 0).
+defer_geometry = env_flag("FLUID_DEFER_GEOMETRY", "1")
+
+# F10: unsteady (dGamma/dt) force. FLOWUnsteady computes Funs = -rho*dGamma/dt*A*n
+# but does not add it to Ftot. "none" (default): KJ only; the non-circulatory
+# added mass is carried implicitly by the validation solid (SOLID_ADDED_MASS_FACTOR),
+# so adding Funs would double count it. "bernoulli": KJ - Funs (+rho dGamma/dt A n,
+# Katz & Plotkin 13.37 sign). "flowunsteady_legacy": KJ + Funs (the previous
+# repository add-back, opposite sign to unsteady Bernoulli).
+unsteady_force_model = lowercase(strip(get(ENV, "FLUID_UNSTEADY_FORCE_MODEL", "none")))
+unsteady_force_sign = unsteady_force_model == "none" ? 0.0 :
+                      unsteady_force_model == "bernoulli" ? -1.0 :
+                      unsteady_force_model == "flowunsteady_legacy" ? 1.0 :
+                      error("FLUID_UNSTEADY_FORCE_MODEL must be none, bernoulli or flowunsteady_legacy")
+
+# VPM settings for this low-speed water case.
+vpm_relaxation_name = lowercase(strip(get(ENV, "FLUID_VPM_RELAXATION", "corrected_pedrizzetti")))
+vpm_relaxation_scheme = vpm_relaxation_name == "corrected_pedrizzetti" ? vpm.correctedpedrizzetti :
+                        vpm_relaxation_name == "pedrizzetti" ? vpm.pedrizzetti :
+                        vpm_relaxation_name == "none" ? vpm.norelaxation :
+                        error("FLUID_VPM_RELAXATION must be corrected_pedrizzetti, pedrizzetti or none")
+fmm_relative_tolerance = parse(Float64, get(ENV, "FLUID_FMM_RTOL", "1.0e-3"))
+fmm_absolute_tolerance = parse(Float64, get(ENV, "FLUID_FMM_ATOL", "1.0e-6"))   # U = 0.3 m/s
+viscous_model = lowercase(strip(get(ENV, "FLUID_VISCOUS", "corespreading")))
+core_spreading_beta = parse(Float64, get(ENV, "FLUID_CORE_SPREADING_BETA", "1.5"))
+nsteps_save = parse(Int, get(ENV, "FLUID_NSTEPS_SAVE", "5"))
+max_particles_env = parse(Int, get(ENV, "FLUID_MAX_PARTICLES", "400000"))
 disp_scale_x = parse(Float64, get(ENV, "FLUID_DISP_SCALE_X", "1.0"))
 disp_scale_y = parse(Float64, get(ENV, "FLUID_DISP_SCALE_Y", "1.0"))
 disp_scale_z = parse(Float64, get(ENV, "FLUID_DISP_SCALE_Z", "1.0"))
@@ -259,6 +308,14 @@ println(
 )
 
 # -------------------------------- GEOMETRY ----------------------------------
+# (defined before first use; it was defined after its first call at the old
+# line 291, so the committed driver stopped with UndefVarError before running)
+function ensure_gamma!(wing, m)
+    if !haskey(wing.sol, "Gamma") || length(wing.sol["Gamma"]) != m
+        wing.sol["Gamma"] = zeros(m)
+    end
+end
+
 function chord_length_twist(xl, zl, xt, zt)
     dx = xt - xl
     dz = zt - zl
@@ -299,7 +356,8 @@ vehicle = uns.VLMVehicle(system; vlm_system=system, wake_system=system)
 maneuver = wing_maneuver(
     disp_plot=false,
     vehicle_velocity=magVinf,
-    angle_of_attack=AOA
+    angle_of_attack=AOA,
+    chord=root_chord
 )
 
 simulation = uns.Simulation(
@@ -308,12 +366,18 @@ simulation = uns.Simulation(
 )
 
 repo_root = normpath(joinpath(@__DIR__, ".."))
-save_path = normpath(joinpath(repo_root, "results", "results_KG9_inflex", "fluid"))
+# F19/F24: one case directory per (plate, kG); the solid and coupling.py derive
+# theirs from the same variables (VALIDATION_OUT_DIR overrides all three).
+validation_plate = lowercase(strip(get(ENV, "VALIDATION_PLATE", "flexible")))
+validation_out_dir = let d = strip(get(ENV, "VALIDATION_OUT_DIR", ""))
+    isempty(d) ? joinpath(repo_root, "results", "heathcote_validation",
+                          "$(validation_plate)_kG$(round(VALIDATION_KG; digits=2))") : d
+end
+save_path = normpath(joinpath(validation_out_dir, "fluid"))
 run_name = "fluid_val_2"
 mkpath(save_path)
 
-# max_particles = Int((nsteps + 1) * (vlm.get_m(vehicle.vlm_system) * (p_per_step + 1) + p_per_step))
-max_particles = 400000
+max_particles = max_particles_env
 omit_shedding_rows = Int[]
 
 rmv_strength = 2 * 2 / max(p_per_step, 1) * dt / (1 / 12)
@@ -342,8 +406,10 @@ vpm_fmm_settings = vpm.FMM(
     ncrit=50,
     theta=0.4,
     shrink_recenter=true,
-    relative_tolerance=1e-3,
-    absolute_tolerance=1e-3,
+    relative_tolerance=fmm_relative_tolerance,
+    # S16: 1e-3 m/s was 0.33% of U = 0.3 m/s; the plunge-induced velocities
+    # that now drive the loads are of the same order, so use ~1e-6.
+    absolute_tolerance=fmm_absolute_tolerance,
     autotune_p=true,
     autotune_ncrit=true,
     autotune_reg_error=false,
@@ -352,7 +418,56 @@ vpm_fmm_settings = vpm.FMM(
 )
 
 # Viscous scheme ------------------------------------------------------
-vpm_viscous = vpm.CoreSpreading(nu, sigma_vpm_overwrite, 1.0)
+# F62: CoreSpreading's third argument is the zeta (vorticity-approximation)
+# FUNCTION called at each core-size reset; the previous code passed 1.0, which
+# fails at the first reset (t ~ 5.6 s here with beta = 1.5). The installed
+# FastMultipole needs the explicit-flag tree build, so this is a copy of the
+# production adapter production_zeta_fmm_compat! (fluid/src/mms_rk3.jl), kept
+# local so the validation driver does not depend on the production sources.
+function validation_zeta_fmm!(pfield)
+    vpm.get_np(pfield) == 0 && return nothing
+    options = pfield.fmm
+    leaf_size = vpm.FastMultipole.SVector{1,Int}((Int(options.ncrit),))
+    shrink_recenter = options.shrink_recenter
+    acceptance = options.theta
+    zeta = pfield.kernel.zeta
+    for particle in vpm.iterator(pfield)
+        vpm.get_J(particle)[1:3] .= 0
+    end
+    tree = vpm.FastMultipole.Tree((pfield,), false; leaf_size, shrink_recenter)
+    _, direct_list = vpm.FastMultipole.build_interaction_lists(
+        tree.branches, tree.branches, leaf_size, acceptance, false, true, true
+    )
+    sort_index = tree.sort_index_list[1]
+    for (i_target, i_source) in direct_list
+        target_branch, source_branch = tree.branches[i_target], tree.branches[i_source]
+        for i_source_particle in source_branch.bodies_index[1]
+            source_particle = vpm.get_particle(pfield, sort_index[i_source_particle])
+            source_x = vpm.get_X(source_particle)
+            for i_target_particle in target_branch.bodies_index[1]
+                target_particle = vpm.get_particle(pfield, sort_index[i_target_particle])
+                target_x = vpm.get_X(target_particle)
+                dx = source_x[1] - target_x[1]
+                dy = source_x[2] - target_x[2]
+                dz = source_x[3] - target_x[3]
+                r = sqrt(dx * dx + dy * dy + dz * dz)
+                target_sigma = vpm.get_sigma(target_particle)[]
+                zeta_sigma = zeta(r / target_sigma) / target_sigma^3
+                target_gamma = vpm.get_Gamma(target_particle)
+                J = vpm.get_J(source_particle)
+                J[1] += target_gamma[1] * zeta_sigma
+                J[2] += target_gamma[2] * zeta_sigma
+                J[3] += target_gamma[3] * zeta_sigma
+            end
+        end
+    end
+    return nothing
+end
+
+vpm_viscous = viscous_model == "corespreading" ?
+              vpm.CoreSpreading(nu, sigma_vpm_overwrite, validation_zeta_fmm!; beta=core_spreading_beta) :
+              viscous_model == "inviscid" ? vpm.Inviscid() :
+              error("FLUID_VISCOUS must be corespreading or inviscid")
 
 println(
     "Shedding config v9: spanwise-only wing, n_span=$(n_span), " *
@@ -361,6 +476,13 @@ println(
     "wake_remove_every=$(wake_remove_every), " *
     "wake_strength_factors=($(wake_strength_min_factor),$(wake_strength_max_factor)), " *
     "wake_sigma_factors=($(wake_sigma_min_factor),$(wake_sigma_max_factor))"
+)
+println(
+    "Validation physics: defer_geometry(F2)=$(defer_geometry), unsteady_shedcrit=$(unsteady_shedcrit), " *
+    "vlm_rlx=$(vlm_rlx), geom_relax=$(geom_relax), force_relax=$(force_relax), " *
+    "unsteady_force_model=$(unsteady_force_model), vlm_regularize=$(vlm.VLMSolver.regularize), " *
+    "vpm_relaxation=$(vpm_relaxation_name), fmm_tol=($(fmm_relative_tolerance),$(fmm_absolute_tolerance)), " *
+    "viscous=$(viscous_model), core_spreading_beta=$(core_spreading_beta)"
 )
 
 
@@ -535,11 +657,6 @@ function cross_rows2(a::Matrix{Float64}, b::Matrix{Float64})
     return out
 end
 
-function ensure_gamma!(wing, m)
-    if !haskey(wing.sol, "Gamma") || length(wing.sol["Gamma"]) != m
-        wing.sol["Gamma"] = zeros(m)
-    end
-end
 
 function safe_row_vec(sol::Dict{String, Any}, key::String, i::Int)
     if !haskey(sol, key)
@@ -587,11 +704,26 @@ if span_sampling_mode == "custom-stride"
 end
 eta_span_force_payload = span_sampling_mode == "custom-stride" ? eta_span_coupling : eta_span_fluid
 
-# For single-row spanwise wing, communication force channel is one chord location.
-eta_chord_force = [eta_cp]
+# F4: the Kutta-Joukowski force acts on the bound vortex AB, i.e. at 1/4 chord
+# (FLOWVLM pn = 0.25); the 3/4-chord control point is only where no-penetration
+# is enforced. The force channel is labelled with its application point, and the
+# validation solid spreads it around the same chordwise station
+# (COUPLING_ETA_FORCE, read by both sides; the solid asserts the label).
+eta_force = parse(Float64, get(ENV, "COUPLING_ETA_FORCE", string(eta_bv)))
+if abs(eta_force - eta_bv) > 1.0e-12
+    @warn "COUPLING_ETA_FORCE=$(eta_force) differs from the bound-vortex station $(eta_bv): " *
+          "forces will be applied away from where the KJ force acts (legacy behaviour used 0.75)."
+end
+eta_chord_force = [eta_force]
 
 u_prev_cp = zeros(Float64, m_span, 3)
+u_prev_bv = zeros(Float64, m_span, 3)
+u_prev_le = zeros(Float64, m_span, 3)
+u_prev_te = zeros(Float64, m_span, 3)
 omega_prev_cp = zeros(Float64, m_span, 3)
+omega_prev_bv = zeros(Float64, m_span, 3)
+omega_prev_le = zeros(Float64, m_span, 3)
+omega_prev_te = zeros(Float64, m_span, 3)
 forces_prev = zeros(Float64, m_span, 3)
 
 r_vortex_ref = zeros(Float64, m_span, 3)
@@ -657,14 +789,15 @@ diag_file = joinpath(save_path, run_name * "_fluid_diagnostics.csv")
 
 diag_io = open(diag_file, "w")
 
+# F25: single-line header in the order the rows are written.
 println(diag_io,
-"step,time,nParticles,lift,drag,moment,
-forceNorm,
-gammaMax,gammaMean,
-sigmaMax,sigmaMean,
-cpuTime")
+    "step,time,nParticles,lift,drag,thrust,momentY_rootLE,forceNorm,Ct," *
+    "gammaMax,gammaMean,forceIncrement,geomIncrement," *
+    "vkinZ_mid,zCP_mid,vkinZ_tip,zCP_tip,liftKJ,liftUnsteady,cpuTime")
 
 # ---------------- VALIDATION HISTORY ----------------
+# F26: every quantity is recorded at the start of the callback for step k, i.e.
+# at time T with the geometry that was actually used in this step's solve.
 
 time_history = Float64[]
 root_history = Float64[]
@@ -717,7 +850,20 @@ function extract_rotations(msg, eta_span_dst)
     return omega_le, omega_te, omega_cp, omega_bv
 end
 
-function apply_from_message!(msg; first_step::Bool=false, step::Int=0)
+const pending_geometry = Ref{Any}(nothing)
+
+"""Apply the deferred structural geometry (called from the kinematic hook)."""
+function apply_pending_geometry!()
+    p = pending_geometry[]
+    p === nothing && return nothing
+    pending_geometry[] = nothing
+    update_geometry_absolute_spanwise!(wing, wing_ref, p...)
+    ensure_gamma!(wing, m_span)
+    return nothing
+end
+
+function apply_from_message!(msg; first_step::Bool=false, step::Int=0,
+                             defer::Bool=(defer_geometry && !first_step))
     u_le, u_te, u_cp, u_bv, used_edge_payload = extract_le_te_cp_bv(msg, eta_span_fluid)
     omega_le, omega_te, omega_cp, omega_bv = extract_rotations(msg, eta_span_fluid)
 
@@ -735,28 +881,47 @@ function apply_from_message!(msg; first_step::Bool=false, step::Int=0)
     u_bv[:, 2] .*= disp_scale_y
     u_bv[:, 3] .*= disp_scale_z
 
-    # Relax only CP displacement state; LE/TE/BV follow this step's message.
-    u_cp .= geom_relax .* u_cp .+ (1 - geom_relax) .* u_prev_cp
-    omega_cp .= geom_relax .* omega_cp .+ (1 - geom_relax) .* omega_prev_cp
-
-    # Reconstruct LE/TE/BV from relaxed CP when edge payload is unavailable.
+    # Reconstruct LE/TE/BV from CP when the edge payload is unavailable.
     if !used_edge_payload
         u_le .= u_cp
         u_te .= u_cp
         u_bv .= u_cp
     end
 
+    # F61: relax every geometry point (and rotation) with the same factor. CP and
+    # BV are linear in LE/TE, so this equals relaxing the edges and rebuilding
+    # CP/BV, and the CP stays on the LE-TE chord line (the old CP-only relaxation
+    # created a spurious camber/normal tilt). geom_relax = 1 (default) is a no-op.
+    if geom_relax < 1
+        g = geom_relax
+        u_cp .= g .* u_cp .+ (1 - g) .* u_prev_cp
+        u_bv .= g .* u_bv .+ (1 - g) .* u_prev_bv
+        u_le .= g .* u_le .+ (1 - g) .* u_prev_le
+        u_te .= g .* u_te .+ (1 - g) .* u_prev_te
+        omega_cp .= g .* omega_cp .+ (1 - g) .* omega_prev_cp
+        omega_bv .= g .* omega_bv .+ (1 - g) .* omega_prev_bv
+        omega_le .= g .* omega_le .+ (1 - g) .* omega_prev_le
+        omega_te .= g .* omega_te .+ (1 - g) .* omega_prev_te
+    end
+    # Relaxation history updates when the message arrives.
+    u_prev_cp .= u_cp; u_prev_bv .= u_bv; u_prev_le .= u_le; u_prev_te .= u_te
+    omega_prev_cp .= omega_cp; omega_prev_bv .= omega_bv
+    omega_prev_le .= omega_le; omega_prev_te .= omega_te
+
     # Rotational correction at each geometry point.
     # CP has no offset from itself; keep direct displacement at CP.
-    u_bv .+= cross_rows2(omega_bv, r_vortex_ref)
-    u_le .+= cross_rows2(omega_le, r_le_ref)
-    u_te .+= cross_rows2(omega_te, r_te_ref)
+    u_bv = u_bv .+ cross_rows2(omega_bv, r_vortex_ref)
+    u_le = u_le .+ cross_rows2(omega_le, r_le_ref)
+    u_te = u_te .+ cross_rows2(omega_te, r_te_ref)
 
-    update_geometry_absolute_spanwise!(wing, wing_ref, u_cp, u_bv, u_le, u_te)
-    ensure_gamma!(wing, m_span)
-
-    u_prev_cp .= u_cp
-    omega_prev_cp .= omega_cp
+    if defer
+        # F2: applied by apply_pending_geometry!() from the kinematic hook, right
+        # after FLOWUnsteady has snapshotted the geometry used in this step.
+        pending_geometry[] = (copy(u_cp), copy(u_bv), copy(u_le), copy(u_te))
+    else
+        update_geometry_absolute_spanwise!(wing, wing_ref, u_cp, u_bv, u_le, u_te)
+        ensure_gamma!(wing, m_span)
+    end
 
     if DEBUG_IO && (first_step || step == 1 || step % 20 == 0)
         println("RECV geometry mode = ", used_edge_payload ? "LE/TE direct" : "legacy geometry->sampled")
@@ -783,9 +948,13 @@ if span_sampling_mode == "custom-stride" && haskey(msg0, "eta_span") && length(m
     eta_span_solid = Float64.(msg0["eta_span"])
     assert_eta_close("Solid eta_span vs fluid coupling eta", eta_span_solid, eta_span_coupling)
 end
-apply_from_message!(msg0; first_step=true, step=0)
+apply_from_message!(msg0; first_step=true, step=0)   # initial geometry: immediate
+defer_geometry && register_kinematic_hook!(vehicle, apply_pending_geometry!)
 
 step_ref = Ref(0)
+
+# Chordwise lever arm of each strip's bound vortex (F4 moment diagnostic).
+bv_mid(w, i) = (0.5 * (w._xn[i] + w._xn[i + 1]), 0.5 * (w._zn[i] + w._zn[i + 1]))
 
 function coupling_runtime_function(sim, PFIELD, T, DT; vprintln=(s)->nothing)
 
@@ -800,23 +969,55 @@ function coupling_runtime_function(sim, PFIELD, T, DT; vprintln=(s)->nothing)
     gammaMax = maximum(abs.(gamma_w))
     gammaMean = mean(abs.(gamma_w))
 
+    # F26: displacement record at time T from the geometry used in this solve
+    # (with the deferred update the received geometry is not on the wing yet).
+    # Root/tip = 3/4-chord point of the y = 0 / y = b chord lines. The fluid
+    # geometry carries the displacement sampled at the first/last CP station
+    # there (half a panel inboard of the tip), so the solid diagnostics
+    # (Root_Uz/Tip_Uz at x = 0.075 m, y = 0 / b) remain the reference for plots.
+    root_z = (1 - eta_cp) * wing._zlwingdcr[1] + eta_cp * wing._ztwingdcr[1]
+    tip_z = (1 - eta_cp) * wing._zlwingdcr[end] + eta_cp * wing._ztwingdcr[end]
+    push!(time_history, T)
+    push!(root_history, root_z)
+    push!(tip_history, tip_z)
+
+    # Vkin actually seen by the no-penetration condition (F2 diagnostic).
+    i_mid = max(1, m_span ÷ 2)
+    vk = haskey(system.sol, "Vkin") ? system.sol["Vkin"] : nothing
+    vkin_mid = vk === nothing ? NaN : Float64(vk[i_mid][3])
+    vkin_tip = vk === nothing ? NaN : Float64(vk[m_span][3])
+    zcp_mid = wing._zm[i_mid]
+    zcp_tip = wing._zm[m_span]
+
     geom_res = 0.0
-    
+
     force_out = Vector{Vector{Float64}}(undef, m_span)
     prev_snapshot = copy(forces_prev)
 
     ensure_gamma!(system, m_span)
+    # F11: seed the previous force system at the first callback, so dGamma/dt
+    # and the KJ translational velocity are 0 instead of an impulsive start
+    # (prev Gamma = 0 gave a step-1 Funs ~ c/(U dt) times the KJ force).
+    if step == 1
+        previous_force_system[] = deepcopy(system)
+        previous_force_system[].sol["Gamma"] = copy(system.sol["Gamma"])
+    end
     ensure_gamma!(previous_force_system[], m_span)
     populate_vpm_force_velocity_fields!(system, PFIELD, DT, T)
-    frow = aerodynamic_force_calculator(
+    frow_kj = [Float64.(f) for f in aerodynamic_force_calculator(
         system, previous_force_system[], PFIELD, Vinf, DT, rho; t=T
-    )
-    if haskey(system.sol, "Funs-vector")
-        f_unsteady = system.sol["Funs-vector"]
-        length(f_unsteady) == length(frow) || error("FLOWUnsteady Funs-vector size mismatch")
-        frow = [frow[i] + f_unsteady[i] for i in eachindex(frow)]
+    )]
+    length(frow_kj) == m_span || error("FLOWUnsteady force count mismatch: received $(length(frow_kj)), expected $m_span")
+    # F10: explicit unsteady-force model (default none).
+    f_uns = [zeros(3) for _ in 1:m_span]
+    if unsteady_force_sign != 0.0
+        fu = get(system.sol, "Funs-vector", nothing)
+        fu === nothing && error("FLUID_UNSTEADY_FORCE_MODEL=$(unsteady_force_model) but FLOWUnsteady produced no Funs-vector")
+        length(fu) == m_span || error("FLOWUnsteady Funs-vector size mismatch")
+        f_uns = [unsteady_force_sign .* Float64.(fu[i]) for i in 1:m_span]
     end
-    # Snapshot before the next structural geometry update for dGamma/dt and Vkin.
+    frow = [frow_kj[i] .+ f_uns[i] for i in 1:m_span]
+    # Snapshot (X^k, Gamma^k) for the next step's dGamma/dt and KJ Vtran.
     previous_force_system[] = deepcopy(system)
     previous_force_system[].sol["Gamma"] = copy(system.sol["Gamma"])
 
@@ -825,17 +1026,11 @@ function coupling_runtime_function(sim, PFIELD, T, DT; vprintln=(s)->nothing)
         isfinite(γ) || (γ = 0.0)
         gamma_w[i] = γ
 
-        fx_raw, fy_raw, fz_raw = 0.0, 0.0, 0.0
-        if i <= length(frow)
-            fi = frow[i]
-            if length(fi) == 3 && all(isfinite, fi)
-                fx_raw, fy_raw, fz_raw = Float64(fi[1]), Float64(fi[2]), Float64(fi[3])
-            else
-                error("Non-finite FLOWUnsteady force at span element $i")
-            end
-        else
-            error("FLOWUnsteady force count mismatch: received $(length(frow)), expected $m_span")
+        fi = frow[i]
+        if !(length(fi) == 3 && all(isfinite, fi))
+            error("Non-finite FLOWUnsteady force at span element $i")
         end
+        fx_raw, fy_raw, fz_raw = fi[1], fi[2], fi[3]
 
         fx = force_relax * fx_raw + (1 - force_relax) * forces_prev[i, 1]
         fy = force_relax * fy_raw + (1 - force_relax) * forces_prev[i, 2]
@@ -848,35 +1043,44 @@ function coupling_runtime_function(sim, PFIELD, T, DT; vprintln=(s)->nothing)
     end
 
     # -------------------------------------------------
-        # TOTAL THRUST
-        # -------------------------------------------------
+    # TOTAL THRUST / MOMENT
+    # -------------------------------------------------
+    total_thrust = -sum(forces_prev[:, 1])
 
-        total_thrust = -sum(forces_prev[:,1])
+    Sref = span * root_chord
 
-        Sref = span * root_chord
+    q_ref = 0.5 * rho * sum(
+        sum(abs2, Vinf([wing._xm[j], wing._ym[j], wing._zm[j]], T)) for j in 1:m_span
+    ) / m_span
+    Ct = total_thrust / max(q_ref * Sref, 1.0e-16)
 
-        q_ref = 0.5 * rho * sum(
-            sum(abs2, Vinf([wing._xm[j], wing._ym[j], wing._zm[j]], T)) for j in 1:m_span
-        ) / m_span
-        Ct = total_thrust / max(q_ref * Sref, 1.0e-16)
+    push!(thrust_history, total_thrust)
+    push!(Ct_history, Ct)
 
-        push!(thrust_history, total_thrust)
-        push!(Ct_history, Ct)
-
+    # F4: pitching moment about the root leading edge with the force applied at
+    # the bound vortex (1/4 chord), where the KJ force acts.
+    moment_y = 0.0
+    for i in 1:m_span
+        xb, zb = bv_mid(wing, i)
+        moment_y += zb * force_out[i][1] - xb * force_out[i][3]
+    end
 
     # Shedding health diagnostic (helps catch end-of-run shedding errors).
     np = vpm.get_np(PFIELD)
 
     if step == 1 || step % 20 == 0 || step == nsteps
-        println("Fluid step $step/$nsteps: Particles=$np")
+        println("Fluid step $step/$nsteps: t=$(round(T; digits=5)) Particles=$np " *
+                "Fz=$(round(sum(f[3] for f in force_out); sigdigits=5)) N " *
+                "Vkin_z(mid)=$(round(vkin_mid; sigdigits=4))")
     end
 
     force_mat = reduce(vcat, (reshape(force_out[k], 1, 3) for k in 1:length(force_out)))
 
-    lift = sum(force_mat[:,3])
+    lift = sum(force_mat[:, 3])
+    drag = -sum(force_mat[:, 1])
+    lift_kj = sum(f[3] for f in frow_kj)
+    lift_uns = sum(f[3] for f in f_uns)
 
-    drag = -sum(force_mat[:,1])
-    
     forceNorm = norm(force_mat)
 
     force_res = norm(force_mat - prev_snapshot) / max(norm(force_mat), 1.0e-16)
@@ -888,19 +1092,23 @@ function coupling_runtime_function(sim, PFIELD, T, DT; vprintln=(s)->nothing)
             force_trace_io,
             JSON.json(Dict(
                 "step" => step,
+                "time" => T,
                 "n_span" => m_span,
                 "n_chord" => 1,
                 "indexing" => "span-major",
+                "eta_chord" => eta_chord_force,
                 "force" => force_out,
+                "force_kj" => frow_kj,
+                "force_unsteady" => f_uns,
                 "particles" => np,
             )),
         )
         flush(force_trace_io)
-
     end
 
     write(sock, JSON.json(Dict(
         "step" => step,
+        "time" => T,
         "n_span" => m_span,
         "n_chord" => 1,
         "indexing" => "span-major",
@@ -909,6 +1117,7 @@ function coupling_runtime_function(sim, PFIELD, T, DT; vprintln=(s)->nothing)
         "eta_span" => eta_span_force_payload,
         "eta_chord" => eta_chord_force,
         "force" => force_out,
+        "unsteady_force_model" => unsteady_force_model,
     )) * "\n")
     flush(sock)
 
@@ -924,45 +1133,47 @@ function coupling_runtime_function(sim, PFIELD, T, DT; vprintln=(s)->nothing)
         u_prev_snapshot = copy(u_prev_cp)
         apply_from_message!(msg; first_step=false, step=step)
 
-        # ---------------------------------------------------
-        # SAVE ROOT/TIP DISPLACEMENT HISTORY
-        # ---------------------------------------------------
-
-        root_z = wing._zm[1]
-        tip_z  = wing._zm[end]
-
-        push!(time_history, T)
-        push!(root_history, root_z)
-        push!(tip_history, tip_z)
-
         geom_res = norm(u_prev_cp - u_prev_snapshot) / max(norm(u_prev_cp), 1.0e-16)
         push!(geom_res_hist, geom_res)
     end
 
-    cpu_time = (time_ns()-step_cpu)/1e9
+    cpu_time = (time_ns() - step_cpu) / 1e9
 
-    println(diag_io,
-        string(
-            step,",",
-            T,",",
-            np,",",
-            lift,",",
-            drag,",",
-            forceNorm,",",
-            Ct,",",
-            gammaMax,",",
-            gammaMean,",",
-            force_res,",",
-            geom_res,",",
-            cpu_time
-        )
-    )
+    println(diag_io, join((
+        step, T, np, lift, drag, total_thrust, moment_y, forceNorm, Ct,
+        gammaMax, gammaMean, force_res, geom_res,
+        vkin_mid, zcp_mid, vkin_tip, zcp_tip, lift_kj, lift_uns, cpu_time,
+    ), ","))
 
     flush(diag_io)
     return step >= nsteps
 end
 
 runtime_pipeline = uns.concatenate(wake_treatment, coupling_runtime_function)
+
+# Run metadata (F19): everything needed to reproduce / normalise this case.
+open(joinpath(save_path, "fluid_metadata.json"), "w") do io
+    JSON.print(io, Dict(
+        "kG" => VALIDATION_KG,
+        "frequency_hz" => VALIDATION_KG * magVinf / (π * root_chord),
+        "heave_amplitude_over_chord" => VALIDATION_HEAVE_AMP,
+        "U" => magVinf, "rho" => rho, "nu" => nu, "aoa_deg" => AOA,
+        "span" => span, "root_chord" => root_chord, "tip_chord" => tip_chord,
+        "n_span" => n_span, "ttot" => ttot, "nsteps" => nsteps, "dt" => dt,
+        "p_per_step" => p_per_step, "sigma_vpm" => sigma_vpm_overwrite,
+        "sigma_vlm_surf" => sigma_vlm_surf,
+        "defer_geometry_F2" => defer_geometry,
+        "unsteady_shedcrit" => unsteady_shedcrit, "vlm_rlx" => vlm_rlx,
+        "geom_relax" => geom_relax, "force_relax" => force_relax,
+        "unsteady_force_model" => unsteady_force_model,
+        "eta_force" => eta_force, "vlm_regularize" => vlm.VLMSolver.regularize,
+        "vpm_relaxation" => vpm_relaxation_name,
+        "fmm_relative_tolerance" => fmm_relative_tolerance,
+        "fmm_absolute_tolerance" => fmm_absolute_tolerance,
+        "viscous" => viscous_model, "core_spreading_beta" => core_spreading_beta,
+        "wake_sphere_factor" => wake_sphere_factor, "plate" => validation_plate,
+    ), 2)
+end
 
 uns.run_simulation(simulation, nsteps;
     Vinf=Vinf,
@@ -975,6 +1186,7 @@ uns.run_simulation(simulation, nsteps;
     sigma_vpm_overwrite=sigma_vpm_overwrite,
     vpm_fmm=vpm_fmm_settings,
     vpm_viscous = vpm_viscous, # New VPM Viscous scheme
+    vpm_relaxation=vpm_relaxation_scheme,
     shed_starting=shed_starting,
     shed_unsteady=use_unsteady_shedding,
     shed_boundarylayer=shed_boundarylayer,
@@ -989,7 +1201,7 @@ uns.run_simulation(simulation, nsteps;
     run_name=run_name,
     create_savepath=false,
     prompt=false,
-    nsteps_save=5,
+    nsteps_save=max(nsteps_save, 1),
     save_horseshoes=true
 )
 
@@ -999,18 +1211,9 @@ using DelimitedFiles
 
 disp_path = joinpath(save_path, "tip_displacement.csv")
 
-data_out = hcat(
-    time_history,
-    root_history,
-    tip_history
-)
-
 open(disp_path, "w") do io
-
     println(io, "time,root_z,tip_z")
-
-    writedlm(io, data_out, ',')
-
+    writedlm(io, hcat(time_history, root_history, tip_history), ',')
 end
 
 println("Saved validation displacement history:")
@@ -1035,14 +1238,11 @@ println("Outputs: $save_path")
 println("Diagnostics: $diag_path")
 println("Force trace: $force_trace_path")
 
-using DelimitedFiles
-
+# F26: time, thrust and Ct are pushed once per callback, so the lengths match.
 ct_path = joinpath(save_path, "thrust_coefficient_history.csv")
-
-writedlm(
-    ct_path,
-    hcat(time_history, thrust_history, Ct_history),
-    ','
-)
+open(ct_path, "w") do io
+    println(io, "time,thrust,Ct")
+    writedlm(io, hcat(time_history, thrust_history, Ct_history), ',')
+end
 
 println("Saved Ct history: $ct_path")

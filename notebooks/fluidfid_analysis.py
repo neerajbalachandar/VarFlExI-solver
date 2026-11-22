@@ -2,6 +2,7 @@ from pathlib import Path
 import json
 import os
 import re
+import warnings
 import numpy as np
 import pandas as pd
 
@@ -14,6 +15,11 @@ import yaml
 # Choose which fluid-fidelity sweep to analyse: 'pperstep' or 'dy_fluid'
 SWEEP_TYPE = "dy_fluid"   # <<< CHANGE HERE
 
+# Spanwise station (y/b) at which the sectional load per unit span is compared.
+# The force on the outermost strip scales as 1/n_span and moves toward the tip
+# as n_span grows, so it cannot be compared across an n_span sweep (AUDIT F28).
+ETA_PROBE = 0.95
+
 # ---- OPTIONAL FILTERS (empty list = include all) ----
 SELECTED_PARTICLES_PER_STEP = []   # e.g. [1, 2]
 SELECTED_N_SPAN = []               # e.g. [20, 110]
@@ -21,9 +27,7 @@ SELECTED_N_SPAN = []               # e.g. [20, 110]
 # Base directory where your published sweep results are stored.
 BASE = Path("/media/dysco/New Volume/Neeraj/varflexi solver/publish_result/results_solver/")
 
-# Fallback scales used only if a case folder does not contain copied configs.
-FALLBACK_CHORD = 0.12       # [m]
-FALLBACK_UINF = 8.0         # [m/s]
+# Scales are read from each case's saved config/ (no hard-coded fallbacks).
 
 plt.rcParams.update({
     "font.family": "Arial",
@@ -71,7 +75,9 @@ NSPAN_RE = re.compile(r"^n_span_(?P<value>\d+)$")
 
 def load_yaml(path):
     if not path.exists():
-        return {}
+        raise FileNotFoundError(
+            f"Missing run config {path}; refusing to fall back to hard-coded scales (AUDIT F63)"
+        )
     with path.open("r", encoding="utf-8") as stream:
         return yaml.safe_load(stream) or {}
 
@@ -88,13 +94,11 @@ def load_tip_displacement(case_dir):
 
     df = pd.read_csv(path)
 
-    time_col = next((col for col in df.columns if "time" in col.lower()), None)
-    if time_col is None:
-        raise KeyError(f"No time column found in {path}. Available: {df.columns.tolist()}")
-
-    tip_col = next((col for col in df.columns if "tip" in col.lower()), None)
-    if tip_col is None:
-        raise KeyError(f"No tip displacement column found in {path}. Available: {df.columns.tolist()}")
+    # Solid diagnostics: "time" is the end of solid step k (t_k), "u_tip" the tip deflection.
+    time_col = "time" if "time" in df.columns else None
+    tip_col = "u_tip" if "u_tip" in df.columns else None
+    if time_col is None or tip_col is None:
+        raise KeyError(f"No 'time'/'u_tip' columns in {path}. Available: {df.columns.tolist()}")
 
     return {
         "time": df[time_col].to_numpy(dtype=float),
@@ -107,10 +111,10 @@ def case_scales(case_dir):
     solid_cfg = load_yaml(case_dir / "config" / "solid_params.yaml")
     fluid_cfg = load_yaml(case_dir / "config" / "fluid_params.yaml")
 
-    root_chord = float(solid_cfg.get("root_chord", fluid_cfg.get("root_chord", FALLBACK_CHORD)))
-    tip_chord = float(solid_cfg.get("tip_chord", fluid_cfg.get("tip_chord", root_chord)))
+    root_chord = float(solid_cfg["root_chord"])
+    tip_chord = float(solid_cfg.get("tip_chord", root_chord))
     c_ref = 0.5 * (root_chord + tip_chord)
-    u_inf = float(fluid_cfg.get("vinf", FALLBACK_UINF))
+    u_inf = float(fluid_cfg["vinf"])
 
     if c_ref <= 0.0:
         raise ValueError(f"Invalid chord scale c_ref={c_ref} for {case_dir}")
@@ -139,15 +143,20 @@ def coupling_dt(case_dir):
     return total_time / n_steps
 
 
-def tip_force_from_payload(payload):
-    forces = np.asarray(payload.get("force_sent", payload.get("force_received", [])), dtype=float)
+def span_length(case_dir):
+    return float(load_yaml(case_dir / "config" / "solid_params.yaml")["span"])
+
+
+def probe_load_from_payload(payload, span):
+    """Sectional force per unit span [N/m] at y/b = ETA_PROBE (uniform strips assumed)."""
+    forces = np.asarray(payload.get("force_received", payload.get("force_sent", [])), dtype=float)
     if forces.size == 0:
         return None
 
-    n_span = int(payload.get("n_span", len(forces)))
-    n_chord = int(payload.get("n_chord", 1))
+    n_span = int(payload.get("n_span") or len(forces))
+    n_chord = int(payload.get("n_chord") or 1)
     if forces.shape[0] != n_span * n_chord:
-        return forces[-1]
+        n_span, n_chord = forces.shape[0], 1
 
     indexing = str(payload.get("indexing", "span-major"))
     if indexing == "chord-major":
@@ -155,17 +164,32 @@ def tip_force_from_payload(payload):
     else:
         grid = forces.reshape((n_span, n_chord, 3))
 
-    return grid[-1, :, :].sum(axis=0)
+    per_span = grid.sum(axis=1) / (span / n_span)          # (n_span, 3) [N/m]
+    eta = (np.arange(n_span, dtype=float) + 0.5) / n_span
+    return np.array([np.interp(ETA_PROBE, eta, per_span[:, k]) for k in range(3)])
+
+
+def payload_fluid_time(payload, dt, state):
+    """Time at which the fluid evaluated this row's forces (AUDIT F12)."""
+    value = payload.get("fluid_time_s")
+    if value is not None and np.isfinite(float(value)):
+        return float(value)
+    if not state.get("warned"):
+        warnings.warn("legacy force JSONL without fluid_time_s; using (step-1)*dt")
+        state["warned"] = True
+    return (int(payload["step"]) - 1) * dt
 
 
 def load_tip_panel_force(case_dir):
-    """Load net force vector at the tip span station from coupling JSONL history."""
+    """Load the sectional force per unit span at y/b = ETA_PROBE from the coupling JSONL."""
     path = case_dir / "results" / "coupling" / "forces_sent_received_history.jsonl"
     if not path.exists():
         raise FileNotFoundError(f"Missing force history: {path}")
 
     c_ref, u_inf = case_scales(case_dir)
     dt = coupling_dt(case_dir)
+    span = span_length(case_dir)
+    state = {}
     t_nd = []
     force_mag = []
     force_x = []
@@ -177,18 +201,17 @@ def load_tip_panel_force(case_dir):
             if not line.strip():
                 continue
             payload = json.loads(line)
-            tip_force = tip_force_from_payload(payload)
-            if tip_force is None:
+            load = probe_load_from_payload(payload, span)
+            if load is None:
                 continue
-            step = int(payload.get("step", len(t_nd) + 1))
-            t_nd.append(step * dt * u_inf / c_ref)
-            force_x.append(float(tip_force[0]))
-            force_y.append(float(tip_force[1]))
-            force_z.append(float(tip_force[2]))
-            force_mag.append(float(np.linalg.norm(tip_force)))
+            t_nd.append(payload_fluid_time(payload, dt, state) * u_inf / c_ref)
+            force_x.append(float(load[0]))
+            force_y.append(float(load[1]))
+            force_z.append(float(load[2]))
+            force_mag.append(float(np.linalg.norm(load)))
 
     if not t_nd:
-        raise RuntimeError(f"No tip-panel force rows found in {path}")
+        raise RuntimeError(f"No force rows found in {path}")
 
     return {
         "force_t_nd": np.asarray(t_nd, dtype=float),
@@ -298,8 +321,6 @@ def plot_overlay(results, value_key, label, filename_key, output_dir):
         labelspacing=0.2
     )
 
-    ax.set_xlim(0, 200)
-
     fig.tight_layout()
 
     fig.savefig(
@@ -331,7 +352,6 @@ def plot_subplots(results, value_key, label, filename_key, output_dir):
 
     fig.tight_layout()
     fig.savefig(output_dir / f"tip_disp_{filename_key}_subplots.pdf", bbox_inches="tight")
-    plt.xlim(0,200)
     plt.show()
 
 
@@ -371,7 +391,7 @@ def plot_force_overlay(results, value_key, label, filename_key, output_dir):
         )
 
     ax.set_xlabel(r"$tU_\infty/c_{\mathrm{ref}}$")
-    ax.set_ylabel(r"$\|\mathbf{F}_{\mathrm{tip}}\|$ [N]")
+    ax.set_ylabel(rf"$\|\mathbf{{f}}'(y/b={ETA_PROBE:g})\|$ [N/m]")
 
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
@@ -384,12 +404,10 @@ def plot_force_overlay(results, value_key, label, filename_key, output_dir):
         labelspacing=0.2
     )
 
-    ax.set_xlim(0, 200)
-
     fig.tight_layout()
 
     fig.savefig(
-        output_dir / f"tip_force_{filename_key}_overlay.pdf",
+        output_dir / f"section_load_eta{ETA_PROBE:g}_{filename_key}_overlay.pdf",
         bbox_inches="tight"
     )
 
@@ -411,22 +429,22 @@ def plot_force_subplots(results, value_key, label, filename_key, output_dir):
         ax.plot(data["force_t_nd"], data["tip_force"], color="#8A3FFC", linewidth=0.8)
         ax.set_title(f"{label} = {value}")
         ax.set_xlabel(r"$tU_\infty/c_{\mathrm{ref}}$")
-        ax.set_ylabel(r"$\|\mathbf{F}_{\mathrm{tip}}\|$ [N]")
+        ax.set_ylabel(rf"$\|\mathbf{{f}}'(y/b={ETA_PROBE:g})\|$ [N/m]")
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
         ax.grid(False)
 
     fig.tight_layout()
-    plt.xlim(0,200)
-    fig.savefig(output_dir / f"tip_force_{filename_key}_subplots.pdf", bbox_inches="tight")
+    fig.savefig(output_dir / f"section_load_eta{ETA_PROBE:g}_{filename_key}_subplots.pdf", bbox_inches="tight")
     plt.show()
 
 
-output_dir = Path(__file__).resolve().parent / "plots"
-output_dir.mkdir(parents=True, exist_ok=True)
+if __name__ == "__main__":
+    output_dir = Path(__file__).resolve().parent / "plots"
+    output_dir.mkdir(parents=True, exist_ok=True)
 
-results, value_key, label, filename_key = load_sweep_cases()
-plot_overlay(results, value_key, label, filename_key, output_dir)
-plot_subplots(results, value_key, label, filename_key, output_dir)
-plot_force_overlay(results, value_key, label, filename_key, output_dir)
-plot_force_subplots(results, value_key, label, filename_key, output_dir)
+    results, value_key, label, filename_key = load_sweep_cases()
+    plot_overlay(results, value_key, label, filename_key, output_dir)
+    plot_subplots(results, value_key, label, filename_key, output_dir)
+    plot_force_overlay(results, value_key, label, filename_key, output_dir)
+    plot_force_subplots(results, value_key, label, filename_key, output_dir)

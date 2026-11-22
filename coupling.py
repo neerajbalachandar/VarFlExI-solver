@@ -9,8 +9,24 @@ from typing import Optional, List
 HOST = os.getenv("COUPLING_HOST", "127.0.0.1")
 PORT = int(os.getenv("COUPLING_PORT", "9000"))
 NSTEPS = int(os.getenv("COUPLING_NSTEPS", "3000"))
-FORCE_RELAX = float(os.getenv("COUPLING_FORCE_RELAX", "0.2"))
-USE_AITKEN = os.getenv("COUPLING_AITKEN", "0").strip() not in ("0", "false", "False")
+# Explicit (single-pass) staggered coupling: under-relaxation here is a
+# first-order IIR filter on the load, y_n = w x_n + (1 - w) y_{n-1}, i.e. pure
+# lag and amplitude loss (w = 0.2 gave -12.8 deg / gain 0.969 at kG 1.9). It
+# does not make a non-iterated scheme more accurate, so the default is 1 (off).
+# The stability problem it was masking (added mass of the water) is now solved
+# by carrying the added mass implicitly in the validation solid.
+FORCE_RELAX = float(os.getenv("COUPLING_FORCE_RELAX", "1.0"))
+if not 0.0 < FORCE_RELAX <= 1.0:
+    raise ValueError("COUPLING_FORCE_RELAX must lie in (0, 1]")
+# The former "Aitken-like" rule (x0.9 / x1.05 on the step-to-step load change)
+# was not Aitken's method (no sub-iterations, no residual of a fixed-point
+# problem): it was an amplitude-dependent load filter. Removed (F44/S10).
+if os.getenv("COUPLING_AITKEN", "0").strip().lower() not in ("0", "false", "no", ""):
+    raise RuntimeError(
+        "COUPLING_AITKEN is not supported: coupling.py runs one fluid and one solid "
+        "solve per step (no sub-iterations), so Aitken relaxation is undefined."
+    )
+USE_AITKEN = False
 
 def port_owner_hint(port):
     try:
@@ -78,7 +94,14 @@ while fluid_conn is None or solid_conn is None:
 print("Both participants connected.")
 
 repo_root = os.path.dirname(os.path.abspath(__file__))
-results_dir = os.path.join(repo_root, "results", "results_KG9_inflex", "coupling")
+# F24: the case directory follows VALIDATION_OUT_DIR, else (plate, kG), exactly as
+# in the validation fluid and solid drivers (it was always results_KG9_inflex).
+_case_dir = os.getenv("VALIDATION_OUT_DIR", "").strip()
+if not _case_dir:
+    _plate = os.getenv("VALIDATION_PLATE", "flexible").strip().lower()
+    _kg = round(float(os.getenv("VALIDATION_KG", "1.82")), 2)
+    _case_dir = os.path.join(repo_root, "results", "heathcote_validation", f"{_plate}_kG{_kg}")
+results_dir = os.path.join(_case_dir, "coupling")
 os.makedirs(results_dir, exist_ok=True)
 log_csv = os.path.join(results_dir, "coupling_history.csv")
 log_fp = open(log_csv, "w", newline="")
@@ -239,15 +262,7 @@ for step in range(1, NSTEPS + 1):
             den += float(a[0]) ** 2 + float(a[1]) ** 2 + float(a[2]) ** 2
         force_residual = (num ** 0.5) / max(den ** 0.5, 1.0e-16)
 
-    # Simple bounded Aitken-like update based on residual trend.
-        if USE_AITKEN:
-            if force_residual > 1.0e-2:
-                aitken_relax = max(0.25, 0.9 * aitken_relax)
-            else:
-                aitken_relax = min(1.0, 1.05 * aitken_relax)
-            relax_used = max(0.2, min(1.0, aitken_relax))
-
-        if relax_used < 0.999:
+        if relax_used < 1.0:
             relaxed = []
             for f_new, f_old in zip(forces, prev_forces):
                 relaxed.append([

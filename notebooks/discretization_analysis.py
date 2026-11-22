@@ -23,9 +23,7 @@ BASE = Path("/media/dysco/New Volume/Neeraj/varflexi solver/publish_result/resul
 DX_DY_SWEEP_NAME = "dx_dy_solid"
 DT_SWEEP_NAME = "dt"
 
-# Fallback scales used only if a case folder does not contain copied configs.
-FALLBACK_CHORD = 0.12       # [m]
-FALLBACK_UINF = 8.0         # [m/s]
+# Scales are read from each case's saved config/ (no hard-coded fallbacks).
 
 # Plot style
 plt.rcParams.update({
@@ -58,23 +56,12 @@ def load_tip_displacement(case_dir):
         raise FileNotFoundError(f"Missing: {path}")
     df = pd.read_csv(path)
 
-    # Find time column
-    time_col = None
-    for col in df.columns:
-        if 'time' in col.lower():
-            time_col = col
-            break
-    if time_col is None:
-        raise KeyError(f"No 'time' column found. Available: {df.columns.tolist()}")
-
-    # Find tip column
-    tip_col = None
-    for col in df.columns:
-        if 'tip' in col.lower():
-            tip_col = col
-            break
-    if tip_col is None:
-        raise KeyError(f"No 'tip' column found. Available: {df.columns.tolist()}")
+    # Solid diagnostics: "time" is the end of solid step k (t_k), "u_tip" the tip deflection.
+    # A substring search for "time"/"tip" could pick a timing column instead.
+    time_col = "time" if "time" in df.columns else None
+    tip_col = "u_tip" if "u_tip" in df.columns else None
+    if time_col is None or tip_col is None:
+        raise KeyError(f"No 'time'/'u_tip' columns in {path}. Available: {df.columns.tolist()}")
 
     return {
         "time": df[time_col].to_numpy(dtype=float),
@@ -84,7 +71,9 @@ def load_tip_displacement(case_dir):
 
 def load_yaml(path):
     if not path.exists():
-        return {}
+        raise FileNotFoundError(
+            f"Missing run config {path}; refusing to fall back to hard-coded scales (AUDIT F63)"
+        )
     with path.open("r", encoding="utf-8") as stream:
         return yaml.safe_load(stream) or {}
 
@@ -94,10 +83,10 @@ def case_scales(case_dir):
     solid_cfg = load_yaml(case_dir / "config" / "solid_params.yaml")
     fluid_cfg = load_yaml(case_dir / "config" / "fluid_params.yaml")
 
-    root_chord = float(solid_cfg.get("root_chord", fluid_cfg.get("root_chord", FALLBACK_CHORD)))
-    tip_chord = float(solid_cfg.get("tip_chord", fluid_cfg.get("tip_chord", root_chord)))
+    root_chord = float(solid_cfg["root_chord"])
+    tip_chord = float(solid_cfg.get("tip_chord", root_chord))
     c_ref = 0.5 * (root_chord + tip_chord)
-    u_inf = float(fluid_cfg.get("vinf", FALLBACK_UINF))
+    u_inf = float(fluid_cfg["vinf"])
 
     if c_ref <= 0.0:
         raise ValueError(f"Invalid chord scale c_ref={c_ref} for {case_dir}")
@@ -301,7 +290,9 @@ elif SWEEP_TYPE == 'dt':
     fig_overlay, ax_overlay = plt.subplots(figsize=(4, 3), dpi=300)
     for idx, (case_name, data) in enumerate(sorted_cases):
         dt = data["dt"]
-        label = f"dt = {dt:.3f} s"
+        # :g keeps 0.0005 and 0.001 distinct (AUDIT F69).  dt also changes the VPM core size
+        # sigma = lambda U dt / p, so this is a combined refinement path (AUDIT F17).
+        label = f"dt = {dt:g} s"
         t = data["t_nd"]
         tip = data["tip_nd"]
         step = max(1, len(t)//30)
@@ -333,7 +324,7 @@ elif SWEEP_TYPE == 'dt':
             t = data["t_nd"]
             tip = data["tip_nd"]
             ax.plot(t, tip, color='#2C5596', linewidth=0.8)
-            ax.set_title(f"dt = {dt:.3f} s")
+            ax.set_title(f"dt = {dt:g} s (fixed $\\lambda$)")
             ax.set_xlabel(r"$tU_\infty/c_{\mathrm{ref}}$")
             ax.set_ylabel(r"$s_{\mathrm{tip}}/c_{\mathrm{ref}}$")
             ax.spines["top"].set_visible(False)

@@ -61,9 +61,25 @@ if any(x -> !iszero(x), freestream_amplitude)
     @warn "Synthetic spatial-temporal gust enabled. FLOWVPM advects wake particles with the gust sampled at the global origin; wake convection does not resolve spatial gust variation. This is a prescribed gust, not resolved turbulence/LES."
 end
 
-if solver_cfg.regularize_vlm
-    vlm.VLMSolver._regularize(true)
-end
+vlm.VLMSolver._regularize(solver_cfg.regularize_vlm)
+
+# Wind axes of the reference freestream (audit F3): lift is normal and drag
+# parallel to the mean freestream U[cos a, 0, sin a], not the body z/x axes.
+drag_dir = [cosd(AOA), 0.0, sind(AOA)]
+lift_dir = [-sind(AOA), 0.0, cosd(AOA)]
+
+# FLOWVLM builds the reference geometry with its fixed constants pn (bound
+# vortex) and pm (control point); any other config value would silently mix
+# chord locations (audit F45).
+abs(eta_cp - vlm.pm) <= 1e-12 || error("eta_cp=$(eta_cp) differs from FLOWVLM pm=$(vlm.pm)")
+abs(eta_bv - vlm.pn) <= 1e-12 || error("eta_bv=$(eta_bv) differs from FLOWVLM pn=$(vlm.pn)")
+# The Kutta-Joukowski panel force acts on the bound vortex (FLOWUnsteady
+# applies it on segment AB only), so the structure must receive it there
+# (audit F4). Older versions sent the control-point location 3/4 c.
+eta_force = solver_cfg.eta_force
+abs(eta_force - eta_bv) <= 1e-12 || error(
+    "eta_force=$(eta_force): the Kutta-Joukowski force acts at the bound vortex eta_bv=$(eta_bv)")
+unsteady_force_model = solver_cfg.unsteady_force_model
 
 println(
     "Fluid config: AoA=$(AOA) deg, U=$(magVinf) m/s, rho=$(rho), nu=$(nu), span=$(span), " *
@@ -77,69 +93,37 @@ wing = make_cantilever_template(
 )
 wing_ref = deepcopy(wing)
 
-# Optional fixed-population coupled MMS target. A target manifest takes
-# precedence over the legacy constant-source variables; the legacy path is
-# unchanged when no manifest is provided.
-mms_target_path = strip(string(something(args["mms_target"], get(ENV, "VARFLEXI_MMS_TARGET", ""))))
-mms_target = nothing
-mms_target_enabled = !isempty(mms_target_path)
-if mms_target_enabled
-    isempty(solver_cfg.section_polar) || error(
-        "The coupled MMS independent force model excludes parasitic airfoil-polar drag; " *
-        "set section_polar empty for this MMS run")
-    solver_cfg.regularize_vlm && error(
-        "The coupled MMS independent horseshoe kernel is unregularized; disable regularize_vlm " *
-        "for this MMS run")
-    if !isdefined(@__MODULE__, :CoupledMMSTarget)
-        include(joinpath(@__DIR__, "mms_coupled_source.jl"))
-    end
-    mms_target = CoupledMMSTarget(mms_target_path)
-end
-mms_state_source_text = strip(get(ENV, "VARFLEXI_MMS_STATE_SOURCE", ""))
-mms_position_source_text = strip(get(ENV, "VARFLEXI_MMS_POSITION_SOURCE", ""))
-if mms_target_enabled && (!isempty(mms_state_source_text) || !isempty(mms_position_source_text))
-    println(stderr, "WARNING: VARFLEXI_MMS_TARGET takes precedence over VARFLEXI_MMS_STATE_SOURCE and VARFLEXI_MMS_POSITION_SOURCE")
-end
-mms_source_text = isempty(mms_state_source_text) ? mms_position_source_text : mms_state_source_text
-mms_state_source_enabled = mms_target_enabled || !isempty(mms_source_text)
+# Optional coupled MMS (verification/mms_2). Inactive unless a manifest is
+# given with --mms-manifest or VARFLEXI_MMS_MANIFEST; production runs are
+# unchanged. The manifest carries the analytic target and the tabulated
+# no-penetration source; see verification/mms_2/README.md.
+mms_manifest_path = strip(string(something(args["mms_manifest"], get(ENV, "VARFLEXI_MMS_MANIFEST", ""))))
+mms_enabled = !isempty(mms_manifest_path)
 mms_rk3_stage_trace = NamedTuple[]
-mms_target_seeded = Ref(false)
-mms_target_start = Ref(0)
-if !mms_state_source_enabled
-    vpm_integration = vpm.rungekutta3
-elseif mms_target_enabled
-    mms_source! = make_coupled_mms_source(mms_target, nothing)
-    mms_initializer! = pf -> seed_coupled_mms_particles!(mms_target, pf)
-    vpm_integration = MMSRK3StateSource(mms_source!, mms_rk3_stage_trace; initialize! = mms_initializer!)
-    println("Target-driven fixed-population rVPM MMS source active: $(mms_target_path)")
+mms_rt = nothing
+# Separate top-level statement so the included methods are visible (world age).
+mms_enabled && include(joinpath(@__DIR__, "..", "..", "verification", "mms_2", "fluid_mms.jl"))
+if mms_enabled
+    isempty(solver_cfg.section_polar) || error("MMS: section_polar must be empty (no parasitic-drag model in the target)")
+    lowercase(strip(solver_cfg.vpm_sfs)) in ("none", "off", "false") || error("MMS: vpm_sfs must be none")
+    wake_cfg.viscous_scheme == "None" || error("MMS: viscous_scheme must be none (inviscid target)")
+    p_per_step == 0 || error("MMS: particles_per_step must be 0 (the manufactured vorticity is seeded, not shed)")
+    wake_cfg.wake_coupled || error("MMS: wake_coupled must be true (the BC source enters _extraVinf2)")
+    mms_rt = FluidMMS2.load_runtime(mms_manifest_path)
+    abs(mms_rt.dt - dt) <= 1e-12 * dt || error("MMS: manifest dt $(mms_rt.dt) differs from fluid dt $(dt)")
+    mms_rt.nsteps == nsteps || error("MMS: manifest nsteps $(mms_rt.nsteps) differs from fluid nsteps $(nsteps)")
+    vpm_integration = MMSRK3StateSource(FluidMMS2.particle_source, mms_rk3_stage_trace;
+                                        initialize! = pf -> FluidMMS2.seed!(mms_rt, pf))
+    # vlm_patch.jl always enables FLOWVLM's additive core_rad = 1e-9 m^2. That
+    # fixed dimensional offset has no continuum limit (its relative effect on
+    # Gamma grows ~ n_span^2), so the MMS verifies the unregularized operator,
+    # which the continuum lifting-line model represents. Collinear self-terms
+    # are still removed by FLOWVLM's collinearity test.
+    vlm.VLMSolver._regularize(false)
+    FluidMMS2.install_bc_source!(() -> wing)
+    println("MMS active: manifest $(mms_manifest_path)")
 else
-    !isempty(mms_state_source_text) && !isempty(mms_position_source_text) && error(
-        "Set only one of VARFLEXI_MMS_STATE_SOURCE and VARFLEXI_MMS_POSITION_SOURCE"
-    )
-    lowercase(strip(solver_cfg.vpm_sfs)) in ("none", "off", "false") || error(
-        "The particle-position MMS component requires vpm_sfs=none so its position source cannot enter SFS strength evolution"
-    )
-    mms_source_values = parse.(Float64, split(mms_source_text, ','))
-    if !isempty(mms_state_source_text)
-        length(mms_source_values) == 7 || error(
-            "VARFLEXI_MMS_STATE_SOURCE must contain 7 comma-separated values: " *
-            "position source (3 m/s), circulation source (3 strength/s), core-width source (m/s)"
-        )
-        mms_source = (
-            position=mms_source_values[1:3],
-            circulation=mms_source_values[4:6],
-            core=mms_source_values[7],
-        )
-    else
-        length(mms_source_values) == 3 || error(
-            "VARFLEXI_MMS_POSITION_SOURCE must contain three comma-separated values in m/s"
-        )
-        mms_source = (position=mms_source_values, circulation=zeros(3), core=0.0)
-    end
-    all(isfinite, mms_source_values) || error("MMS state source must be finite")
-    mms_source! = (_particle, _stage_time) -> mms_source
-    vpm_integration = MMSRK3StateSource(mms_source!, mms_rk3_stage_trace)
-    println("Opt-in rVPM RK3 state source active: $(mms_source)")
+    vpm_integration = vpm.rungekutta3
 end
 
 polar_path = isempty(solver_cfg.section_polar_path) ? nothing : solver_cfg.section_polar_path
@@ -172,15 +156,19 @@ save_path = isabspath(solver_cfg.save_path) ?
             solver_cfg.save_path :
             normpath(joinpath(final_dir, solver_cfg.save_path))
 run_name = solver_cfg.run_name
-configured_mms_output = strip(string(something(args["mms_output"], get(ENV, "VARFLEXI_MMS_OUTPUT", ""))))
-if !isempty(configured_mms_output)
-    save_path = abspath(configured_mms_output)
-end
 create_savepath = solver_cfg.create_savepath
 prompt = solver_cfg.prompt
 nsteps_save = solver_cfg.nsteps_save
 save_horseshoes = solver_cfg.save_horseshoes
-mkpath(save_path)
+# FLOWUnsteady's create_savepath does `rm -rf save_path` inside run_simulation,
+# which used to delete everything written below (run metadata, config
+# snapshots, geometry CSV, the open force-trace JSONL) (audit F39). Prepare the
+# directory here instead and pass create_savepath=false to run_simulation.
+if create_savepath
+    vpm.create_path(save_path, prompt)
+else
+    mkpath(save_path)
+end
 
 estimated_particles = Int(ceil((nsteps + 1) * (vlm.get_m(vehicle.vlm_system) * (p_per_step + 1) + p_per_step)))
 max_particles = max(
@@ -204,10 +192,10 @@ wake_treatment_sphere = uns.remove_particles_sphere(
     (wake_sphere_factor * b)^2, 1; Xoff=[0.5 * b, 0.0, 0.0]
 )
 
-if mms_target_enabled
-    # The coupled target defines a fixed particle population. Shedding and
-    # pruning are intentionally excluded and recorded in run provenance.
-    wake_treatment = (args...; kwargs...) -> nothing
+if mms_enabled
+    # The MMS population is the seeded manufactured vorticity; pruning would
+    # delete it. FLOWUnsteady monitors must return a Bool (false = continue).
+    wake_treatment = (args...; kwargs...) -> false
 else
     wake_treatment = uns.concatenate(
         wake_treatment_sphere,
@@ -274,11 +262,18 @@ run_metadata = Dict{String, Any}(
         "static_particle_prefix" => run_name * "_staticpfield",
         "viscous_scheme" => wake_cfg.viscous_scheme,
         "vpm_sfs" => solver_cfg.vpm_sfs,
-        "mms_fixed_population_lifecycle" => mms_target_enabled ? Dict(
-            "enabled" => true, "starting_shedding" => false,
-            "unsteady_shedding" => false, "boundary_layer_shedding" => false,
-            "particle_pruning" => false,
-            "target_ids" => mms_target.ids,
+        "vlm_relaxation" => vlm_rlx,
+        "vlm_kernel_regularization" => solver_cfg.regularize_vlm,
+        "unsteady_shedcrit" => unsteady_shedcrit,
+        "unsteady_force_model" => solver_cfg.unsteady_force_model,
+        "force_application_eta_chord" => solver_cfg.eta_force,
+        "vpm_relaxation" => mms_enabled ? "none" : solver_cfg.vpm_relaxation,
+        "structural_velocity_in_bc" => true,
+        "lift_direction" => [-sind(AOA), 0.0, cosd(AOA)],
+        "drag_direction" => [cosd(AOA), 0.0, sind(AOA)],
+        "mms" => mms_enabled ? Dict(
+            "manifest" => mms_manifest_path, "shedding" => false, "particle_pruning" => false,
+            "vpm_UJ" => "UJ_direct", "vpm_relaxation" => "none", "vlm_kernel_regularization" => false,
         ) : Dict("enabled" => false),
         "fmm" => Dict(
             "p" => wake_cfg.fmm_p, "ncrit" => wake_cfg.fmm_ncrit,
@@ -319,13 +314,6 @@ println(
 sock = connect_to_server(coupling_cfg.host, coupling_cfg.port)
 
 m_span = vlm.get_m(wing)
-if mms_target_enabled
-    mms_target_wing = deepcopy(wing_ref)
-    mms_target_system = vlm.WingSystem()
-    vlm.addwing(mms_target_system, "Wing", mms_target_wing)
-    vlm.setVinf(mms_target_system, Vinf)
-    ensure_gamma!(mms_target_system, vlm.get_m(mms_target_system))
-end
 ys_ref = [wing_ref._ym[i] for i in 1:m_span]
 eta_span_fluid = [clamp(ys_ref[i] / span, 0.0, 1.0) for i in 1:m_span]
 eta_span_coupling = build_coupling_eta_span(
@@ -335,23 +323,16 @@ if span_sampling_mode in ("midpoint", "custom-stride")
     assert_eta_close("Fluid VLM eta vs coupling eta", eta_span_fluid, eta_span_coupling; mode=span_sampling_mode)
 end
 eta_span_force_payload = span_sampling_mode == "custom-stride" ? eta_span_coupling : eta_span_fluid
-eta_chord_force = [eta_cp]
+eta_chord_force = [eta_force]
+# Reference node span positions (m+1) for the station -> node interpolation (F13).
+yn_ref = [Float64(wing_ref._ywingdcr[i]) for i in 1:m_span+1]
+issorted(ys_ref) && issorted(yn_ref) || error("VLM stations/nodes must be ordered root -> tip")
 
 u_prev_cp = zeros(Float64, m_span, 3)
 u_prev_le = zeros(Float64, m_span, 3)
 u_prev_te = zeros(Float64, m_span, 3)
 omega_prev_cp = zeros(Float64, m_span, 3)
-forces_prev = zeros(Float64, m_span, 3)
-
-r_vortex_ref = zeros(Float64, m_span, 3)
-r_le_ref = zeros(Float64, m_span, 3)
-r_te_ref = zeros(Float64, m_span, 3)
-for i in 1:m_span
-    cp = [wing_ref._xm[i], wing_ref._ym[i], wing_ref._zm[i]]
-    r_vortex_ref[i, :] .= [wing_ref._xn[i] - cp[1], wing_ref._yn[i] - cp[2], wing_ref._zn[i] - cp[3]]
-    r_le_ref[i, :] .= [wing_ref._xlwingdcr[i] - cp[1], wing_ref._ywingdcr[i] - cp[2], wing_ref._zlwingdcr[i] - cp[3]]
-    r_te_ref[i, :] .= [wing_ref._xtwingdcr[i] - cp[1], wing_ref._ywingdcr[i] - cp[2], wing_ref._ztwingdcr[i] - cp[3]]
-end
+forces_prev = zeros(Float64, m_span, 3)    # previous raw force, for the increment metric only
 
 if solver_cfg.save_geometry_csv
     fluid_geom_csv = joinpath(save_path, run_name * "_fluid_cp_le_te_coords.csv")
@@ -390,6 +371,7 @@ drag_hist = Float64[]
 cl_hist = Float64[]
 cd_hist = Float64[]
 cm_hist = Float64[]
+fluid_time_hist = Float64[]
 fluid_step_time_hist = Float64[]
 fluid_interstep_time_hist = Float64[]
 previous_callback_end_ns = Ref{UInt64}(0)
@@ -417,6 +399,8 @@ if haskey(msg0, "eta_span") && length(msg0["eta_span"]) == m_span
     assert_eta_close("Solid eta_span vs coupling eta", eta_span_solid, eta_span_coupling; mode=span_sampling_mode)
 end
 apply_from_message!(msg0; first_step=true, step=0)
+# Later geometries are applied after FLOWUnsteady's previous-state snapshot (F2).
+register_kinematic_hook!(vehicle, apply_pending_geometry!)
 
 step_ref = Ref(0)
 runtime_pipeline = uns.concatenate(wake_treatment, coupling_runtime_function)

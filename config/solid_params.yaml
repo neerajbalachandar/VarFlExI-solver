@@ -20,10 +20,16 @@ q_pvd_filename: plate_state.pvd
 sig_pvd_filename: membrane_stress.pvd
 diag_csv_filename: solid_v18_diagnostics.csv
 
-E: 5.0e9
+# Written with a signed exponent so PyYAML reads a float (5.0e9 is a string
+# under YAML 1.1).
+E: 5.0e+9
 nu: 0.33
 rho_s: 1600.0
 
+# Rayleigh damping C = eta_m M + eta_k K. Not from material data: these
+# values give damping ratios of 6.3 % in the first bending mode (1.52 Hz),
+# 1.2 % (B2, 9.5 Hz) and 1.0 % (T1, 12.0 Hz). Set them from measured damping
+# or a target ratio; use 0 for verification runs.
 eta_m: 1.2
 eta_k: 5.0e-5
 kappa_shear: 0.833
@@ -34,12 +40,18 @@ kappa_shear: 0.833
 geometric_nonlinearity: true
 include_quadratic_inplane_strain: true
 
-# Generalized-alpha spectral radius at infinite frequency. The integrator
-# stores alpha_m/alpha_f as old-state weights, so these are the transformed
-# Chung-Hulbert parameters for rho_inf=0.9.
+# Generalized-alpha (Chung-Hulbert) spectral radius at infinite frequency.
+# alpha_m/alpha_f are OLD-state weights, x_a = a*x_n + (1-a)*x_(n+1); for
+# rho_inf they are (2 rho-1)/(rho+1) and rho/(rho+1), with
+# gamma = 1/2 - alpha_m + alpha_f and beta = (1 - alpha_m + alpha_f)^2/4.
+# The solver derives them from alpha_inf and rejects inconsistent values.
 alpha_inf: 0.9
-alpha_m: 0.5789473684210527
-alpha_f: 0.5263157894736842
+alpha_m: 0.42105263157894735
+alpha_f: 0.47368421052631576
+# Time level of the fluid load in the generalized-alpha stage
+# t_n + (1 - alpha_f) dt: "extrapolated" = F_n + (1 - alpha_f)(F_n - F_(n-1))
+# (second order); "t_n" = F_n (first order, the previous behaviour).
+load_time_level: extrapolated
 
 newton_atol: 1.0e-6
 newton_rtol: 1.0e-4

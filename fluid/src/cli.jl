@@ -7,11 +7,10 @@ function parse_cli()
         "coupling" => joinpath(final_dir, "config", "coupling_params.yaml"),
     )
 
-    # The MMS options are optional; use an Any-valued dictionary so `nothing`
+    # The MMS manifest is optional; use an Any-valued dictionary so `nothing`
     # remains a valid sentinel alongside the string paths above.
     args = Dict{String,Any}(defaults)
-    args["mms_target"] = nothing
-    args["mms_output"] = nothing
+    args["mms_manifest"] = nothing
     i = 1
     while i <= length(ARGS)
         arg = ARGS[i]
@@ -27,12 +26,12 @@ function parse_cli()
             i += 1
             i <= length(ARGS) || error("$(arg) requires a path")
             args["coupling"] = ARGS[i]
-        elseif arg in ("--mms-target", "--mms-output")
+        elseif arg == "--mms-manifest"
             i += 1
             i <= length(ARGS) || error("$(arg) requires a path")
-            args[arg == "--mms-target" ? "mms_target" : "mms_output"] = ARGS[i]
+            args["mms_manifest"] = ARGS[i]
         elseif arg in ("-h", "--help")
-            println("Usage: julia FINAL/fluid/fluid.jl [--fluid PATH] [--solid PATH] [--coupling PATH] [--mms-target PATH] [--mms-output PATH]")
+            println("Usage: julia FINAL/fluid/fluid.jl [--fluid PATH] [--solid PATH] [--coupling PATH] [--mms-manifest PATH]")
             exit(0)
         else
             error("Unknown argument: $(arg)")

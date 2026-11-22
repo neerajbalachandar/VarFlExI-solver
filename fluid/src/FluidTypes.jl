@@ -61,6 +61,9 @@ struct SolverConfig
     boundarylayer_prescribed_cd::Float64
     boundarylayer_dipole_width::Float64
     vpm_sfs::String
+    unsteady_force_model::String   # none | bernoulli | flowunsteady_legacy (audit F10)
+    eta_force::Float64             # chord fraction where the panel force acts (audit F4)
+    vpm_relaxation::String         # none | pedrizzetti | correctedpedrizzetti
 
 end
 

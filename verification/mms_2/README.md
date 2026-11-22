@@ -1,202 +1,241 @@
-# `mms_2`: velocity–vorticity MMS groundwork
+# VarFlExI code verification by the method of manufactured solutions
 
-`mms_2` is isolated under this directory. It contains the copied structural
-tools, a symbolic continuum target, reconstruction utilities, and a separate
-dispatcher. The analytical target and reconstruction helper do not yet form a
-standalone fluid verification pipeline: `fluid` and `coupled` deliberately
-exit with status 2 until the continuum source is projected consistently onto
-the full rVPM particle state and applied at its RK3 stages.
-
-## Implementation status
-
-| Area | Status | What the status means |
-|---|---|---|
-| Analytical target | Implemented; independent numerical tests pending | Localized vector-potential target, explicit uniform-freestream checks, and reference-time consistency are defined. |
-| Standalone structural MMS | Inherited implementation available; not run here | Uses `mms_parameters.yaml` through the copied legacy driver. |
-| Particle-discrete verification | Inherited discrete ODE study available; not run here | Verifies the inherited particle-state formulation, not a continuum field MMS. |
-| Eulerian particle-field reconstruction | Executable snapshot entry point implemented | `reconstruct-snapshot` loads every declared particle population, derives nominal and doubled grids, checks cross-language coordinates and freestream, reconstructs `U`/`Wapprox`, and writes HDF5 plus JSON audits. A production reconstruction has not been run. |
-| Standalone continuum fluid MMS | Unsupported; fail closed | Full-state source projection and its RK3-stage treatment are unresolved. |
-| Coupled fluid–structure MMS | Unsupported; fail closed | Fluid source projection plus consistent interface force and coupled residuals are unresolved. |
-
-No field or coupled convergence result is available. Do not interpret a
-successful analytical preflight as a numerical solver verification.
-
-## Analytical target
-
-`field_mms.py` builds a spatially compact vector potential with an ellipsoidal
-support. The potential is a `C4` bump with value and its first four normal
-derivatives vanishing at the support boundary. SymPy constructs
-
-```text
-u_induced* = curl(A*)
-u_total*   = U_inf + u_induced*
-omega*     = curl(u_total*)
-s_omega*   = d_t omega* + (u_total* . grad) omega*
-                         - (omega* . grad) u_total*
-```
-
-The configured uniform freestream is evaluated at the same origin and time
-convention as production `pfield.Uinf(pfield.t)`. `reconstruct_fields.jl`
-requests `add_Uinf=true` once; its API supplies induced velocity and the
-wrapper checks the explicit production freestream against the Python value.
-The source uses total velocity. The compact induced field is divergence-free,
-and `omega=curl(u_induced)` is its vorticity. In unbounded free space, the
-decaying Biot–Savart inverse of this divergence-free induced velocity’s curl
-recovers that induced velocity; uniform freestream is kept outside that
-induced inversion. This is an analytical compatibility identity, not a
-discrete reconstruction accuracy result.
-
-The configured Eulerian box must strictly contain the target support. Runtime
-reconstruction separately checks a declared 4-sigma Gaussian truncation
-envelope against the requested box; this is a clearance guard, not a finite
-kernel support boundary. Preflight’s `8×8×8` grid is for lightweight analytical
-checks only; it is not used for final norms or convergence measurements.
-
-## Reconstruction helpers and safeguards
-
-`reconstruct_fields.jl` provides separate helpers to load a complete saved
-particle population manifest, inspect particle counts and core sizes,
-reconstruct `U` and `Wapprox`, audit fixed counts over supplied time-step
-records, and compare a nominal grid with a refined grid on common nodes. The
-manifest loader requires one dynamic population first and all required static
-populations, rejects duplicate population names/files, and compares declared
-counts against each HDF5 snapshot’s saved `np` metadata and the number actually
-loaded. These helpers are not called by `mms2_driver.py`; complete-population
-loading and fixed-count verification have therefore not been demonstrated for
-a production field case.
-
-The reconstruction wrapper uses the installed FLOWUnsteady particle field,
-kernel, and `zeta_fmm` RBF vorticity field without changing particle strengths
-or core sizes. It adds the actual `pfield.Uinf(pfield.t)` exactly once. Sampling
-probes have zero circulation and must be removed after evaluation. Runtime
-checks require at least 8 intervals per smallest FLOWVPM `sigma` Gaussian
-radial scale and 20
-intervals per smallest prescribed target length scale. The latter is the
-localized target’s minimum support radius, used as a conservative feature
-scale; it is not a periodic wavelength. The actual spacings, particle-core
-minimum, and target scale are returned in reconstruction metadata.
-
-The grid sensitivity helper uses the configured refinement factor and
-relative tolerance (currently 2 and 1%). It compares total velocity, induced
-velocity, and `Wapprox` on shared nodes with tensor-product trapezoidal
-weights. The primary induced-velocity and vorticity metrics normalize by the
-fine-field norm and fail below a configured norm floor. It requires identical
-domains and nested coordinates. The executable generates Python coordinates
-for each actual grid; Julia checks coordinates, flattening, dimensions, and a
-known polynomial probe before reconstruction.
-
-### Snapshot reconstruction command
-
-The manifest must be JSON with `snapshot`, `physical_time_s`,
-`run_metadata_path`, `particle_directory`, `required_population_names`, and
-`populations`. For the current production metadata schema, the complete
-inventory is `dynamic` followed by `static_or_bound`. Each population entry
-must include `name`, `role`, `file_prefix`, `read_path`, `required`,
-`expected_count`, and `saved_metadata_count`. The loader checks these counts
-against each HDF5 `np` value and the actual `vpm.read!` result; saved `t`
-values must agree across populations and with the required manifest time. The
-output includes a validated manifest copy with the actual loaded count added
-to each population entry.
-
-```json
-{
-  "snapshot": 200,
-  "physical_time_s": 0.05,
-  "run_metadata_path": "/path/to/fluid/_run_metadata/run-id/run_metadata.json",
-  "particle_directory": "/path/to/fluid/",
-  "required_population_names": ["dynamic", "static_or_bound"],
-  "populations": [
-    {"name":"dynamic", "role":"dynamic", "file_prefix":"run_pfield",
-     "read_path":"/path/to/fluid/", "required":true,
-     "expected_count":1000, "saved_metadata_count":1000},
-    {"name":"static_or_bound", "role":"static", "file_prefix":"run_staticpfield",
-     "read_path":"/path/to/fluid/", "required":true,
-     "expected_count":200, "saved_metadata_count":200}
-  ]
-}
-```
+`verification/mms_2` verifies the partitioned FSI solver — FEniCS
+Reissner–Mindlin plate, FLOWUnsteady lifting-line VLM + rVPM fluid, and the
+CRM / MC-CRM / RBF interface transfer — by the method of manufactured solutions
+(MMS). Each study runs the production code paths on a manufactured problem
+whose exact solution is known in closed form. It measures errors against that
+solution under systematic refinement and reports observed orders of
+convergence.
 
 ```bash
-verification/mms_2/run_pipeline.sh reconstruct-snapshot \
-  --manifest /path/to/particle_population_manifest.json \
-  --snapshot 200 \
-  --grid-config verification/mms_2/field_mms_parameters.yaml \
-  --output verification/mms_2/results/reconstruction_case
+verification/mms_2/run_pipeline.sh all                 # everything (about 3 h on 12 cores; coupled r=8 is ~30 min per variant)
+verification/mms_2/run_pipeline.sh selftest            # analytic identities + Julia/Python agreement
+verification/mms_2/run_pipeline.sh structural          # plate: scalar gen-alpha, spatial, temporal
+verification/mms_2/run_pipeline.sh transfer            # CRM / MC-CRM / RBF force and displacement maps
+verification/mms_2/run_pipeline.sh vpm                 # free-space rVPM Eulerian field
+verification/mms_2/run_pipeline.sh coupled --levels 1,2,4 --variants two_way,prescribed_structure,bc_without_surface_velocity
+verification/mms_2/run_pipeline.sh report              # results/MMS_REPORT.md
 ```
 
-The command writes `reconstruction/snapshot_metadata.json`,
-`particle_population_audit.json`, `grid_metadata.json`, and nominal/doubled
-HDF5 files for total velocity, induced velocity, and `Wapprox`. A single saved
-snapshot cannot establish stable identity or absence of creation/removal and
-role-change events; its audit reports that limitation explicitly. Do not
-interpret the snapshot count as a time-history identity audit.
-The derived grid is never silently coarsened; the configured maximum point
-count is a memory safety limit and exceeding it stops reconstruction.
+Every study writes CSV tables (errors and pairwise observed orders), PNG/PDF
+convergence plots with reference slopes, and a JSON summary under
+`results/<study>/`. `report` collects them into `results/MMS_REPORT.md`, which
+gives the verdict for every quantity. The coupled study also keeps every
+case's configs, logs, raw fluid/solid MMS histories and `case_errors.json`.
 
-## Metrics and refinement ownership
+## Files
 
-The structural solver stores `alpha_m` and `alpha_f` as old-state weights:
-`x_stage = alpha*x_n + (1-alpha)*x_(n+1)`. Its second-order relation is
-therefore `gamma = 1/2 + alpha_m - alpha_f`; this is equivalent to the usual
-relation after converting from new-state weights. The selected `rho_inf=0.9`
-weights are recorded in `config/solid_params.yaml`. The scalar check and plate
-study use the same coefficients and evaluate the manufactured load at
-`t_n + (1-alpha_f)*dt`, the physical time of the force stage under this
-weighting convention.
+| file | role |
+|---|---|
+| `mms_config.yaml` | manufactured fields, refinement paths, expected orders, documented MMS settings |
+| `target.py` | the analytic manufactured solution and the continuum models of the production operators (Python) |
+| `fluid_mms.jl` | the same target in Julia; the fluid hooks: particle seeding, rVPM stage source, VLM BC source, Eulerian reconstruction, diagnostics |
+| `solid_source.py` | exact plate target in UFL, independent weak-form source, continuum aerodynamic load, error norms |
+| `study_structural.py` | standalone plate studies |
+| `study_transfer.py` | standalone transfer-operator studies |
+| `study_vpm.py`, `study_vpm.jl` | standalone free-space rVPM study |
+| `coupled.py` | coupled case generation, three-process launch (as `run.sh`), error extraction, orders, plots |
+| `convergence.py` | observed orders, verdicts, tables, plots |
+| `run_mms.py`, `run_pipeline.sh` | entry points |
 
-The standalone structural spatial study uses `dt=1e-4`; the temporal study
-uses the fixed `48x64` mesh and a common `0.2 s` endpoint. The structural
-Newton absolute and relative tolerances are `1e-12` for MMS runs.
+The production solvers carry only opt-in hooks. These are active only with
+`--mms-manifest`: `solid/structural_solver.py` (`_setup_mms`, `_mms_*`) and
+`fluid/src/{cli,setup,execute,runtime_callback}.jl`. `fluid/src/mms_rk3.jl` is
+the stage-source RK3 adapter; it also holds the `production_zeta_fmm_compat!`
+used by production CoreSpreading.
 
-`field_mms.py` retains tensor-product Cartesian trapezoid weights and weighted
-vector/component L2 errors. Inputs, errors, scales, and norms must be finite;
-target normalization must be nonzero. Logarithmic order calculations require
-positive errors and strictly decreasing scales, explicit common domain and
-field-quantity metadata, and report each adjacent pair. Increasing errors are
-flagged as non-monotonic; small changes are flagged as plateaus. These
-utilities have not been applied to numerical field data.
+## Why the first attempts failed and what changed
 
-- `mms_parameters.yaml` controls inherited standalone structural and legacy
-  particle-discrete settings.
-- `field_mms_parameters.yaml` controls the analytical target, reconstruction
-  box/resolution/sensitivity settings, and field refinement sequence.
-- Field refinement levels are not executed by the structural mode. There are
-  no active coupled refinement settings while coupled MMS is unsupported.
+* `verification/mms` manufactured per-particle Lagrangian trajectories and
+  built each source from the discrete operator applied to the target. The
+  structural error and the VLM circulation error were therefore zero by
+  construction. The aerodynamic reference force was computed from target
+  quantities only, and the particle "refinement" changed the target at every
+  level. No coupled level could run in any case: the YAML writer, a
+  `nothing`-returning wake monitor, an n_span mismatch, always-on trailing-wake
+  shedding and an off-by-one MMS clock each blocked it.
+* The previous `mms_2` defined a continuum vorticity target but never applied
+  it. Its fluid and coupled modes exited with status 2. Its target was 99.7%
+  uniform-freestream advection and overlapped the wing. No particles carried
+  the target vorticity. Its reconstruction called a `zeta_fmm` that crashes
+  with the installed FastMultipole, and its grid rule always exceeded its own
+  memory cap.
+* The production generalized-α pair then in `config/solid_params.yaml`
+  (α_m = 0.5789, α_f = 0.5263 as old-state weights, with γ = ½ + α_m − α_f) had
+  a spurious root −α_m/(1−α_m) = −1.375. The scheme was unconditionally
+  unstable, which made every earlier structural "convergence" result
+  meaningless. This is now fixed (Findings, "fixed" list).
 
-`fluid_mms_config.yaml` is a copy of the production fluid configuration with
-fixed-population overrides. The production CLI accepts an independent
-`--fluid` config. `particles_per_step`, `start_with_wake`, `unsteady`,
-`wake_coupled`, and `shed_boundarylayer` map through `FluidConfig.jl` into
-the setup controls. This FLOWUnsteady version has no pruning-off switch; the
-isolated config sets extreme finite thresholds that make the sphere, strength,
-and sigma pruning predicates no-ops for finite MMS states. This must be
-rechecked if state scales change. The standalone snapshot command does not
-retroactively prove those controls were used. Production per-step identity and
-lifecycle events are not written by the current solver, so full identity
-preservation remains blocked without a solver-side event log or persistent IDs.
+## The manufactured problem
 
-## Commands
+All fields are closed form (`target.py`). Nothing uses a discrete operator of
+the solver.
 
-From the repository root:
+* **Plate**: `q* = Φ(x,y) S(t)`, `S = 1 − cos Ωt`. This is a pure twist about
+  the bound-vortex line `x = c/4`: `w* = −(x − c/4) θ₀ (y/b)² S`, an in-plane
+  `u*`, and `θ* = ∇w* + ε ψ` (non-zero transverse shear). All fields vanish
+  with their span derivative at the clamped root. The twist keeps the fluid's
+  bound vortex straight and fixed. A curved line vortex has a logarithmically
+  divergent self-induction and therefore no convergent lifting-line limit.
+* **Bound circulation**: `Γ*(y,t) = G₀(1 + a sin(Ω_g t + φ)) sin²(πy/b)(1 + βy/b)`.
+  It vanishes with its slope at both wing ends.
+* **Free vorticity**: a compact analytic vortex ring `ω* = ∇ρ × m(t)` with
+  `u_ω* = curl(m × ∇φ)` and `∇²φ = ρ`. Here `ρ = ρ₀(1 − r²/R²)⁴` about a centre
+  that moves with the freestream. `u_ω*` is the exact decaying Biot–Savart
+  velocity of `ω*`, with a dipole far field, so the ring also induces velocity
+  on the wing (and vice versa through the static particles).
 
-```bash
-# Analytical and configuration preflight only; writes an ignored result file
-python3 verification/mms_2/mms2_driver.py preflight
+### Continuum models of the production operators (the "PDE" being verified)
 
-# Inherited structural run, or --dry-run to skip its solve
-verification/mms_2/run_pipeline.sh structural --study spatial
+* **Plate**: the documented Reissner–Mindlin model with Green–Lagrange
+  membrane strain and Rayleigh damping on the reference stiffness. The source
+  is the weak residual of that model at `q*`, transcribed independently of
+  `ReissnerMindlinModel`, minus the continuum aerodynamic load. The weak form
+  automatically contains the free-edge tractions of `q*`.
+* **Lifting line** (one chordwise panel, wake-coupled, finite "staple"
+  horseshoes). In the spanwise continuum limit the bound line carries `Γ(y)`
+  and the legs form a chordwise sheet of density `−∂Γ/∂y`. The control-point
+  condition contains a principal-value integral, evaluated by singularity
+  subtraction and checked against QUADPACK QAWC. The manufactured BC residual
+  `r*` (with the surface velocity) is injected into FLOWUnsteady's
+  `_extraVinf2` as `−r* n̂`.
+* **Force law** (production: Kutta–Joukowski on the bound segment, plus the
+  unsteady term `s·(−ρ ∂Γ/∂t A n)` selected by the fluid key
+  `unsteady_force_model`: s = 0 for `none`, the production default; −1 for
+  `bernoulli`; +1 for `flowunsteady_legacy`): the continuum line load
+  `f*(y,t)`. Panel resultants are `∫ f* dy`.
+* **Transfer**: CRM implies a uniform chordwise pressure `f*/c`. MC-CRM and RBF
+  imply a line load on the bound vortex `x = c/4`, where the lifting-line force
+  acts (fluid `eta_force`).
+* **rVPM**: FLOWVPM's reformulated VPM (f = 0, g = 1/5, transposed
+  stretching) with Gaussian-erf kernel and low-storage RK3. Positions carry no
+  source. The full-state sources are
+  `dΓ_p/dt ← + V_p [s_ω + 3 Z* ω*]` and `dσ_p/dt ← + σ_p Z*`, where
+  `s_ω = ∂_t ω* + (u*·∇)ω* − (∇u*)ᵀω*` and `Z* = (f+g)/(1+3f) ω*·(∇u*)ω*/|ω*|²`.
+  These make `Γ_p = V_p ω*(x_p)` and `σ_p = σ₀` exact solutions of the particle
+  system. The `3Z*ω*` term is required for rVPM: without it the error plateaus
+  at about 9%. `u*` includes the continuum limit of FLOWUnsteady's static
+  surface particles (one Gaussian blob per segment midpoint, same core size).
+* **Eulerian reconstruction**: velocity through FLOWUnsteady's `Vvpm_on_Xs`
+  (UJ_direct) and vorticity through FLOWVPM's `zeta_direct`, on fixed grids
+  that are identical at every level.
 
-# These preflight and then exit nonzero while source projection is unresolved
-verification/mms_2/run_pipeline.sh fluid
-verification/mms_2/run_pipeline.sh coupled
+## Studies, refinement paths, expected orders
 
-# Inherited particle-discrete ODE verification; this is not continuum field MMS
-verification/mms_2/run_pipeline.sh particle-discrete
+| study | refined | measured | expected |
+|---|---|---|---|
+| structural spatial | mesh 4×16 → 32×128, static nonlinear | L2 / H1 of each field | 3 / 2 |
+| structural temporal | dt, P2-exact target (zero spatial error) | L2 at final time | 2 |
+| scalar gen-α | dt | relative error | 2 |
+| transfer (force) | n_span, mesh | plate response to transferred vs continuum load | 2 |
+| transfer (displacement) | n_span, mesh | LE/TE station displacement | 2 |
+| rVPM spatial | σ = λh at fixed λ | Eulerian u, ω | 2 (σ² mollification) |
+| rVPM temporal | dt at fixed lattice | successive-dt differences | 3 (RK3) |
+| coupled | n_span, mesh ∝ r; dt ∝ 1/r; h_particle ∝ r^−½ | solid, Γ, forces, geometry, CP wake velocity, Eulerian field | 1 |
 
-# Complete-particle Eulerian reconstruction from a saved snapshot manifest
-verification/mms_2/run_pipeline.sh reconstruct-snapshot --manifest /path/to/manifest.json --snapshot 200 --output verification/mms_2/results/reconstruction_case
-```
+The coupled expected order is 1. The coupling is explicit and staggered (the
+fluid force of `t_n` is extrapolated to the structural stage
+`t_n + (1 − α_f)dt`), and the fluid's surface velocity at the control points is
+the backward difference `−(X^{n+1} − X^n)/dt`. Both are first order in dt.
+Particle spacing is refined as `r^−½` so that the O(σ²) particle error also
+scales as `1/r`. Variants:
 
-Generated results, snapshots, plots, and caches are ignored by the local
-`.gitignore`. No tests or simulations were run while applying the latest
-corrections.
+* `two_way`: the full problem.
+* `prescribed_structure`: the solid imposes `q*(t)` exactly, isolating fluid
+  and transfer errors.
+* `bc_without_surface_velocity`: negative control. The manufactured BC omits
+  the surface velocity, which is what production solved before the Vkin fix
+  (F2). The fluid now includes the surface velocity, so this variant must
+  plateau; it does (Γ error about 3 %), and before the fix it was the only
+  variant that converged.
+
+## Settings that differ from production (and why)
+
+| setting | MMS | production | reason |
+|---|---|---|---|
+| solid α_m, α_f | production (ρ∞ = 0.9: 0.4211, 0.4737) | same | none (before the F1 fix the MMS had to use 0.5/0.5 because the production pair was unstable) |
+| particles_per_step | 0 | 3 | the free vorticity is manufactured and seeded, not shed |
+| pruning | off | on | it would delete manufactured particles |
+| `vpm_relaxation` | none | corrected Pedrizzetti (every step) | a fixed-fraction projection each step is O(1) per step and does not converge |
+| `vpm_UJ` | UJ_direct | UJ_fmm (rtol 1e-3) | the FMM error floor (about 1%) and autotune side effects would mask orders |
+| VLM kernel regularization | off | off (`regularize_vlm: false`; it used to be forced on by `vlm_patch.jl`) | the fixed dimensional offset has no continuum limit; its relative effect on Γ grows about n_span² (2e-4 at n_span = 64), which capped the t = 0 order at 1.4 |
+| VLM Γ relaxation (`relaxation`) | off (−1) | 0.7 | a low-pass filter on Γ (lag, O(dt) error); production needs it for stability of the shed wake, which the MMS does not shed |
+| force_ramp_iters | 1 | 10 | continuation stages are unnecessary on the manufactured path |
+| force/geom relax | 1 | 1 | unchanged |
+| t = 0 circulation | re-solved with the wake-coupled operator and BC source | FLOWUnsteady's first solve uses semi-infinite legs and no extraVinf | consistent initial data |
+| unsteady-force start | Γ_prev = Γ_h(0) − dt ∂_tΓ*(0) | Γ_prev = Γ_h(0) (no impulse) | consistent initial data |
+| initial solid state | q*(0), q̇*(0), q̈*(0) | 0 | exact initial data |
+
+The kinematic-velocity handling, the geometry update, the transfer operators
+and their DOF maps, the force law, the load time level and the staggering are
+all run as in production. That is how the defects below became visible.
+
+## Findings (production defects the MMS detected)
+
+These are measured by the studies; see `results/MMS_REPORT.md`. Items 1–4 and
+8–9 were fixed after they were found (`review/CHANGES_AND_FIXES.md`), and the
+studies were rerun on the fixed code.
+
+Fixed:
+
+1. **Generalized-α instability** (F1). The production α pair diverged: in the
+   scalar check the error grew to about 1e13 at dt = 6.25e-3, and in the plate
+   temporal study Newton failed. After the fix (`γ = ½ − α_m + α_f`,
+   `β = ¼(1 − α_m + α_f)²`, weights from ρ∞), the production pair gives order
+   2.00 in the scalar check and in the plate temporal study.
+2. **Interface DOF map** (F9). Collapsed w-space indices were used on the
+   mixed-space DOF lists, so three tip leading-edge nodes were read and written
+   at the wrong DOFs; CRM LE displacement transfer converged at order 1.5.
+   With the coordinate-matched map it converges at 2.0 (the legacy map is
+   still evaluated as a diagnostic and still gives 1.5).
+3. **Vkin = 0 at the control points** (F2). FLOWUnsteady's previous geometry
+   was snapshotted after the geometry update, so the surface velocity never
+   entered the no-penetration condition. `two_way` and `prescribed_structure`
+   plateaued at about 3 % in Γ, and only `bc_without_surface_velocity`
+   converged. With the geometry applied after the snapshot, `two_way` and
+   `prescribed_structure` converge (Γ and force order 2.1 at the finest pair)
+   and `bc_without_surface_velocity` plateaus.
+4. **Half-panel node shift** (F13). VLM nodes received the displacement of the
+   adjacent panel centre (`e_edge_geometry` order 1). With linear
+   station-to-node interpolation the edge geometry converges at order 2.0 with
+   the structure prescribed and 1.6 in `two_way`.
+8. **Γ under-relaxation start-up**. The relaxed circulation (0.35) lagged at
+   start-up and the then-included unsteady force differentiated it, giving an
+   O(1) non-convergent force spike. The unsteady force is now off by default
+   (F10) and the MMS runs without Γ relaxation; the full-window force maximum
+   converges at order 2.0.
+9. **Fixed VLM core radius**. `vlm_patch.jl` always added core_rad = 1e-9 m².
+   It now follows `regularize_vlm` (default false).
+
+Open (properties of the chosen operators or schemes):
+
+5. **MC-CRM chordwise load**. The optimiser's chord distribution has no
+   consistent limit, so the plate-response error plateaus at about 1e-3.
+6. **RBF with a fixed radius**. Force transfer degrades from order 2 to order
+   1. Displacement transfer stops converging once the station spacing falls
+   below `rbf_radius`.
+7. **Explicit staggering**. The coupled scheme is first order in time by
+   design; the observed coupled orders (1.4–2) are above that because the
+   spatial errors dominate at these levels.
+
+## Notes and limits
+
+* The rVPM spatial study starts pre-asymptotic. Observed orders rise
+  monotonically (1.19, 1.50, 1.72, 1.85 for u) and reach the order-2 tolerance
+  on the finest pair. Direct summation limits it to about 3×10⁴ particles.
+* Membrane (in-plane) temporal errors are noisy (pairwise orders 2.49, 0.43,
+  1.79 with ρ∞ = 0.9): the stiff membrane modes (about 7×10³ rad/s, ω·dt ≫ 1)
+  are only weakly damped. w and θ show clean order 2.00.
+* The coupled study was rerun on levels r = 1, 2, 4 (r = 8 takes about 30 min
+  per variant and was not rerun after the fixes).
+* Shedding and pruning are excluded from the coupled MMS. With a manufactured
+  free-vorticity field the wake is not shed, so those code paths are not
+  verified here.
+* Coupled errors are evaluated at one common time `t_c = t_f − dt₀`, which is
+  a fluid callback at every level (the fluid's last callback is at `t_f − dt_r`).
+  Time maxima use `max_t ‖e(t)‖ / max_t ‖exact(t)‖`, because instantaneous
+  relative errors are ill-conditioned while `q* ∝ 1 − cos Ωt ≈ 0`. The force
+  maximum is also reported after the start-up window.
+* `e_grid_u_total` is normalised by the induced velocity, not by the
+  freestream-dominated total.

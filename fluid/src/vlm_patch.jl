@@ -1,6 +1,8 @@
 # Keep FLOWVLM robust against colinearity/typing edge cases.
-
-vlm.VLMSolver._regularize(true)
+# Kernel regularization (FLOWVLM's additive core_rad = 1e-9 m^2 on |r1 x r2|^2)
+# is NOT switched on here any more: it used to be enabled unconditionally,
+# overriding the `regularize_vlm` config key (audit S13). setup.jl sets it from
+# the config (default false, FLOWVLM's own default).
 
 function vlm.VLMSolver._V_AB(A::Vector{<:vlm.VLMSolver.FWrap}, B, C, gamma; ign_col::Bool=false)
     r0 = B - A
