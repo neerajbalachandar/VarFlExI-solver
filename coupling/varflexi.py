@@ -68,7 +68,7 @@ def residual_metrics(
 ) -> Tuple[float, float, float]:
     reference_norm = vector_norm(current)
     if previous is None or len(current) == 0 or len(current) != len(previous):
-        return 0.0, reference_norm, 0.0
+        return float("nan"), reference_norm, float("nan")
 
     residual_sq = 0.0
     for a, b in zip(current, previous):
@@ -106,13 +106,23 @@ def transfer_metrics(
     return residual, relative_error
 
 
-def force_components(forces: Sequence[Sequence[float]]) -> Tuple[float, float]:
+def _direction(raw: Any, key: str) -> List[float]:
+    if not isinstance(raw, (list, tuple)) or len(raw) != 3:
+        raise RuntimeError(f"fluid payload must carry '{key}' as a 3-vector (wind axes, audit F3)")
+    return [float(v) for v in raw]
+
+
+def force_components(
+    forces: Sequence[Sequence[float]],
+    lift_dir: Sequence[float],
+    drag_dir: Sequence[float],
+) -> Tuple[float, float]:
+    """Lift and drag in wind axes: projections on the lift/drag unit vectors."""
     lift = 0.0
     drag = 0.0
     for row in forces:
-        if len(row) >= 3:
-            drag -= float(row[0])
-            lift += float(row[2])
+        lift += sum(float(row[k]) * float(lift_dir[k]) for k in range(3))
+        drag += sum(float(row[k]) * float(drag_dir[k]) for k in range(3))
     return lift, drag
 
 
@@ -120,8 +130,10 @@ def force_coefficients(
     forces: Sequence[Sequence[float]],
     q_inf: Optional[float],
     ref_area: Optional[float],
+    lift_dir: Sequence[float],
+    drag_dir: Sequence[float],
 ) -> Tuple[float, float]:
-    lift, drag = force_components(forces)
+    lift, drag = force_components(forces, lift_dir, drag_dir)
     if q_inf is None or ref_area is None:
         return float("nan"), float("nan")
     denom = max(float(q_inf) * float(ref_area), 1.0e-16)
@@ -140,7 +152,19 @@ def optional_float(data: Dict[str, Any], key: str, default: float = float("nan")
 class CouplingRuntimeState:
     prev_geometry: Optional[List[List[float]]] = None
     prev_forces: Optional[List[List[float]]] = None
-    aitken_relax: float = 1.0
+    prev_forces_unsteady: Optional[List[List[float]]] = None
+    # Interface energy bookkeeping (audit F14).
+    prev_force_points: Optional[List[List[float]]] = None
+    prev_unsteady_points: Optional[List[List[float]]] = None
+    prev_force_sent: Optional[List[List[float]]] = None
+    prev_force_unsteady_sent: Optional[List[List[float]]] = None
+    prev_force_raw: Optional[List[List[float]]] = None
+    prev_force_unsteady_raw: Optional[List[List[float]]] = None
+    prev_fluid_time: float = float("nan")
+    pending_work_solid: float = float("nan")
+    cum_work_fluid: float = 0.0
+    cum_work_solid: float = 0.0
+    cum_gross_work: float = 0.0
 
 
 class VarFlExICoupler:
@@ -164,7 +188,14 @@ class VarFlExICoupler:
         )
         self._last_force_change_warning_step = 0
         self.epsilon_reg = float(cfg_get(self.coupling_params, "epsilon_reg", default=1.0e-16))
-        self.use_aitken = as_bool(cfg_get(self.coupling_params, "use_aitken", default=False))
+        # The former "Aitken" option was an amplitude-dependent heuristic filter
+        # (x0.9 / x1.05 of the relaxation factor), not Aitken's method, and this
+        # coupler performs no sub-iterations for it to accelerate (audit F44).
+        if as_bool(cfg_get(self.coupling_params, "use_aitken", default=False)):
+            raise ValueError("use_aitken is not supported: the coupling is a single pass per step "
+                             "(no sub-iterations); the old option was a heuristic load filter")
+        if not 0.0 < self.force_relax <= 1.0:
+            raise ValueError("force_relax must lie in (0, 1]")
         self.debug_io = as_bool(cfg_get(self.coupling_params, "debug_io", default=False))
 
         results_root = cfg_get(self.coupling_params, "results_root", default=os.path.join(self.repo_root, "results"))
@@ -178,7 +209,8 @@ class VarFlExICoupler:
         self.history_jsonl_path = os.path.join(self.results_dir, "forces_sent_received_history.jsonl")
         self.metadata_json_path = os.path.join(self.results_dir, "coupling_run_metadata.json")
 
-        self.state = CouplingRuntimeState(aitken_relax=self.force_relax)
+        self.energy_csv_path = os.path.join(self.results_dir, "interface_energy_history.csv")
+        self.state = CouplingRuntimeState()
 
     def port_owner_hint(self) -> str:
         return f"Port {self.port} is already in use. Stop the old process or choose another port."
@@ -213,7 +245,7 @@ class VarFlExICoupler:
         print(
             "Coupling config: "
             f"NSTEPS={self.nsteps}, FORCE_RELAX={self.force_relax}, "
-            f"GEOM_RELAX={self.geom_relax}, AITKEN={self.use_aitken}"
+            f"GEOM_RELAX={self.geom_relax}"
         )
 
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -283,161 +315,203 @@ class VarFlExICoupler:
                     f"received {len(forces)}, expected {expected} ({n_span}x{n_chord})"
                 )
 
-    def relax_forces(self, forces: List[List[float]]) -> Tuple[List[List[float]], float, float, float, float]:
-        force_residual, force_reference_norm, force_relative_error = residual_metrics(
+    def relax_forces(self, forces: List[List[float]], forces_unsteady: Optional[List[List[float]]] = None):
+        """Under-relax the panel forces (the only relaxation in the chain, F43).
+
+        A relaxation factor w < 1 is a first-order low-pass filter on the load:
+        lag atan[(1-w) sin(wdt) / (1-(1-w) cos(wdt))] and gain loss, i.e.
+        artificial damping of the coupled response. The default is 1 (off).
+        """
+        force_inc, force_reference_norm, force_rel_inc = residual_metrics(
             forces, self.state.prev_forces, self.epsilon_reg
         )
-        relax_used = self.force_relax
+        w = self.force_relax
 
-        if self.use_aitken and self.state.prev_forces is not None:
-            if force_relative_error > 1.0e-2:
-                self.state.aitken_relax = max(0.25, 0.9 * self.state.aitken_relax)
-            else:
-                self.state.aitken_relax = min(1.0, 1.05 * self.state.aitken_relax)
-            relax_used = max(0.2, min(1.0, self.state.aitken_relax))
+        def blend(new, old):
+            if old is None or w >= 1.0:
+                return [row[:] for row in new]
+            return [[w * float(a) + (1.0 - w) * float(b) for a, b in zip(rn, ro)]
+                    for rn, ro in zip(new, old)]
 
-        if self.state.prev_forces is None or relax_used >= 0.999:
-            relaxed = [row[:] for row in forces]
-        else:
-            relaxed = []
-            for f_new, f_old in zip(forces, self.state.prev_forces):
-                relaxed.append(
-                    [
-                        relax_used * float(f_new[0]) + (1.0 - relax_used) * float(f_old[0]),
-                        relax_used * float(f_new[1]) + (1.0 - relax_used) * float(f_old[1]),
-                        relax_used * float(f_new[2]) + (1.0 - relax_used) * float(f_old[2]),
-                    ]
-                )
-
+        relaxed = blend(forces, self.state.prev_forces)
+        relaxed_uns = None
+        if forces_unsteady is not None:
+            old_uns = self.state.prev_forces_unsteady
+            if old_uns is None and self.state.prev_forces is not None:
+                old_uns = [[0.0, 0.0, 0.0] for _ in forces_unsteady]   # previous unsteady part was zero
+            relaxed_uns = blend(forces_unsteady, old_uns)
+            self.state.prev_forces_unsteady = [row[:] for row in relaxed_uns]
+        elif self.state.prev_forces_unsteady is not None:
+            relaxed_uns = blend([[0.0, 0.0, 0.0] for _ in forces], self.state.prev_forces_unsteady)
+            self.state.prev_forces_unsteady = [row[:] for row in relaxed_uns]
         self.state.prev_forces = [row[:] for row in relaxed]
-        return relaxed, relax_used, force_residual, force_reference_norm, force_relative_error
+        return relaxed, relaxed_uns, w, force_inc, force_reference_norm, force_rel_inc
+
+    def interface_energy_row(self, force_data: Dict[str, Any], step: int):
+        """Close the interval [t_(k-1), t_k] of the interface energy balance.
+
+        Fluid side: the force the solid received in row k-1 times the motion of
+        the fluid's force-application points between callback k-1 and k (the
+        fluid geometry at callback k is the structural state after solid step
+        k-1). Solid side: f_nodal . dq of the same solid step. Their difference
+        is the interface energy defect of the transfer (geometry and load
+        operators, eta locations, time levels). Returns None for the first row.
+        """
+        pts = vector_rows(force_data.get("force_application_point_absolute"), "force_application_point_absolute")
+        upts = vector_rows(force_data.get("unsteady_force_point_absolute"), "unsteady_force_point_absolute")
+        st = self.state
+        row = None
+        if st.prev_force_points is not None and pts and len(pts) == len(st.prev_force_points):
+            def work(F, X1, X0):
+                return sum(sum(float(f[k]) * (float(a[k]) - float(b[k])) for k in range(3))
+                           for f, a, b in zip(F, X1, X0))
+
+            def gross(F, X1, X0):
+                return sum(math.sqrt(sum(float(f[k]) ** 2 for k in range(3))) *
+                           math.sqrt(sum((float(a[k]) - float(b[k])) ** 2 for k in range(3)))
+                           for f, a, b in zip(F, X1, X0))
+
+            F_sent = st.prev_force_sent
+            F_uns = st.prev_force_unsteady_sent
+            if F_uns is not None and upts and st.prev_unsteady_points is not None:
+                F_main = [[a - b for a, b in zip(r, u)] for r, u in zip(F_sent, F_uns)]
+                wf = work(F_main, pts, st.prev_force_points) + work(F_uns, upts, st.prev_unsteady_points)
+                g = gross(F_main, pts, st.prev_force_points) + gross(F_uns, upts, st.prev_unsteady_points)
+            else:
+                wf = work(F_sent, pts, st.prev_force_points)
+                g = gross(F_sent, pts, st.prev_force_points)
+            F_raw, F_uns_raw = st.prev_force_raw, st.prev_force_unsteady_raw
+            if F_uns_raw is not None and upts and st.prev_unsteady_points is not None:
+                F_main_raw = [[a - b for a, b in zip(r, u)] for r, u in zip(F_raw, F_uns_raw)]
+                wf_raw = work(F_main_raw, pts, st.prev_force_points) + work(F_uns_raw, upts, st.prev_unsteady_points)
+            else:
+                wf_raw = work(F_raw, pts, st.prev_force_points)
+            ws = st.pending_work_solid
+            if math.isfinite(ws):
+                st.cum_work_fluid += wf
+                st.cum_work_solid += ws
+                st.cum_gross_work += g
+            row = {
+                "interval": step - 1,
+                "t_start_s": st.prev_fluid_time,
+                "t_end_s": optional_float(force_data, "fluid_time_s"),
+                "work_fluid_J": wf,
+                "work_fluid_unrelaxed_force_J": wf_raw,
+                "work_solid_J": ws,
+                "work_defect_J": wf - ws,
+                "gross_work_J": g,
+                "cum_work_fluid_J": st.cum_work_fluid,
+                "cum_work_solid_J": st.cum_work_solid,
+                "cum_defect_J": st.cum_work_fluid - st.cum_work_solid,
+                "cum_gross_work_J": st.cum_gross_work,
+                "cum_relative_defect": (st.cum_work_fluid - st.cum_work_solid) / max(st.cum_gross_work, 1e-300),
+            }
+        st.prev_force_points = pts or None
+        st.prev_unsteady_points = upts or None
+        st.prev_fluid_time = optional_float(force_data, "fluid_time_s")
+        return row
+
+    @staticmethod
+    def _json_safe(value):
+        """Replace non-finite floats by None: JSON has no NaN/Inf and the Julia
+        parser rejects them (undefined increments are NaN by design, F40)."""
+        if isinstance(value, float):
+            return value if math.isfinite(value) else None
+        if isinstance(value, dict):
+            return {k: VarFlExICoupler._json_safe(v) for k, v in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [VarFlExICoupler._json_safe(v) for v in value]
+        return value
 
     def send_json(self, conn, payload: Dict[str, Any]):
-        conn.sendall((json.dumps(payload) + "\n").encode("utf-8"))
+        conn.sendall((json.dumps(self._json_safe(payload), allow_nan=False) + "\n").encode("utf-8"))
+
+    CSV_COLUMNS = [
+        "step", "fluid_time_s", "solid_interval_end_s", "force_relax_used",
+        "force_relative_increment",
+        "interface_work_fluid_J", "interface_work_solid_J", "interface_work_defect_J",
+        "cum_interface_relative_defect",
+        "force_transfer_residual_norm", "force_transfer_relative_error",
+        "moment_transfer_residual_norm", "moment_transfer_relative_error",
+        "geometry_transfer_relative_error",
+        "force_transfer_apply_time", "geometry_transfer_apply_time", "solid_solve_time", "solid_io_time",
+        "cp_geometry_rms_error", "cp_geometry_max_error", "cp_geometry_relative_rms_error",
+        "cp_geometry_reference_rms", "cp_chord_representation_rms_error", "cp_geometry_mapping_rms_error",
+        "lift", "drag", "cl", "cd", "cm", "lift_sent", "drag_sent", "normal_force", "axial_force",
+        "solid_step_time", "fluid_step_time", "fluid_advance_between_callbacks_time", "coupler_step_wall_time",
+        "particle_count", "bound_circulation_l2_norm",
+        "newton_iterations", "newton_residual_norm", "newton_relative_residual", "newton_load_stages",
+        "wait_for_solid_geometry_time", "server_send_geometry_time", "wait_for_fluid_force_time",
+        "server_force_processing_time", "server_send_force_time", "wait_for_solid_diagnostic_time",
+    ]
+    ENERGY_COLUMNS = [
+        "interval", "t_start_s", "t_end_s", "work_fluid_J", "work_fluid_unrelaxed_force_J", "work_solid_J",
+        "work_defect_J", "gross_work_J", "cum_work_fluid_J", "cum_work_solid_J", "cum_defect_J",
+        "cum_gross_work_J", "cum_relative_defect",
+    ]
+
+    @staticmethod
+    def _fmt(value):
+        if value is None:
+            return ""
+        if isinstance(value, (int,)) and not isinstance(value, bool):
+            return str(value)
+        try:
+            v = float(value)
+        except (TypeError, ValueError):
+            return str(value)
+        return f"{v:.6e}" if math.isfinite(v) else "nan"
 
     def run(self):
         server = self.bind_server()
         log_fp = open(self.log_csv_path, "w", newline="", encoding="utf-8")
         history_fp = open(self.history_jsonl_path, "w", encoding="utf-8")
+        energy_fp = open(self.energy_csv_path, "w", newline="", encoding="utf-8")
         fluid_conn = fluid_file = solid_conn = solid_file = None
 
         try:
-            writer = csv.writer(log_fp)
-            writer.writerow(
-                [
-                    "step",
-                    "time",
-                    "force_relax_used",
-                    "fluid_force_update_relative_error",
-                    "incremental_work_Wf",
-                    "incremental_work_Ws",
-                    "incremental_work_defect",
-                    "incremental_work_relative_error",
-                    "force_transfer_residual_norm",
-                    "force_transfer_relative_error",
-                    "moment_transfer_residual_norm",
-                    "moment_transfer_relative_error",
-                    "force_transfer_apply_time",
-                    "geometry_transfer_apply_time",
-                    "solid_solve_time",
-                    "solid_io_time",
-                    "cp_geometry_rms_error",
-                    "cp_geometry_max_error",
-                    "cp_geometry_relative_rms_error",
-                    "cp_geometry_reference_rms",
-                    "cp_chord_representation_rms_error",
-                    "cp_geometry_mapping_rms_error",
-                    "lift",
-                    "drag",
-                    "cl",
-                    "cd",
-                    "cm",
-                    "solid_step_time",
-                    "fluid_step_time",
-                    "fluid_advance_between_callbacks_time",
-                    "particle_count",
-                    "bound_circulation_l2_norm",
-                    "newton_iterations",
-                    "newton_residual_norm",
-                    "newton_relative_residual",
-                    "newton_load_stages",
-                    "wait_for_solid_geometry_time",
-                    "server_send_geometry_time",
-                    "wait_for_fluid_force_time",
-                    "server_force_processing_time",
-                    "server_send_force_time",
-                    "wait_for_solid_diagnostic_time",
-                ]
-            )
+            writer = csv.DictWriter(log_fp, fieldnames=self.CSV_COLUMNS)
+            writer.writeheader()
+            energy_writer = csv.DictWriter(energy_fp, fieldnames=self.ENERGY_COLUMNS)
+            energy_writer.writeheader()
 
             fluid_conn, fluid_file, solid_conn, solid_file = self.wait_for_clients(server)
 
             for step in range(1, self.nsteps + 1):
+                step_wall_start = perf_counter()
                 print(f"\n--- Step {step} ---")
-                print("Waiting for geometry from solid...")
                 timing_start = perf_counter()
                 geo_data = self.read_json_line(solid_file, "Solid")
                 wait_for_solid_geometry_time = perf_counter() - timing_start
                 geometry = vector_rows(geo_data.get("geometry", []), "geometry")
                 self.validate_geometry_payload(geo_data, geometry, step)
-                print("Geometry received.")
 
-                time_value = step * self.dt if self.dt == self.dt else float("nan")
-                (
-                    geometry_residual,
-                    geometry_reference_norm,
-                    geometry_relative_error,
-                ) = residual_metrics(geometry, self.state.prev_geometry, self.epsilon_reg)
+                geometry_inc, geometry_reference_norm, geometry_rel_inc = residual_metrics(
+                    geometry, self.state.prev_geometry, self.epsilon_reg)
                 self.state.prev_geometry = [row[:] for row in geometry]
-                solid_step_time = optional_float(geo_data, "solid_step_time")
-                cp_geometry_rms_error = optional_float(geo_data, "cp_geometry_rms_error")
-                cp_geometry_max_error = optional_float(geo_data, "cp_geometry_max_error")
-                cp_geometry_relative_rms_error = optional_float(
-                    geo_data, "cp_geometry_relative_rms_error"
-                )
-                cp_geometry_reference_rms = optional_float(geo_data, "cp_geometry_reference_rms")
-                cp_chord_representation_rms_error = optional_float(
-                    geo_data, "cp_chord_representation_rms_error"
-                )
-                cp_geometry_mapping_rms_error = optional_float(
-                    geo_data, "cp_geometry_mapping_rms_error"
-                )
-                surface_strain_percent = optional_float(geo_data, "surface_strain_percent")
-                strain_increase_percentage_points = optional_float(
-                    geo_data, "strain_increase_percentage_points"
-                )
-
                 if self.debug_io and geometry:
                     geom_mag = [(g[0] ** 2 + g[1] ** 2 + g[2] ** 2) ** 0.5 for g in geometry]
                     print(f"Geometry max={max(geom_mag):.6e}, mean={sum(geom_mag)/len(geom_mag):.6e}")
 
-                print("Sending geometry to fluid...")
-                geo_data["geometry_residual"] = geometry_residual
-                geo_data["geometry_reference_norm"] = geometry_reference_norm
-                geo_data["geometry_relative_error"] = geometry_relative_error
                 timing_start = perf_counter()
                 self.send_json(fluid_conn, geo_data)
                 server_send_geometry_time = perf_counter() - timing_start
-                print(
-                    f"Geometry residual={geometry_residual:.3e}, "
-                    f"relative={geometry_relative_error:.3e}"
-                )
 
-                print("Waiting for forces from fluid...")
                 timing_start = perf_counter()
                 force_data = self.read_json_line(fluid_file, "Fluid")
                 wait_for_fluid_force_time = perf_counter() - timing_start
                 force_processing_start = perf_counter()
                 forces = vector_rows(force_data.get("force", []), "force")
                 self.validate_force_payload(force_data, forces, step)
+                forces_uns = vector_rows(force_data.get("force_unsteady"), "force_unsteady") or None
+                if forces_uns is not None and not any(any(v != 0.0 for v in r) for r in forces_uns):
+                    forces_uns = None
+                lift_dir = _direction(force_data.get("lift_direction"), "lift_direction")
+                drag_dir = _direction(force_data.get("drag_direction"), "drag_direction")
                 bound_circulation = force_data.get("bound_circulation")
                 if bound_circulation is not None:
                     if not isinstance(bound_circulation, list) or len(bound_circulation) != len(forces):
-                        raise RuntimeError(
-                            f"Bound-circulation payload length mismatch at step {step}: "
-                            f"received {len(bound_circulation) if isinstance(bound_circulation, list) else 'non-list'}, "
-                            f"expected {len(forces)}"
-                        )
+                        raise RuntimeError(f"Bound-circulation payload length mismatch at step {step}")
                     bound_circulation = [float(value) for value in bound_circulation]
                     if not all(math.isfinite(value) for value in bound_circulation):
                         raise RuntimeError(f"Non-finite bound circulation at step {step}")
@@ -446,48 +520,50 @@ class VarFlExICoupler:
                     particle_count = int(particle_count)
                     if particle_count < 0:
                         raise RuntimeError(f"Negative particle count at step {step}")
-                print("Forces received.")
+
+                # Interface energy: close the previous interval with the new
+                # force-application points before the state is overwritten.
+                energy_row = self.interface_energy_row(force_data, step)
+                if energy_row is not None:
+                    energy_writer.writerow({k: self._fmt(energy_row.get(k)) for k in self.ENERGY_COLUMNS})
+                    energy_fp.flush()
 
                 forces_received_raw = [row[:] for row in forces]
-                (
-                    relaxed_forces,
-                    relax_used,
-                    force_residual,
-                    force_reference_norm,
-                    force_relative_error,
-                ) = self.relax_forces(forces)
+                relaxed_forces, relaxed_uns, relax_used, force_inc, force_reference_norm, force_rel_inc = \
+                    self.relax_forces(forces, forces_uns)
                 if (
-                    math.isfinite(force_relative_error)
-                    and force_relative_error >= self.force_change_warning_relative
+                    math.isfinite(force_rel_inc)
+                    and force_rel_inc >= self.force_change_warning_relative
                     and step - self._last_force_change_warning_step >= self.force_change_warning_interval
                 ):
                     print(
                         f"WARNING: force change is large at step {step}: "
-                        f"relative increment={force_relative_error:.3e} "
+                        f"relative increment={force_rel_inc:.3e} "
                         f"(warning threshold={self.force_change_warning_relative:.3e}); "
                         "check fluid loads, structural response, and coupling stability"
                     )
                     self._last_force_change_warning_step = step
-                force_data["force"] = relaxed_forces
+                self.state.prev_force_sent = [row[:] for row in relaxed_forces]
+                self.state.prev_force_unsteady_sent = relaxed_uns
+                self.state.prev_force_raw = forces_received_raw
+                self.state.prev_force_unsteady_raw = [r[:] for r in forces_uns] if forces_uns is not None else None
 
                 q_inf = force_data.get("q_inf")
                 ref_area = force_data.get("ref_area")
-                cl, cd = force_coefficients(relaxed_forces, q_inf, ref_area)
-                lift, drag = force_components(relaxed_forces)
+                # The fluid's lift/drag/cl/cd (raw, wind axes) are kept; the
+                # load actually sent to the solid is reported separately (F43).
+                lift_sent, drag_sent = force_components(relaxed_forces, lift_dir, drag_dir)
                 fluid_step_time = optional_float(force_data, "fluid_step_time")
                 fluid_advance_between_callbacks_time = optional_float(
-                    force_data,
-                    "fluid_advance_between_callbacks_time",
+                    force_data, "fluid_advance_between_callbacks_time",
                     default=optional_float(force_data, "fluid_interstep_time"),
                 )
-                force_data["lift"] = lift
-                force_data["drag"] = drag
-                force_data["cl"] = cl
-                force_data["cd"] = cd
-                force_data["fluid_step_time"] = fluid_step_time
-                force_data["force_residual"] = force_residual
+                force_data["force"] = relaxed_forces
+                if relaxed_uns is not None:
+                    force_data["force_unsteady"] = relaxed_uns
+                force_data["force_increment"] = force_inc
                 force_data["force_reference_norm"] = force_reference_norm
-                force_data["force_relative_error"] = force_relative_error
+                force_data["force_relative_increment"] = force_rel_inc
 
                 solid_geometry_absolute = (
                     vector_rows(geo_data.get("geometry_le_absolute", []), "geometry_le_absolute")
@@ -497,238 +573,126 @@ class VarFlExICoupler:
                     vector_rows(force_data.get("geometry_le_absolute", []), "geometry_le_absolute")
                     + vector_rows(force_data.get("geometry_te_absolute", []), "geometry_te_absolute")
                 )
-                (
-                    geometry_transfer_residual,
-                    geometry_transfer_relative_error,
-                ) = transfer_metrics(
-                    solid_geometry_absolute,
-                    fluid_geometry_absolute,
-                    self.epsilon_reg,
-                )
+                geometry_transfer_residual, geometry_transfer_relative_error = transfer_metrics(
+                    solid_geometry_absolute, fluid_geometry_absolute, self.epsilon_reg)
 
-                if self.debug_io and relaxed_forces:
-                    print(
-                        f"Sample force[0] = {relaxed_forces[0]} "
-                        f"(relax={relax_used:.3f}, residual={force_residual:.3e}, "
-                        f"relative={force_relative_error:.3e})"
-                    )
-
-                print("Sending forces to solid...")
                 server_force_processing_time = perf_counter() - force_processing_start
                 timing_start = perf_counter()
                 self.send_json(solid_conn, force_data)
                 server_send_force_time = perf_counter() - timing_start
                 timing_start = perf_counter()
-                force_transfer_data = self.read_json_line(
-                    solid_file, "Solid force-transfer diagnostic"
-                )
+                diag = self.read_json_line(solid_file, "Solid force-transfer diagnostic")
                 wait_for_solid_diagnostic_time = perf_counter() - timing_start
-                if force_transfer_data.get("type") != "force_transfer_diagnostics":
+                if diag.get("type") != "force_transfer_diagnostics":
                     raise RuntimeError(
                         "Solid sent an unexpected message while coupling expected "
-                        f"force-transfer diagnostics at step {step}: {force_transfer_data}"
+                        f"force-transfer diagnostics at step {step}: {diag}"
                     )
-                force_transfer_step = int(force_transfer_data.get("step", -1))
-                if force_transfer_step != step:
+                if int(diag.get("step", -1)) != step:
                     raise RuntimeError(
-                        f"Solid force-transfer diagnostic step mismatch: "
-                        f"got {force_transfer_step}, expected {step}"
-                    )
-                incremental_work_Wf = optional_float(force_transfer_data, "incremental_work_Wf")
-                incremental_work_Ws = optional_float(force_transfer_data, "incremental_work_Ws")
-                incremental_work_defect = optional_float(force_transfer_data, "incremental_work_defect")
-                incremental_work_relative_error = optional_float(
-                    force_transfer_data, "incremental_work_relative_error"
-                )
-                force_transfer_residual_norm = optional_float(
-                    force_transfer_data, "force_transfer_residual_norm"
-                )
-                force_transfer_relative_error = optional_float(
-                    force_transfer_data, "force_transfer_relative_error"
-                )
-                moment_transfer_residual_norm = optional_float(
-                    force_transfer_data, "moment_transfer_residual_norm"
-                )
-                moment_transfer_relative_error = optional_float(
-                    force_transfer_data, "moment_transfer_relative_error"
-                )
-                force_transfer_apply_time = optional_float(force_transfer_data, "force_transfer_apply_time")
-                geometry_transfer_apply_time = optional_float(geo_data, "geometry_transfer_apply_time")
-                solid_solve_time = optional_float(geo_data, "solid_solve_time")
-                solid_io_time = optional_float(geo_data, "solid_io_time")
-                crm_setup_time = optional_float(force_transfer_data, "crm_setup_time")
-                rbf_setup_time = optional_float(force_transfer_data, "rbf_setup_time")
-                geometry_rbf_setup_time = optional_float(force_transfer_data, "geometry_rbf_setup_time")
-                geometry_crm_setup_time = optional_float(force_transfer_data, "geometry_crm_setup_time")
-                newton_iterations = optional_float(force_transfer_data, "newton_iterations")
-                newton_residual_norm = optional_float(force_transfer_data, "newton_residual_norm")
-                newton_relative_residual = optional_float(force_transfer_data, "newton_relative_residual")
-                newton_load_stages = optional_float(force_transfer_data, "newton_load_stages")
-                force_transfer_mode = str(force_transfer_data.get("force_transfer_mode", ""))
-                displacement_transfer_mode = str(
-                    force_transfer_data.get("displacement_transfer_mode", "")
-                )
-                crm_moment_conservative = bool(
-                    force_transfer_data.get("crm_moment_conservative", False)
-                )
-                crm_minimum_active_force_weight = optional_float(
-                    force_transfer_data, "crm_minimum_active_force_weight"
-                )
-                crm_max_moment_constraint_residual = optional_float(
-                    force_transfer_data, "crm_max_moment_constraint_residual"
-                )
-                rbf_radius = optional_float(force_transfer_data, "rbf_radius")
-                rbf_neighbors = optional_float(force_transfer_data, "rbf_neighbors")
+                        f"Solid force-transfer diagnostic step mismatch: got {diag.get('step')}, expected {step}")
+                self.state.pending_work_solid = optional_float(diag, "interface_work_solid")
+
                 if step == 1:
                     run_metadata = {
-                        "force_transfer_mode": force_transfer_mode,
-                        "displacement_transfer_mode": displacement_transfer_mode,
-                        "crm_moment_conservative": crm_moment_conservative,
-                        "crm_minimum_active_force_weight": crm_minimum_active_force_weight,
-                        "crm_max_moment_constraint_residual": crm_max_moment_constraint_residual,
-                        "rbf_radius": rbf_radius,
-                        "rbf_neighbors": rbf_neighbors,
-                        "crm_force_operator_setup_time_s": crm_setup_time,
-                        "rbf_force_operator_setup_time_s": rbf_setup_time,
-                        "rbf_geometry_operator_setup_time_s": geometry_rbf_setup_time,
-                        "crm_geometry_operator_setup_time_s": geometry_crm_setup_time,
+                        key: diag.get(key) for key in (
+                            "force_transfer_mode", "displacement_transfer_mode", "crm_moment_conservative",
+                            "crm_minimum_active_force_weight", "crm_max_moment_constraint_residual",
+                            "rbf_radius", "rbf_neighbors", "eta_force", "load_time_level",
+                            "operator_adjointness_relative_error", "n_structural_dof")
                     }
+                    run_metadata.update({
+                        "crm_force_operator_setup_time_s": diag.get("crm_setup_time"),
+                        "rbf_force_operator_setup_time_s": diag.get("rbf_setup_time"),
+                        "rbf_geometry_operator_setup_time_s": diag.get("geometry_rbf_setup_time"),
+                        "crm_geometry_operator_setup_time_s": diag.get("geometry_crm_setup_time"),
+                        "force_relax": self.force_relax,
+                        "unsteady_force_model": force_data.get("unsteady_force_model"),
+                        "lift_direction": lift_dir,
+                        "drag_direction": drag_dir,
+                        "time_convention": "row k: fluid force at fluid_time_s=(k-1)dt on the geometry of "
+                                           "solid step k-1; solid step k integrates [t_(k-1), t_k], "
+                                           "solid_interval_end_s=k dt",
+                    })
                     with open(self.metadata_json_path, "w", encoding="utf-8") as metadata_fp:
                         json.dump(run_metadata, metadata_fp, indent=2, allow_nan=True)
-                    print(
-                        "Transfer configuration: "
-                        f"force={force_transfer_mode}, displacement={displacement_transfer_mode}, "
-                        f"CRM moment-constrained={crm_moment_conservative}, "
-                        f"rbf_radius={rbf_radius}, rbf_neighbors={rbf_neighbors}"
-                    )
+                    print(f"Transfer configuration: {run_metadata}")
 
-                json.dump(
-                    {
-                        "step": step,
-                        "time": time_value,
-                        "solid_time_s": optional_float(geo_data, "solid_time_s"),
-                        "fluid_time_s": optional_float(force_data, "fluid_time_s"),
-                        "particle_count": particle_count,
-                        "bound_circulation": bound_circulation,
-                        "rVPM_RK3_stage_times_s": force_data.get("rVPM_RK3_stage_times_s", []),
-                        "rVPM_RK3_stage_source_norms": force_data.get("rVPM_RK3_stage_source_norms", []),
-                        "bound_circulation_l2_norm": math.sqrt(
-                            sum(value * value for value in bound_circulation or [])
-                        ),
-                        "n_span": force_data.get("n_span"),
-                        "n_chord": force_data.get("n_chord"),
-                        "bound_circulation": force_data.get("bound_circulation"),
-                        "particle_count": force_data.get("particle_count"),
-                        "indexing": force_data.get("indexing", "span-major"),
-                        "force_relax_used": relax_used,
-                        "force_residual": force_residual,
-                        "force_reference_norm": force_reference_norm,
-                        "force_relative_error": force_relative_error,
-                        "incremental_work_Wf": incremental_work_Wf,
-                        "incremental_work_Ws": incremental_work_Ws,
-                        "incremental_work_defect": incremental_work_defect,
-                        "incremental_work_relative_error": incremental_work_relative_error,
-                        "force_transfer_residual_norm": force_transfer_residual_norm,
-                        "force_transfer_relative_error": force_transfer_relative_error,
-                        "moment_transfer_residual_norm": moment_transfer_residual_norm,
-                        "moment_transfer_relative_error": moment_transfer_relative_error,
-                        "force_transfer_apply_time": force_transfer_apply_time,
-                        "geometry_transfer_apply_time": geometry_transfer_apply_time,
-                        "solid_solve_time": solid_solve_time,
-                        "solid_io_time": solid_io_time,
-                        "geometry_residual": geometry_residual,
-                        "geometry_reference_norm": geometry_reference_norm,
-                        "geometry_relative_error": geometry_relative_error,
-                        "geometry_transfer_residual": geometry_transfer_residual,
-                        "geometry_transfer_relative_error": geometry_transfer_relative_error,
-                        "cp_geometry_rms_error": cp_geometry_rms_error,
-                        "cp_geometry_max_error": cp_geometry_max_error,
-                        "cp_geometry_relative_rms_error": cp_geometry_relative_rms_error,
-                        "cp_geometry_reference_rms": cp_geometry_reference_rms,
-                        "cp_chord_representation_rms_error": cp_chord_representation_rms_error,
-                        "cp_geometry_mapping_rms_error": cp_geometry_mapping_rms_error,
-                        "surface_strain_percent": surface_strain_percent,
-                        "strain_increase_percentage_points": strain_increase_percentage_points,
-                        "force_received": forces_received_raw,
-                        "force_sent": relaxed_forces,
-                        "lift": lift,
-                        "drag": drag,
-                        "cl": cl,
-                        "cd": cd,
-                        "cm": optional_float(force_data, "cm"),
-                        "newton_iterations": newton_iterations,
-                        "newton_residual_norm": newton_residual_norm,
-                        "newton_relative_residual": newton_relative_residual,
-                        "newton_load_stages": newton_load_stages,
-                        "force_transfer_mode": force_transfer_mode,
-                        "displacement_transfer_mode": displacement_transfer_mode,
-                        "crm_moment_conservative": crm_moment_conservative,
-                        "rbf_radius": rbf_radius,
-                        "rbf_neighbors": rbf_neighbors,
-                        "wait_for_solid_geometry_time": wait_for_solid_geometry_time,
-                        "server_send_geometry_time": server_send_geometry_time,
-                        "wait_for_fluid_force_time": wait_for_fluid_force_time,
-                        "server_force_processing_time": server_force_processing_time,
-                        "server_send_force_time": server_send_force_time,
-                        "wait_for_solid_diagnostic_time": wait_for_solid_diagnostic_time,
-                        "solid_step_time": solid_step_time,
-                        "fluid_step_time": fluid_step_time,
-                        "fluid_advance_between_callbacks_time": fluid_advance_between_callbacks_time,
-                    },
-                    history_fp,
-                )
+                fluid_time = optional_float(force_data, "fluid_time_s")
+                row = {
+                    "step": step,
+                    "fluid_time_s": fluid_time,
+                    "solid_interval_end_s": optional_float(diag, "solid_time_end_s",
+                                                           default=step * self.dt if self.dt == self.dt else float("nan")),
+                    "force_relax_used": relax_used,
+                    "force_relative_increment": force_rel_inc,
+                    "interface_work_fluid_J": energy_row["work_fluid_J"] if energy_row else float("nan"),
+                    "interface_work_solid_J": energy_row["work_solid_J"] if energy_row else float("nan"),
+                    "interface_work_defect_J": energy_row["work_defect_J"] if energy_row else float("nan"),
+                    "cum_interface_relative_defect": energy_row["cum_relative_defect"] if energy_row else float("nan"),
+                    "geometry_transfer_relative_error": geometry_transfer_relative_error,
+                    "lift": optional_float(force_data, "lift"),
+                    "drag": optional_float(force_data, "drag"),
+                    "cl": optional_float(force_data, "cl"),
+                    "cd": optional_float(force_data, "cd"),
+                    "cm": optional_float(force_data, "cm"),
+                    "lift_sent": lift_sent,
+                    "drag_sent": drag_sent,
+                    "normal_force": optional_float(force_data, "normal_force"),
+                    "axial_force": optional_float(force_data, "axial_force"),
+                    "fluid_step_time": fluid_step_time,
+                    "fluid_advance_between_callbacks_time": fluid_advance_between_callbacks_time,
+                    "particle_count": particle_count,
+                    "bound_circulation_l2_norm": math.sqrt(sum(v * v for v in bound_circulation or [])),
+                    "wait_for_solid_geometry_time": wait_for_solid_geometry_time,
+                    "server_send_geometry_time": server_send_geometry_time,
+                    "wait_for_fluid_force_time": wait_for_fluid_force_time,
+                    "server_force_processing_time": server_force_processing_time,
+                    "server_send_force_time": server_send_force_time,
+                    "wait_for_solid_diagnostic_time": wait_for_solid_diagnostic_time,
+                }
+                # Solid step-k quantities come from the step-k diagnostic (F12).
+                for key in ("force_transfer_residual_norm", "force_transfer_relative_error",
+                            "moment_transfer_residual_norm", "moment_transfer_relative_error",
+                            "force_transfer_apply_time", "geometry_transfer_apply_time", "solid_solve_time",
+                            "solid_io_time", "cp_geometry_rms_error", "cp_geometry_max_error",
+                            "cp_geometry_relative_rms_error", "cp_geometry_reference_rms",
+                            "cp_chord_representation_rms_error", "cp_geometry_mapping_rms_error",
+                            "solid_step_time", "newton_iterations", "newton_residual_norm",
+                            "newton_relative_residual", "newton_load_stages"):
+                    row[key] = optional_float(diag, key)
+                row["coupler_step_wall_time"] = perf_counter() - step_wall_start
+
+                history = dict(row)
+                history.update({
+                    "solid_time_s_of_geometry": optional_float(geo_data, "solid_time_s"),
+                    "geometry_increment": geometry_inc,
+                    "geometry_relative_increment": geometry_rel_inc,
+                    "geometry_transfer_residual": geometry_transfer_residual,
+                    "n_span": force_data.get("n_span"),
+                    "n_chord": force_data.get("n_chord"),
+                    "indexing": force_data.get("indexing", "span-major"),
+                    "bound_circulation": bound_circulation,
+                    "rVPM_RK3_stage_times_s": force_data.get("rVPM_RK3_stage_times_s", []),
+                    "rVPM_RK3_stage_source_norms": force_data.get("rVPM_RK3_stage_source_norms", []),
+                    "force_received": forces_received_raw,
+                    "force_sent": relaxed_forces,
+                    "force_unsteady_sent": relaxed_uns,
+                    "lift_direction": lift_dir,
+                    "drag_direction": drag_dir,
+                    "force_application_point_absolute": force_data.get("force_application_point_absolute"),
+                    "interface_work_solid_applied_load_J": optional_float(diag, "interface_work_solid_applied_load"),
+                })
+                json.dump(history, history_fp, allow_nan=True)
                 history_fp.write("\n")
-
-                writer.writerow(
-                    [
-                        step,
-                        f"{time_value:.6e}" if time_value == time_value else "nan",
-                        f"{relax_used:.6f}",
-                        f"{force_relative_error:.6e}",
-                        f"{incremental_work_Wf:.6e}" if incremental_work_Wf == incremental_work_Wf else "nan",
-                        f"{incremental_work_Ws:.6e}" if incremental_work_Ws == incremental_work_Ws else "nan",
-                        f"{incremental_work_defect:.6e}" if incremental_work_defect == incremental_work_defect else "nan",
-                        f"{incremental_work_relative_error:.6e}" if incremental_work_relative_error == incremental_work_relative_error else "nan",
-                        f"{force_transfer_residual_norm:.6e}" if force_transfer_residual_norm == force_transfer_residual_norm else "nan",
-                        f"{force_transfer_relative_error:.6e}" if force_transfer_relative_error == force_transfer_relative_error else "nan",
-                        f"{moment_transfer_residual_norm:.6e}" if moment_transfer_residual_norm == moment_transfer_residual_norm else "nan",
-                        f"{moment_transfer_relative_error:.6e}" if moment_transfer_relative_error == moment_transfer_relative_error else "nan",
-                        f"{force_transfer_apply_time:.6e}" if force_transfer_apply_time == force_transfer_apply_time else "nan",
-                        f"{geometry_transfer_apply_time:.6e}" if geometry_transfer_apply_time == geometry_transfer_apply_time else "nan",
-                        f"{solid_solve_time:.6e}" if solid_solve_time == solid_solve_time else "nan",
-                        f"{solid_io_time:.6e}" if solid_io_time == solid_io_time else "nan",
-                        f"{cp_geometry_rms_error:.6e}" if cp_geometry_rms_error == cp_geometry_rms_error else "nan",
-                        f"{cp_geometry_max_error:.6e}" if cp_geometry_max_error == cp_geometry_max_error else "nan",
-                        f"{cp_geometry_relative_rms_error:.6e}" if cp_geometry_relative_rms_error == cp_geometry_relative_rms_error else "nan",
-                        f"{cp_geometry_reference_rms:.6e}" if cp_geometry_reference_rms == cp_geometry_reference_rms else "nan",
-                        f"{cp_chord_representation_rms_error:.6e}" if cp_chord_representation_rms_error == cp_chord_representation_rms_error else "nan",
-                        f"{cp_geometry_mapping_rms_error:.6e}" if cp_geometry_mapping_rms_error == cp_geometry_mapping_rms_error else "nan",
-                        f"{float(lift):.6e}",
-                        f"{float(drag):.6e}",
-                        f"{float(cl):.6e}" if cl == cl else "nan",
-                        f"{float(cd):.6e}" if cd == cd else "nan",
-                        f"{optional_float(force_data, 'cm'):.6e}" if optional_float(force_data, "cm") == optional_float(force_data, "cm") else "nan",
-                        f"{solid_step_time:.6e}" if solid_step_time == solid_step_time else "nan",
-                        f"{fluid_step_time:.6e}" if fluid_step_time == fluid_step_time else "nan",
-                        f"{fluid_advance_between_callbacks_time:.6e}" if fluid_advance_between_callbacks_time == fluid_advance_between_callbacks_time else "nan",
-                        particle_count if particle_count is not None else "",
-                        f"{math.sqrt(sum(value * value for value in bound_circulation or [])):.6e}",
-                        newton_iterations,
-                        f"{newton_residual_norm:.6e}" if newton_residual_norm == newton_residual_norm else "nan",
-                        f"{newton_relative_residual:.6e}" if newton_relative_residual == newton_relative_residual else "nan",
-                        newton_load_stages,
-                        f"{wait_for_solid_geometry_time:.6e}",
-                        f"{server_send_geometry_time:.6e}",
-                        f"{wait_for_fluid_force_time:.6e}",
-                        f"{server_force_processing_time:.6e}",
-                        f"{server_send_force_time:.6e}",
-                        f"{wait_for_solid_diagnostic_time:.6e}",
-                    ]
-                )
+                history_fp.flush()
+                writer.writerow({k: self._fmt(row.get(k)) for k in self.CSV_COLUMNS})
+                log_fp.flush()
 
             print("Coupling finished.")
             print(f"Coupling diagnostics saved at: {self.log_csv_path}")
             print(f"Force transfer history saved at: {self.history_jsonl_path}")
+            print(f"Interface energy history saved at: {self.energy_csv_path}")
         finally:
             try:
                 if fluid_file is not None:
@@ -749,6 +713,7 @@ class VarFlExICoupler:
                             server.close()
                             log_fp.close()
                             history_fp.close()
+                            energy_fp.close()
 
 
 def main():

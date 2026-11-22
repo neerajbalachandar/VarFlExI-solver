@@ -26,26 +26,48 @@ function parse_scalar(raw::AbstractString)
     return value
 end
 
+# Flat YAML subset shared by config/*.yaml and the sweep scripts (audit F5):
+#   key: scalar | key: [a, b, ...] | key:\n- a\n- b   (block list)
+# Anything else (indented/nested mappings, flow mappings, unparseable lines,
+# duplicate keys) is an error instead of being silently skipped: PyYAML keeps
+# the last duplicate, so a duplicate would make the Python solid/coupler and
+# the Julia fluid read different values.
 function load_simple_yaml(path::AbstractString)
     isfile(path) || error("Config file not found: $(path)")
     out = Dict{String, Any}()
-    for line in eachline(path)
+    list_key = nothing
+    bare_keys = String[]
+    for (lineno, line) in enumerate(eachline(path))
         stripped = strip(line)
         (isempty(stripped) || startswith(stripped, "#")) && continue
-        parts = split(line, ":"; limit=2)
-        length(parts) == 2 || continue
-        key = strip(parts[1])
-        isempty(key) && continue
-        value = parse_scalar(parts[2])
-        if haskey(out, key)
-            if out[key] isa Vector
-                push!(out[key], value)
-            else
-                out[key] = Any[out[key], value]
-            end
-        else
-            out[key] = value
+        where = "$(path):$(lineno)"
+        if startswith(stripped, "- ") || stripped == "-"
+            list_key === nothing && error("$where: list item without a preceding `key:` line")
+            push!(out[list_key], parse_scalar(strip(stripped[2:end])))
+            continue
         end
+        (startswith(line, " ") || startswith(line, "\t")) &&
+            error("$where: indented line (nested mappings are not supported): $(stripped)")
+        startswith(stripped, "{") && error("$where: top-level flow mapping is not supported")
+        parts = split(line, ":"; limit=2)
+        length(parts) == 2 || error("$where: cannot parse `$(stripped)`")
+        key = String(strip(parts[1]))
+        isempty(key) && error("$where: empty key")
+        haskey(out, key) && error("$where: duplicate key '$(key)'")
+        raw = strip(split(parts[2], "#"; limit=2)[1])
+        startswith(raw, "{") && error("$where: nested mapping under '$(key)' is not supported")
+        if isempty(raw)
+            out[key] = Any[]
+            list_key = key
+            push!(bare_keys, key)
+        else
+            out[key] = parse_scalar(parts[2])
+            list_key = nothing
+        end
+    end
+    # A bare `key:` with no list items is YAML null.
+    for k in bare_keys
+        isempty(out[k]) && (out[k] = nothing)
     end
     return out
 end
@@ -102,7 +124,7 @@ function load_configs(fluid_path::AbstractString, solid_path::AbstractString, co
         dt,
         p_per_step,
         lambda_vpm,
-        as_float(fluid, "relaxation", 0.35),
+        as_float(fluid, "relaxation", 0.7),
         as_float(fluid, "sigma_solver", -1.0),
         as_float(fluid, "sigma_surface", 0.05),
         as_int(fluid, "n_span", as_int(coupling, "communication_span", 80)),
@@ -126,7 +148,7 @@ function load_configs(fluid_path::AbstractString, solid_path::AbstractString, co
         as_bool(fluid, "save_horseshoes", true),
         as_bool(fluid, "save_geometry_csv", true),
         lowercase(get(ENV, "COUPLING_DEBUG_IO", "0")) ∉ ("0", "false", "no"),
-        as_bool(fluid, "regularize_vlm", true),
+        as_bool(fluid, "regularize_vlm", false),
         as_int(fluid, "max_particles", 400000),
         as_float(fluid, "max_particles_safety_factor", 3.0),
         as_string(fluid, "section_polar", ""),
@@ -141,7 +163,19 @@ function load_configs(fluid_path::AbstractString, solid_path::AbstractString, co
         as_float(fluid, "boundarylayer_prescribed_cd", 0.1),
         as_float(fluid, "boundarylayer_dipole_width", 0.0),
         as_string(fluid, "vpm_sfs", "none"),
+        lowercase(strip(as_string(fluid, "unsteady_force_model", "none"))),
+        as_float(fluid, "eta_force", as_float(fluid, "eta_bv", 0.25)),
+        lowercase(strip(as_string(fluid, "vpm_relaxation", "correctedpedrizzetti"))),
     )
+
+    # The lifting line has one chordwise panel and no dihedral handling; these
+    # keys used to be read and ignored (audit F74).
+    solver_cfg.n_chord == 1 || error("n_chord=$(solver_cfg.n_chord): only one chordwise panel is supported")
+    iszero(solver_cfg.dihedral) || error("dihedral=$(solver_cfg.dihedral): dihedral is not implemented")
+    solver_cfg.unsteady_force_model in ("none", "bernoulli", "flowunsteady_legacy") || error(
+        "unsteady_force_model must be none | bernoulli | flowunsteady_legacy, got $(solver_cfg.unsteady_force_model)")
+    solver_cfg.vpm_relaxation in ("none", "pedrizzetti", "correctedpedrizzetti") || error(
+        "vpm_relaxation must be none | pedrizzetti | correctedpedrizzetti, got $(solver_cfg.vpm_relaxation)")
 
     solver_cfg.shed_boundarylayer && solver_cfg.boundarylayer_dipole_width <= 0.0 &&
         error("shed_boundarylayer requires boundarylayer_dipole_width > 0")
@@ -155,7 +189,7 @@ function load_configs(fluid_path::AbstractString, solid_path::AbstractString, co
         as_float(fluid, "sigma_max_factor", as_float(fluid, "max_factor", 50.0; duplicate=:last)),
         as_bool(fluid, "start_with_wake", true),
         as_bool(fluid, "unsteady", true),
-        as_float(fluid, "unsteady_criterion", 0.0),
+        as_float(fluid, "unsteady_criterion", 1.0e-10),
         as_bool(fluid, "wake_coupled", true),
         as_int(fluid, "p", 4),
         as_int(fluid, "ncrit", 50),
@@ -170,6 +204,17 @@ function load_configs(fluid_path::AbstractString, solid_path::AbstractString, co
         as_int(fluid, "minimum_ncrit", 3),
         choose_viscous_scheme(cfg_get(fluid, "viscous_scheme", "CoreSpreading")),
     )
+
+    # FLOWUnsteady's VLM2VPM sheds TRAILING vorticity when the criterion is <= 0
+    # and spanwise (unsteady, Kelvin) vorticity only when it is > 0. It calls the
+    # shedding twice per step (before the solve with -1, after it with this
+    # value), so 0 sheds the trailing wake twice and never sheds dGamma
+    # (audit N1). Use a tiny positive value; 0.01 (FLOWUnsteady's default)
+    # silently drops increments below 1 % of Gamma per step.
+    if wake_cfg.shed_unsteady && !(wake_cfg.unsteady_shedcrit > 0)
+        error("unsteady_criterion=$(wake_cfg.unsteady_shedcrit) with unsteady=true: must be > 0 " *
+              "(<= 0 re-sheds the trailing wake and never sheds the unsteady wake). Use e.g. 1e-10.")
+    end
 
     custom_stride = cfg_get(coupling, "custom_span_stride", nothing)
     coupling_cfg = CouplingConfig(

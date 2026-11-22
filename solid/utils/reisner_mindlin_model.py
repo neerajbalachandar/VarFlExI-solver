@@ -27,8 +27,8 @@ class ReissnerMindlinModel:
         eta_k,
         kappa_shear,
         dt,
-        alpha_m=0.5789473684210527,
-        alpha_f=0.5263157894736842,
+        alpha_m=0.42105263157894735,  # Chung-Hulbert old-state weights, rho_inf = 0.9
+        alpha_f=0.47368421052631576,
         geometric_nonlinearity=True,
         include_quadratic_inplane_strain=True,
         quadrature_degree=None,

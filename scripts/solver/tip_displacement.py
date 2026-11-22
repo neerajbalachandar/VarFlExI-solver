@@ -1,4 +1,15 @@
-# tip displacement (m) vs time for dt = 0.002, 0.001, 0.0005 seconds
-# strain energy (joules) vs time for dt = 0.002, 0.001, 0.0005 seconds
+"""Not a sweep.
 
-#isnt this same as dt.py? so can be inferred from there.
+Tip displacement and strain energy versus time for several dt are outputs of
+the dt sweep (scripts/solver/dt.py); plot them with notebooks/convergence.py
+(setting "dt").  This file only exists so that `run_case.py --list-studies`
+explains where that study lives.
+"""
+
+import sys
+
+if __name__ == "__main__":
+    sys.exit(
+        "tip_displacement is not a separate sweep: run scripts/solver/dt.py and plot "
+        "tip displacement with notebooks/convergence.py (setting 'dt')."
+    )

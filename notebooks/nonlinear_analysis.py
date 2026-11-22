@@ -16,6 +16,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import yaml
 from scipy import signal
 from scipy.spatial import cKDTree
 
@@ -25,6 +26,45 @@ def config_number(path: Path, key: str, default: float) -> float:
         return default
     match = re.search(rf"^\s*{re.escape(key)}\s*:\s*([-+0-9.eE]+)", path.read_text(), re.M)
     return float(match.group(1)) if match else default
+
+
+def run_info(run_dir: Path) -> dict:
+    """Scales, dt and gust forcing from the analysed run's own saved configs (AUDIT F29/F30/F63)."""
+    cfg_dir = next((p for p in (run_dir / "config", run_dir / "results" / "config") if p.is_dir()), None)
+    info = {"config_dir": cfg_dir, "dt": np.nan, "vinf": np.nan, "c_ref": np.nan,
+            "gust_frequency_hz": np.nan, "gust_amplitude_m_s": np.nan}
+    if cfg_dir is None:
+        warnings.warn(f"{run_dir}: no saved config/ directory; run-dependent scales are NaN")
+        return info
+    def load(name):
+        path = cfg_dir / name
+        return (yaml.safe_load(path.read_text()) or {}) if path.exists() else {}
+    fluid, solid, coupling = load("fluid_params.yaml"), load("solid_params.yaml"), load("coupling_params.yaml")
+    try:
+        info["dt"] = float(coupling["total_time"]) / int(coupling["n_steps"])
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        pass
+    try:
+        root = float(solid["root_chord"])
+        info["c_ref"] = 0.5 * (root + float(solid.get("tip_chord", root)))
+    except (KeyError, TypeError, ValueError):
+        pass
+    info["vinf"] = float(fluid.get("vinf", np.nan))
+    info["gust_frequency_hz"] = float(fluid.get("freestream_frequency_hz", 0.0) or 0.0)
+    amp = np.asarray(fluid.get("freestream_oscillation", [0.0, 0.0, 0.0]), dtype=float)
+    info["gust_amplitude_m_s"] = float(np.linalg.norm(amp))
+    return info
+
+
+def coupling_time(cdf: pd.DataFrame, source) -> pd.Series:
+    """Fluid-force time of each coupling row (AUDIT F12); legacy step*dt labels are shifted to (step-1)*dt."""
+    if "fluid_time_s" in cdf:
+        return cdf["fluid_time_s"].astype(float)
+    if "time" in cdf and "step" in cdf:
+        warnings.warn(f"{source}: legacy coupling history without fluid_time_s; using (step-1)*dt")
+        step = cdf["step"].astype(float)
+        return cdf["time"].astype(float) * (step - 1.0) / step.where(step > 0, 1.0)
+    raise KeyError(f"{source}: no fluid_time_s or time column")
 
 
 def xdmf_series(path: Path):
@@ -262,6 +302,18 @@ def analyze_run(run_dir: Path, args, rows):
     plots = outdir / "nonlinear_analysis_plots"
     plots.mkdir(exist_ok=True)
     transient = args.transient_fraction
+    info = run_info(run_dir)
+    # Poincare sampling and work per cycle need a forcing period: use --gust-frequency only when
+    # given explicitly, else the run's own freestream_frequency_hz, and only if the gust has a
+    # non-zero amplitude (AUDIT F29).
+    if args.gust_frequency is not None:
+        freq_gust = float(args.gust_frequency)
+    elif info["gust_frequency_hz"] > 0 and info["gust_amplitude_m_s"] > 0:
+        freq_gust = info["gust_frequency_hz"]
+    else:
+        freq_gust = np.nan
+        add_row(rows, run, "run_metadata", "gust_forcing", np.nan, "", str(info["config_dir"]),
+                "no gust forcing (zero frequency or amplitude): Poincare/work-per-cycle skipped")
     solid_files = list(run_dir.rglob("*.xdmf")) + list(run_dir.rglob("*.xmf"))
     solid_file = next((p for p in solid_files if "elastodynamics" in p.name.lower()), None)
     struct = None
@@ -324,11 +376,11 @@ def analyze_run(run_dir: Path, args, rows):
                     add_row(rows, run, "intermittency", "tip_burst_duration", duration, "s", str(solid_file), "envelope_threshold_2_5sigma", ti[start_ix])
                 if len(durations):
                     fig, ax = plt.subplots(figsize=(6, 4)); ax.hist(durations, bins="auto"); ax.set(xlabel="Burst duration (s)", ylabel="Count", title="Tip envelope burst-duration distribution"); ax.grid(True, alpha=.25); fig.tight_layout(); fig.savefig(plots / "burst_duration_histogram.png", dpi=150); plt.close(fig)
-                freq_gust = args.gust_frequency
-                period = 1 / freq_gust if freq_gust > 0 else np.nan
+                period = 1 / freq_gust if np.isfinite(freq_gust) and freq_gust > 0 else np.nan
                 poincare_t = np.arange(ti[0] + period, ti[-1], period) if len(ti) and np.isfinite(period) else []
                 poincare = np.interp(poincare_t, t, tip) if len(poincare_t) else np.array([])
-                fig, ax = plt.subplots(figsize=(6, 4)); ax.plot(poincare_t, poincare, "."); ax.set(xlabel="Time (s)", ylabel="Tip w (m)", title=f"Poincaré samples ({freq_gust:g} Hz gust)"); ax.grid(True, alpha=.25); fig.tight_layout(); fig.savefig(plots / "poincare.png", dpi=150); plt.close(fig)
+                if len(poincare_t):
+                    fig, ax = plt.subplots(figsize=(6, 4)); ax.plot(poincare_t, poincare, "."); ax.set(xlabel="Time (s)", ylabel="Tip w (m)", title=f"Poincaré samples ({freq_gust:g} Hz gust)"); ax.grid(True, alpha=.25); fig.tight_layout(); fig.savefig(plots / "poincare.png", dpi=150); plt.close(fig)
                 for tt, vv in zip(poincare_t, poincare): add_row(rows, run, "structure_nonlinear", "poincare_tip_w", vv, "m", str(solid_file), "gust_period_sample", tt)
                 det, lam, rr = recurrence_metrics(tip[cut:])
                 metrics = [("dominant_frequency", peak, "Hz"), ("tip_rms", np.sqrt(np.mean((tip[cut:] - np.mean(tip[cut:])) ** 2)), "m"),
@@ -356,44 +408,55 @@ def analyze_run(run_dir: Path, args, rows):
     if coupling_csv:
         try:
             cdf = pd.read_csv(coupling_csv)
+            cdf["_t"] = coupling_time(cdf, coupling_csv)
+            skip_cols = ("step", "time", "fluid_time_s", "solid_interval_end_s", "_t")
             for col in cdf.columns:
-                if col in ("step", "time") or not pd.api.types.is_numeric_dtype(cdf[col]): continue
-                unit = "s" if "time" in col else "dimensionless" if col.lower() in ("cl", "cd", "force_relative_error", "geometry_relative_error") else ""
-                for _, r in cdf[["time", col]].iterrows():
-                    add_row(rows, run, "coupling", col, r[col], unit, str(coupling_csv), "ok", r["time"])
+                if col in skip_cols or not pd.api.types.is_numeric_dtype(cdf[col]): continue
+                unit = ("s" if col.endswith("_time") or col.endswith("_s") else "J" if col.endswith("_J") else
+                        "dimensionless" if col.lower() in ("cl", "cd", "cm", "force_relative_increment", "force_relative_error", "geometry_relative_error") else "")
+                for _, r in cdf[["_t", col]].iterrows():
+                    add_row(rows, run, "coupling", col, r[col], unit, str(coupling_csv), "ok", r["_t"])
             for col in cdf.columns:
-                if col in ("step", "time") or not pd.api.types.is_numeric_dtype(cdf[col]): continue
+                if col in skip_cols or not pd.api.types.is_numeric_dtype(cdf[col]): continue
                 add_row(rows, run, "coupling_summary", f"{col}_mean", cdf[col].mean(), "", str(coupling_csv))
                 add_row(rows, run, "coupling_summary", f"{col}_max_abs", cdf[col].abs().max(), "", str(coupling_csv))
-            if "time" in cdf:
+            if "_t" in cdf:
                 for col in ["lift", "drag", "cl", "cd", "cm", "sample_fz"]:
                     if col in cdf:
-                        plot_line(plots / f"{col}_history.png", cdf.time, {col: cdf[col]}, f"{col} history", col)
+                        plot_line(plots / f"{col}_history.png", cdf["_t"], {col: cdf[col]}, f"{col} history", col)
                         if len(cdf) >= 8:
                             load_env = np.abs(signal.hilbert(cdf[col].to_numpy(float) - cdf[col].mean()))
                             env_threshold = np.nanmean(load_env) + 2.5 * np.nanstd(load_env)
                             peak_ix, _ = signal.find_peaks(load_env, height=env_threshold)
-                            plot_line(plots / f"{col}_envelope.png", cdf.time, {"Hilbert amplitude": load_env}, f"{col} amplitude envelope", col)
-                            for tt, vv in zip(cdf.time, load_env): add_row(rows, run, "load_envelope", f"{col}_hilbert_envelope", vv, col, str(coupling_csv), "hilbert", tt)
-                            for ix in peak_ix: add_row(rows, run, "load_bursts", f"{col}_burst_peak", load_env[ix], col, str(coupling_csv), "threshold_2_5sigma", cdf.time.iloc[ix])
-                        _, _, peak, _ = psd_metrics(cdf[col].to_numpy(), np.median(np.diff(cdf.time)))
+                            plot_line(plots / f"{col}_envelope.png", cdf["_t"], {"Hilbert amplitude": load_env}, f"{col} amplitude envelope", col)
+                            for tt, vv in zip(cdf["_t"], load_env): add_row(rows, run, "load_envelope", f"{col}_hilbert_envelope", vv, col, str(coupling_csv), "hilbert", tt)
+                            for ix in peak_ix: add_row(rows, run, "load_bursts", f"{col}_burst_peak", load_env[ix], col, str(coupling_csv), "threshold_2_5sigma", cdf["_t"].iloc[ix])
+                        _, _, peak, _ = psd_metrics(cdf[col].to_numpy(), np.median(np.diff(cdf["_t"])))
                         add_row(rows, run, "loads", f"{col}_dominant_frequency", peak, "Hz", str(coupling_csv), "diagnostic_estimate")
-                        ff, pp, _, _ = psd_metrics(cdf[col].to_numpy(), np.median(np.diff(cdf.time)))
+                        ff, pp, _, _ = psd_metrics(cdf[col].to_numpy(), np.median(np.diff(cdf["_t"])))
                         # Recompute the spectral density itself for output rows.
                         if len(ff):
-                            freq, power = signal.welch(cdf[col].to_numpy(float) - cdf[col].mean(), fs=1 / np.median(np.diff(cdf.time)), nperseg=min(4096, len(cdf)))
+                            freq, power = signal.welch(cdf[col].to_numpy(float) - cdf[col].mean(), fs=1 / np.median(np.diff(cdf["_t"])), nperseg=min(4096, len(cdf)))
                             for fbin, pbin in zip(freq, power): add_row(rows, run, "spectrum", f"{col}_psd", pbin, f"{col}²/Hz", str(coupling_csv), "welch", frequency=fbin)
                 if struct and "tip_w" in struct[1]:
                     st, ss = struct[0], struct[1]
-                    tip = np.interp(cdf.time, st, ss["tip_w"])
-                    dt_load = np.median(np.diff(cdf.time)) if len(cdf) > 1 else np.nan
+                    # Loads are at fluid_time_s, the time of the geometry they were computed on,
+                    # so tip w is interpolated at the same instants (AUDIT F31).
+                    tip_all = np.interp(cdf["_t"], st, ss["tip_w"])
+                    cut_c = int(len(cdf) * transient)
+                    tip = tip_all[cut_c:]
+                    t_load = cdf["_t"].to_numpy(float)[cut_c:]
+                    dt_load = np.median(np.diff(t_load)) if len(t_load) > 1 else np.nan
                     for col in ("lift", "sample_fz"):
                         if col not in cdf: continue
-                        force = cdf[col].to_numpy(float)
-                        fig, ax = plt.subplots(figsize=(5, 4)); ax.plot(tip, force, lw=.7); ax.set(xlabel="Tip w (m)", ylabel=col, title=f"Force-displacement loop: {col}"); ax.grid(True, alpha=.25); fig.tight_layout(); fig.savefig(plots / f"{col}_lissajous.png", dpi=150); plt.close(fig)
+                        force = cdf[col].to_numpy(float)[cut_c:]
+                        fig, ax = plt.subplots(figsize=(5, 4)); ax.plot(tip, force, lw=.7); ax.set(xlabel="Tip w (m)", ylabel=col, title=f"Force-displacement loop: {col} (after transient cut)"); ax.grid(True, alpha=.25); fig.tight_layout(); fig.savefig(plots / f"{col}_lissajous.png", dpi=150); plt.close(fig)
                         work = np.trapz(force, tip)
-                        add_row(rows, run, "loads", f"{col}_displacement_loop_integral", work, "J/m (force convention dependent)", str(coupling_csv), "signed_loop_integral")
-                        # Estimate phase lag from cross spectrum; positive means force lags tip.
+                        add_row(rows, run, "loads", f"{col}_displacement_loop_integral", work,
+                                "J (total force x tip deflection; not the interface work - see interface_energy_history.csv)",
+                                str(coupling_csv), "signed_loop_integral_after_transient_cut")
+                        # Phase from the cross spectrum csd(tip, force) = conj(TIP) * FORCE:
+                        # angle = phase(force) - phase(tip), positive means the force LEADS the tip.
                         if len(force) > 16:
                             freq, csd = signal.csd(tip - np.mean(tip), force - np.mean(force), fs=1 / dt_load, nperseg=min(1024, len(force)))
                             coherence_f, coh = signal.coherence(tip, force, fs=1 / dt_load, nperseg=min(1024, len(force)))
@@ -404,16 +467,16 @@ def analyze_run(run_dir: Path, args, rows):
                             if len(csd) > 1:
                                 band = np.argmax(np.abs(csd[1:])) + 1
                                 phase = float(np.angle(csd[band]))
-                                add_row(rows, run, "loads", f"tip_w_{col}_phase_lag", phase, "rad", str(coupling_csv), f"at_{freq[band]:g}_Hz")
+                                add_row(rows, run, "loads", f"tip_w_{col}_phase_force_minus_tip", phase, "rad (positive = force leads tip)", str(coupling_csv), f"at_{freq[band]:g}_Hz")
                         # Work per gust cycle, computed on phase-aligned cycle intervals.
-                        period = 1 / args.gust_frequency if args.gust_frequency > 0 else np.nan
-                        if np.isfinite(period):
-                            starts = np.arange(cdf.time.iloc[0], cdf.time.iloc[-1] - period, period)
+                        period = 1 / freq_gust if np.isfinite(freq_gust) and freq_gust > 0 else np.nan
+                        if np.isfinite(period) and len(t_load):
+                            starts = np.arange(t_load[0], t_load[-1] - period, period)
                             for cycle_no, start in enumerate(starts):
-                                mask = (cdf.time >= start) & (cdf.time < start + period)
+                                mask = (t_load >= start) & (t_load < start + period)
                                 if mask.sum() >= 3:
                                     cycle_work = np.trapz(force[mask], tip[mask])
-                                    add_row(rows, run, "loads", f"{col}_work_per_gust_cycle", cycle_work, "J/m (force convention dependent)", str(coupling_csv), f"cycle_{cycle_no}", start)
+                                    add_row(rows, run, "loads", f"{col}_work_per_gust_cycle", cycle_work, "J (total force x tip deflection)", str(coupling_csv), f"cycle_{cycle_no}", start)
         except Exception as exc:
             add_row(rows, run, "coupling", "csv_load_error", np.nan, "", str(coupling_csv), f"error: {exc}")
     else:
@@ -428,7 +491,7 @@ def analyze_run(run_dir: Path, args, rows):
                 if col in ("step", "time_s", "station", "structural_aoa_deg", "section_chord_pitch_deg") or not pd.api.types.is_numeric_dtype(adf[col]):
                     continue
                 unit = ("deg" if col.endswith("_deg") else "m" if col.endswith("_m") else
-                        "m/s²" if "circulation" in col else "N" if col.endswith("_N") else
+                        "m²/s" if "circulation" in col else "N" if col.endswith("_N") else
                         "N m" if col.endswith("_Nm") else "")
                 for _, r in adf[["time_s", "station", col]].iterrows():
                     add_row(rows, run, "aerodynamic_station", f"station_{int(r['station'])}_{col}", r[col], unit, str(station_csv), "simulation_sample", r["time_s"])
@@ -528,8 +591,8 @@ def analyze_run(run_dir: Path, args, rows):
                     f, p, peak, _ = psd_metrics(pdf[col].to_numpy(), np.median(np.diff(pdf.time_s))) if len(pdf) > 1 else ([], [], np.nan, np.nan)
                     add_row(rows, run, "flow_probe", col + "_dominant_frequency", peak, "Hz", str(probe_csv), "diagnostic_estimate")
                     if np.isfinite(peak):
-                        chord = config_number(Path("config/solid_params.yaml"), "root_chord", np.nan)
-                        vref = config_number(Path("config/fluid_params.yaml"), "vinf", np.nan)
+                        chord = info["c_ref"]   # from this run's saved config, not the live repo config
+                        vref = info["vinf"]
                         st = peak * chord / vref if np.isfinite(chord) and np.isfinite(vref) and vref != 0 else np.nan
                         add_row(rows, run, "flow_probe", col + "_strouhal", st, "dimensionless", str(probe_csv), "fD_over_V")
                     if len(f):
@@ -557,7 +620,9 @@ def analyze_run(run_dir: Path, args, rows):
                 for line in fh:
                     try: recs.append(json.loads(line))
                     except json.JSONDecodeError: continue
-            tt = np.array([r.get("time", np.nan) for r in recs])
+            dt_run = info["dt"]
+            tt = np.array([r["fluid_time_s"] if r.get("fluid_time_s") is not None
+                           else (r.get("step", np.nan) - 1) * dt_run for r in recs], dtype=float)
             for key in ("force_received", "force_sent"):
                 if not any(key in r for r in recs): continue
                 arrays = [np.asarray(r.get(key, []), float) for r in recs]
@@ -604,22 +669,32 @@ def analyze_run(run_dir: Path, args, rows):
                                 return h5[items[alias][1]][...]
                         return None
                     vort = read_field(["vorticity"])
-                    gam = read_field(["circulation", "gamma"])
+                    gam = read_field(["gamma"])   # vector particle strength Gamma (m^3/s)
+                    h5_time = float(np.asarray(h5["t"][...]).ravel()[0]) if "t" in h5 else np.nan
                     sig = read_field(["sigma"]); vel = read_field(["velocity"])
                     vol = read_field(["vol"])
                     grad_x = read_field(["velocity gradient x"])
                     grad_y = read_field(["velocity gradient y"])
                     grad_z = read_field(["velocity gradient z"])
                 stepm = re.search(r"\.(\d+)\.xmf$", pf.name); step = int(stepm.group(1)) if stepm else len(sampled_times)
-                dt = args.dt
-                pt = step * dt
+                # Snapshot time: FLOWVPM's stored time, else step * the run's dt (AUDIT F30).
+                if np.isfinite(h5_time):
+                    pt = h5_time
+                elif np.isfinite(info["dt"]):
+                    pt = step * info["dt"]
+                else:
+                    pt = step * args.dt
+                    add_row(rows, run, "flow", "snapshot_time_source", np.nan, "", str(pf), f"fallback --dt={args.dt}")
                 sampled_times.append(pt)
                 if vort is not None:
                     omega2 = np.sum(vort * vort, axis=1)
                     weights = np.asarray(vol).reshape(-1) if vol is not None else np.ones(len(omega2))
                     enstrophy.append(0.5 * float(np.nansum(omega2 * weights)))
                 else: enstrophy.append(np.nan)
-                if gam is not None: circ.append(float(np.nansum(gam)))
+                # Total circulation is the norm of the vector sum of the particle strengths; a sum of
+                # per-particle scalars grows with the particle count (AUDIT F65).
+                if gam is not None and np.ndim(gam) == 2 and np.shape(gam)[1] == 3:
+                    circ.append(float(np.linalg.norm(np.nansum(gam, axis=0))))
                 else: circ.append(np.nan)
                 wake_lengths.append(float(np.ptp(xyz[:, 0])) if len(xyz) else np.nan)
                 qvals = None
@@ -636,19 +711,24 @@ def analyze_run(run_dir: Path, args, rows):
                 # Probe values via 5 nearest particle velocities; existing XDMF field velocity.
                 if vel is not None and len(xyz):
                     for key, target in zip(probe_series, ((1.05, 0, 0), (1.25, 0, 0), (1.5, 0, 0))):
-                        k = min(5, len(xyz)); inds = cKDTree(xyz).query(target, k=k)[1]
-                        probe_series[key].append(float(np.nanmean(np.linalg.norm(vel[inds], axis=-1))))
+                        # Only particles within 2 core radii count; otherwise the "probe" can report
+                        # far-away particles (AUDIT F67).
+                        radius = 2.0 * float(np.nanmedian(sig)) if sig is not None and len(sig) else np.inf
+                        k = min(5, len(xyz)); dist, inds = cKDTree(xyz).query(target, k=k, distance_upper_bound=radius)
+                        dist, inds = np.atleast_1d(dist), np.atleast_1d(inds)
+                        valid = inds[np.isfinite(dist)]
+                        probe_series[key].append(float(np.nanmean(np.linalg.norm(vel[valid], axis=-1))) if len(valid) else np.nan)
                     for key in probe_series:
                         if len(probe_series[key]) < len(sampled_times): probe_series[key].append(np.nan)
                 else:
                     for key in probe_series: probe_series[key].append(np.nan)
             except Exception as exc:
                 add_row(rows, run, "flow", "particle_snapshot_error", np.nan, "", str(pf), f"error: {exc}")
-        for met, vals, unit in (("particle_enstrophy_proxy", enstrophy, "vorticity² sum"), ("total_particle_circulation", circ, "circulation"), ("wake_length_x", wake_lengths, "m")):
+        for met, vals, unit in (("particle_enstrophy_proxy", enstrophy, "vorticity² sum"), ("total_particle_circulation", circ, "m³/s (|sum of vector Gamma|)"), ("wake_length_x", wake_lengths, "m")):
             for tt, val in zip(sampled_times, vals): add_row(rows, run, "flow", met, val, unit, "particle XMF/HDF", "sampled_snapshot", tt)
             if len(vals) and np.any(np.isfinite(vals)): plot_line(plots / f"{met}.png", sampled_times, {met: vals}, met.replace("_", " "), unit)
         for key, vals in probe_series.items():
-            for tt, val in zip(sampled_times, vals): add_row(rows, run, "flow_probe", key + "_speed_nearest_particles", val, "m/s", "particle velocity; nearest 5 particle values", "proxy_not_fixed_spatial_probe", tt)
+            for tt, val in zip(sampled_times, vals): add_row(rows, run, "flow_probe", key + "_speed_nearest_particles", val, "m/s", "particle velocity; nearest <=5 particles within 2 sigma", "proxy_not_fixed_spatial_probe", tt)
             if len(vals) and np.any(np.isfinite(vals)):
                 plot_line(plots / f"{key}.png", sampled_times, {key: vals}, f"{key} nearest-particle speed proxy", "m/s")
     else:
@@ -674,12 +754,9 @@ def analyze_run(run_dir: Path, args, rows):
     config_status = "saved_run_config" if run_config_dir else "missing_saved_run_config"
     add_row(rows, run, "run_metadata", "saved_config_available", 1 if run_config_dir else 0,
             "boolean", str(run_config_dir) if run_config_dir else "", config_status)
-    for key, default, unit in (("vinf", np.nan, "m/s"), ("freestream_frequency_hz", np.nan, "Hz"), ("gust_amplitude", np.nan, "m/s")):
-        found = np.nan
-        for cfg in config_sources:
-            found = config_number(cfg, key, found)
-        metric = "gust_frequency" if key == "freestream_frequency_hz" else key
-        add_row(rows, run, "run_metadata", metric, found, unit,
+    for metric, value, unit in (("vinf", info["vinf"], "m/s"), ("gust_frequency", info["gust_frequency_hz"], "Hz"),
+                                ("gust_amplitude", info["gust_amplitude_m_s"], "m/s (|freestream_oscillation|)")):
+        add_row(rows, run, "run_metadata", metric, value, unit,
                 str(run_config_dir) if run_config_dir else "", "sweep_parameter" if run_config_dir else "missing_saved_run_config")
 
 
@@ -688,8 +765,10 @@ def main():
     parser.add_argument("--run-dir", type=Path, default=Path("/media/dysco/New Volume/Neeraj/VarFlExI_Results/rect_nonlinear"), help="single run directory")
     parser.add_argument("--output", type=Path, default=None, help="output CSV (default: each run's coupling/nonlinear_analysis.csv)")
     parser.add_argument("--transient-fraction", type=float, default=.4, help="discard this fraction for nonlinear summary metrics")
-    parser.add_argument("--gust-frequency", type=float, default=.7, help="gust frequency (Hz) for Poincare sampling")
-    parser.add_argument("--dt", type=float, default=.001, help="particle snapshot time increment (s)")
+    parser.add_argument("--gust-frequency", type=float, default=None,
+                        help="override the forcing frequency (Hz) for Poincare sampling; default: the run's freestream_frequency_hz")
+    parser.add_argument("--dt", type=float, default=.001,
+                        help="last-resort particle snapshot dt (s), used only when neither h5['t'] nor the run config is available")
     parser.add_argument("--particle-stride", type=int, default=10, help="analyze every Nth particle snapshot; 1 reads all")
     parser.add_argument("--sweep-root", type=Path, default=None, help="analyze each child run directory for bifurcation plots")
     args = parser.parse_args()
@@ -729,12 +808,16 @@ def main():
 
 
 def make_sweep_plot(df, root):
-    meta = df[df.metric.isin(["vinf", "gust_amplitude"])].pivot_table(index="run", columns="metric", values="value", aggfunc="first")
+    meta = df[(df.category == "run_metadata") & df.metric.isin(["vinf", "gust_amplitude", "gust_frequency"])].pivot_table(index="run", columns="metric", values="value", aggfunc="first")
     summaries = df[df.category.isin(["structure_nonlinear"]) & df.metric.isin(["tip_rms", "tip_peak_to_peak", "dominant_frequency", "largest_lyapunov_rosenstein", "rqa_laminar_fraction"])]
     if summaries.empty or meta.empty: return
     joined = summaries.merge(meta, left_on="run", right_index=True, how="left")
-    xcol = "vinf" if "vinf" in joined and joined.vinf.notna().any() else "gust_amplitude"
-    if xcol not in joined: return
+    # Use the metadata column that actually varies across runs (AUDIT F64).
+    varying = [c for c in ("vinf", "gust_amplitude", "gust_frequency") if c in joined and joined[c].nunique(dropna=True) > 1]
+    if not varying:
+        print("sweep plot skipped: no run-metadata column (vinf, gust_amplitude, gust_frequency) varies across runs")
+        return
+    xcol = varying[0]
     fig, axes = plt.subplots(3, 2, figsize=(10, 10)); axes = axes.ravel()
     for ax, metric in zip(axes, ["tip_rms", "tip_peak_to_peak", "dominant_frequency", "largest_lyapunov_rosenstein", "rqa_laminar_fraction"]):
         d = joined[joined.metric == metric].sort_values(xcol)

@@ -19,11 +19,6 @@ import numpy as np
 import yaml
 from pathlib import Path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from verification.mms.mms_problem import (
-    CoupledMMSTarget as PythonMMSTarget,
-    DiscreteGeneralizedAlphaTarget, ReferenceForceFunctional,
-    _target_function_from_coefficients, add_coupled_mms_source, _target_function,
-)
 
 from utils import SolidDomain, ReissnerMindlinModel
 from coupling.utils.coupling_transfer import CouplingTransfer
@@ -69,12 +64,13 @@ def vector_norm(rows):
 
 def residual_metrics(current, previous, epsilon_reg):
     reference_norm = vector_norm(current)
+    # No previous value: the increment is undefined (NaN), not zero (audit F40).
     if previous is None:
-        return 0.0, reference_norm, 0.0
+        return float("nan"), reference_norm, float("nan")
     current_arr = np.asarray(current, dtype=float)
     previous_arr = np.asarray(previous, dtype=float)
     if current_arr.shape != previous_arr.shape or current_arr.size == 0:
-        return 0.0, reference_norm, 0.0
+        return float("nan"), reference_norm, float("nan")
     residual = float(np.linalg.norm((current_arr - previous_arr).reshape(-1)))
     relative_error = residual / max(reference_norm + epsilon_reg, 1.0e-300)
     return residual, reference_norm, relative_error
@@ -104,49 +100,80 @@ class StructuralSolver:
         self._setup_socket()
         self._setup_history()
         if self.mms_target_path:
-            with open(self.mms_target_path, encoding="utf-8") as stream:
-                self.mms_target = PythonMMSTarget.from_manifest(json.load(stream))
-            self.moment_origin_m = np.asarray(self.mms_target.moment_origin_m, dtype=float)
-            if self.moment_origin_m.shape != (3,) or not np.isfinite(self.moment_origin_m).all():
-                raise ValueError("MMS moment_origin_m must be a finite three-vector")
-            self.reference_force = ReferenceForceFunctional(
-                self.model, self.mms_target, eta_cp=self.eta_cp
-            )
-            self.mms_spaces = [self.model.V.sub(i).collapse() for i in range(3)]
-            alpha_m = float(self.model.integrator.alpha_m)
-            alpha_f = float(self.model.integrator.alpha_f)
-            gamma = 0.5 + alpha_m - alpha_f
-            beta = (gamma + 0.5) ** 2 / 4.0
-            self.mms_target_history = DiscreteGeneralizedAlphaTarget(
-                self.mms_target, alpha_m, alpha_f, self.dt_value
-            )
-            if (not math.isclose(self.mms_target_history.gamma, gamma, rel_tol=0.0, abs_tol=1.0e-14)
-                    or not math.isclose(self.mms_target_history.beta, beta, rel_tol=0.0, abs_tol=1.0e-14)
-                    or not math.isclose(float(self.model.integrator.gamma), gamma, rel_tol=0.0, abs_tol=1.0e-14)
-                    or not math.isclose(float(self.model.integrator.beta), beta, rel_tol=0.0, abs_tol=1.0e-14)):
-                raise RuntimeError("Independent MMS generalized-alpha coefficients disagree with the production integrator")
-            # The numerical solve starts from the target's declared initial
-            # data. For the current ramp target q(0)=q_t(0)=0 while q_tt(0)
-            # is generally nonzero; this is an initial condition, not a
-            # replacement of any subsequent numerical state.
-            self.model.q.assign(_target_function(self.model, self.mms_target, 0.0, 0, self.mms_spaces))
-            self.model.q_old.assign(_target_function(self.model, self.mms_target, 0.0, 0, self.mms_spaces))
-            self.model.v_old.assign(_target_function(self.model, self.mms_target, 0.0, 1, self.mms_spaces))
-            self.model.a_old.assign(_target_function(self.model, self.mms_target, 0.0, 2, self.mms_spaces))
-            out = self.mms_output or self.out_dir
-            os.makedirs(out, exist_ok=True)
-            self.mms_history = open(
-                os.path.join(out, "solid_mms_history.csv"), "w", newline="", encoding="utf-8"
-            )
-            self.mms_history_writer = csv.writer(self.mms_history)
-            self.mms_history_writer.writerow((
-                "step", "time_s", "target_force", "numerical_force", "target_state",
-                "numerical_state", "state_error_l2_coefficient_diagnostic", "source_l2",
-                "e_u0", "e_v0", "e_w", "e_theta_x", "e_theta_y",
-                "source_evaluation_time_s", "t_alpha_m_s", "t_alpha_f_s",
-                "dt_s", "alpha_m", "alpha_f", "gamma", "beta",
-                "q_alpha_f_coefficients", "v_alpha_f_coefficients", "a_alpha_m_coefficients",
-            ))
+            self._setup_mms(self.mms_target_path)
+
+    def _setup_mms(self, manifest_path):
+        """Coupled MMS (verification/mms_2): exact initial data, source and error history."""
+        sys.path.insert(0, os.path.join(self.repo_root, "verification", "mms_2"))
+        from target import MMSTarget
+        from solid_source import PlateMMS
+        with open(manifest_path, encoding="utf-8") as stream:
+            manifest = json.load(stream)
+        self.mms_manifest = manifest
+        self.mms_variant = str(manifest.get("variant", "two_way"))
+        target = MMSTarget.from_manifest(manifest["target"])
+        load_mode = manifest["solid"]["load_mode"]
+        self.mms_target = PlateMMS(target, self.model, self.solid_config,
+                                   int(manifest["solid"].get("quadrature_degree", 8)), load_mode=load_mode)
+        tables = manifest["tables"]
+        self.mms_cheb_y = np.asarray(tables["cheb_y"], dtype=float)
+        self.mms_cheb_f = np.asarray(tables["cheb_f"], dtype=float)
+        self.mms_stage_times = np.asarray(tables["stage_times"], dtype=float)
+        if self.mms_cheb_f.shape[0] != self.Nsteps or self.mms_stage_times.size != self.Nsteps:
+            raise RuntimeError("MMS manifest line-load table does not match n_steps")
+        alpha_f = float(self.model.integrator.alpha_f)
+        expected = np.arange(self.Nsteps) * self.dt_value + (1.0 - alpha_f) * self.dt_value
+        if not np.allclose(expected, self.mms_stage_times, rtol=0.0, atol=1.0e-12):
+            raise RuntimeError("MMS manifest stage times do not match the solid alpha_f / dt")
+        from dolfin import TestFunction
+        self.mms_test = split(TestFunction(self.model.V))
+        for field, order in ((self.model.q_old, 0), (self.model.v_old, 1), (self.model.a_old, 2)):
+            field.assign(self.mms_target.project_exact(0.0, order))
+        self.model.q.assign(self.model.q_old)
+        out = self.mms_output or manifest["paths"].get("solid_history_dir", self.out_dir)
+        os.makedirs(out, exist_ok=True)
+        self.mms_history = open(os.path.join(out, "solid_mms_history.csv"), "w", newline="", encoding="utf-8")
+        self.mms_history_writer = csv.writer(self.mms_history)
+        self.mms_history_columns = ["step", "time_s", "stage_time_s", "fluid_time_s", "source_l2",
+                                    "e_u", "e_v", "e_w", "e_theta_x", "e_theta_y", "e_w_h1", "e_theta_h1",
+                                    "abs_u", "abs_v", "abs_w", "abs_theta_x", "abs_theta_y",
+                                    "norm_u", "norm_w", "norm_theta", "newton_iterations"]
+        self.mms_history_writer.writerow(self.mms_history_columns)
+        print(f"MMS solid hook active ({self.mms_variant}, load={load_mode}): {manifest_path}")
+
+    def _mms_prepare_step(self, i_step, data):
+        """Check clocks, then assemble the source at the generalized-alpha force stage."""
+        if int(data.get("step", -1)) != i_step + 1:
+            raise RuntimeError(f"MMS step mismatch: fluid={data.get('step')}, solid={i_step + 1}")
+        # Explicit staggering: the force received for the step t_n -> t_(n+1)
+        # was computed by the fluid at t_n.
+        fluid_time = float(data.get("fluid_time_s", float("nan")))
+        if not math.isfinite(fluid_time) or abs(fluid_time - self.time[i_step]) > 1.0e-9 * max(self.dt_value, 1.0):
+            raise RuntimeError(f"MMS clock mismatch: fluid t={fluid_time!r}, expected t_n={self.time[i_step]!r}")
+        stage_time = float(self.mms_stage_times[i_step])
+        self.mms_target.set_line_load(self.mms_cheb_y, self.mms_cheb_f[i_step])
+        self.mms_rhs_source = assemble(self.mms_target.dynamic_source(stage_time, self.mms_test, with_load=True))
+        self._mms_stage_time = stage_time
+        self._mms_fluid_time = fluid_time
+
+    def _mms_after_step(self, i_step):
+        t_new = float(self.time[i_step + 1])
+        if self.mms_variant == "prescribed_structure":
+            # One-way verification of fluid + transfer: impose q*(t_(n+1)) exactly.
+            self.model.q.assign(self.mms_target.project_exact(t_new, 0))
+        errors = self.mms_target.errors(self.model.q, t_new)
+        row = {"step": i_step + 1, "time_s": t_new, "stage_time_s": self._mms_stage_time,
+               "fluid_time_s": self._mms_fluid_time,
+               "source_l2": self.mms_rhs_source.norm("l2") if self.mms_rhs_source is not None else 0.0,
+               "newton_iterations": self._newton_step_stats.get("iterations", 0), **errors}
+        self.mms_history_writer.writerow([row[c] for c in self.mms_history_columns])
+        self.mms_history.flush()
+
+    def _mms_after_update(self, i_step):
+        if self.mms_variant == "prescribed_structure":
+            t_new = float(self.time[i_step + 1])
+            for field, order in ((self.model.q_old, 0), (self.model.v_old, 1), (self.model.a_old, 2)):
+                field.assign(self.mms_target.project_exact(t_new, order))
 
     def _setup_simulation_data(self):
         self.T = float(self.coupling_config["total_time"])
@@ -202,14 +229,26 @@ class StructuralSolver:
         self.ny = self.domain.ny
         self.eta_span_comm = self.domain.eta_span_comm
         self.eta_span_comm_indices = self.domain.eta_span_comm_indices
-        self.eta_cp = float(os.getenv("COUPLING_ETA_CP", "0.75"))
+        # Chord locations are read from the fluid config, the single source the
+        # fluid also uses (audit F45: eta_cp used to come from an environment
+        # variable on the solid side only, so the two sides could disagree).
+        self.eta_cp = float(cfg_get(self.fluid_config, "eta_cp", default=0.75))
+        env_eta_cp = os.getenv("COUPLING_ETA_CP")
+        if env_eta_cp is not None and abs(float(env_eta_cp) - self.eta_cp) > 1e-12:
+            raise ValueError(f"COUPLING_ETA_CP={env_eta_cp} disagrees with fluid eta_cp={self.eta_cp}")
         self.eta_cp_comm = np.array([self.eta_cp], dtype=float)
+        # Point of application of the aerodynamic panel force (bound vortex,
+        # 1/4 chord; audit F4). The received force payload must declare it.
+        self.eta_force = float(cfg_get(self.fluid_config, "eta_force",
+                                       default=cfg_get(self.fluid_config, "eta_bv", default=0.25)))
+        self.eta_force_comm = np.array([self.eta_force], dtype=float)
+        for legacy in ("work_conservative_mode", "work_conservation_mode"):
+            if legacy in (self.solid_config or {}) or legacy in (self.coupling_config or {}):
+                raise ValueError(
+                    f"config key '{legacy}' is obsolete: the old 'work conservation' audit was an "
+                    "algebraic identity (audit F14/F49). Use audit_transfer_metrics: true|false.")
         self.work_conservative_mode = bool(
-            cfg_get(
-                self.solid_config,
-                "work_conservative_mode",
-                default=cfg_get(self.coupling_config, "work_conservation_mode", default=True),
-            )
+            cfg_get(self.coupling_config, "audit_transfer_metrics", default=True)
         )
         self.edge_eval_xi_eps = float(os.getenv("COUPLING_EDGE_EVAL_XI_EPS", "1.0e-6"))
         self.enforce_chord_projection = bool(
@@ -224,6 +263,27 @@ class StructuralSolver:
             "no",
         )
 
+    def _alpha_weights(self):
+        """Generalized-alpha old-state weights from alpha_inf (rho_inf).
+
+        Explicit alpha_m/alpha_f in the config must agree with alpha_inf; the
+        pair is checked for unconditional stability by the integrator.
+        """
+        from utils.generalized_alpha_coefficients import parameters_from_spectral_radius
+        rho_inf = float(cfg_get(self.solid_config, "alpha_inf", default=0.9))
+        am, af = parameters_from_spectral_radius(rho_inf)
+        cfg_am = cfg_get(self.solid_config, "alpha_m", default=None)
+        cfg_af = cfg_get(self.solid_config, "alpha_f", default=None)
+        if cfg_am is not None and cfg_af is not None:
+            cfg_am, cfg_af = float(cfg_am), float(cfg_af)
+            if not (math.isclose(cfg_am, am, abs_tol=1e-9) and math.isclose(cfg_af, af, abs_tol=1e-9)):
+                if "alpha_inf" in self.solid_config:
+                    raise ValueError(
+                        f"solid alpha_m/alpha_f = {cfg_am}/{cfg_af} disagree with alpha_inf = {rho_inf} "
+                        f"(expected {am:.16g}/{af:.16g}); remove alpha_m/alpha_f or make them consistent")
+                am, af = cfg_am, cfg_af
+        return am, af
+
     def _setup_model(self):
         self.model = ReissnerMindlinModel(
             domain=self.domain,
@@ -234,8 +294,8 @@ class StructuralSolver:
             eta_k=cfg_get(self.solid_config, "eta_k"),
             kappa_shear=cfg_get(self.solid_config, "kappa_shear"),
             dt=self.dt,
-            alpha_m=cfg_get(self.solid_config, "alpha_m", default=0.5789473684210527),
-            alpha_f=cfg_get(self.solid_config, "alpha_f", default=0.5263157894736842),
+            alpha_m=self._alpha_weights()[0],
+            alpha_f=self._alpha_weights()[1],
             geometric_nonlinearity=cfg_get(
                 self.solid_config, "geometric_nonlinearity", default=True
             ),
@@ -282,7 +342,6 @@ class StructuralSolver:
         )
         if self.newton_max_load_subdivisions < 0:
             raise ValueError("newton_max_load_subdivisions must be nonnegative")
-        self.force_relax = cfg_get(self.coupling_config, "force_relax", default=1.0)
         self.nonlinear_solver = str(
             cfg_get(self.solid_config, "nonlinear_solver", default="newton_linesearch")
         ).strip().lower()
@@ -320,7 +379,15 @@ class StructuralSolver:
             raise ValueError("regularized_newton_max_attempts must be at least one")
         self._regularization_reference_matrix = None
 
-        self.dofs_u_x, self.dofs_u_y, self.dofs_w = self.model.extract_dof_maps()
+        # Interface DOFs are matched by coordinate inside CouplingTransfer (F9).
+        self.n_structural_dof = int(self.model.V.dim())
+        # Time level of the aerodynamic load in the generalized-alpha step (F8).
+        # The fluid force is available at t_n, the stage needs it at
+        # t_n + (1 - alpha_f) dt: "extrapolated" uses F_n + (1-alpha_f)(F_n - F_{n-1})
+        # (second order), "t_n" uses F_n (first order, the previous behaviour).
+        self.load_time_level = str(cfg_get(self.solid_config, "load_time_level", default="extrapolated")).strip().lower()
+        if self.load_time_level not in ("extrapolated", "t_n"):
+            raise ValueError("load_time_level must be 'extrapolated' or 't_n'")
 
     def _setup_transfer(self):
         self.transfer = CouplingTransfer(
@@ -328,6 +395,7 @@ class StructuralSolver:
             model=self.model,
             eta_span_comm=self.eta_span_comm,
             eta_cp=self.eta_cp,
+            eta_force=self.eta_force,
             force_transfer_mode=cfg_get(
                 self.coupling_config, "force_transfer_mode", default="rbf"
             ),
@@ -340,7 +408,7 @@ class StructuralSolver:
             rbf_radius=cfg_get(self.coupling_config, "rbf_radius", default=0.08),
             rbf_neighbors=cfg_get(self.coupling_config, "rbf_neighbors", default=24),
             max_abs_force_component=cfg_get(
-                self.coupling_config, "max_abs_force_component", default=5.0e3
+                self.coupling_config, "max_abs_force_component", default=None
             ),
             edge_eval_xi_eps=self.edge_eval_xi_eps,
             work_conservative_mode=self.work_conservative_mode,
@@ -367,6 +435,7 @@ class StructuralSolver:
         self.crm_panel_areas = self.transfer.crm_panel_areas
         self.crm_panel_polys = self.transfer.crm_panel_polys
         self.cp_targets = self.transfer.cp_targets
+        self.force_targets = self.transfer.force_targets
         self.le_targets = self.transfer.le_targets
         self.te_targets = self.transfer.te_targets
         self.interface_node_ids = self.transfer.interface_node_ids
@@ -472,10 +541,10 @@ class StructuralSolver:
         self.step_walltime = np.full((self.Nsteps,), np.nan, dtype=float)
         self.E_damp_acc = 0.0
         self.forces_prev = None
-        self.incremental_work_rel_errors = np.full((self.Nsteps,), np.nan, dtype=float)
-        self.incremental_work_Wf = np.full((self.Nsteps,), np.nan, dtype=float)
-        self.incremental_work_Ws = np.full((self.Nsteps,), np.nan, dtype=float)
-        self.incremental_work_defects = np.full((self.Nsteps,), np.nan, dtype=float)
+        self.interface_work_solid = np.full((self.Nsteps,), np.nan, dtype=float)
+        self.interface_work_solid_applied = np.full((self.Nsteps,), np.nan, dtype=float)
+        self.ext_force_prev = None
+        self.operator_adjointness_error = self._operator_adjointness_check()
         self.force_transfer_relative_errors = np.full((self.Nsteps,), np.nan, dtype=float)
         self.moment_transfer_relative_errors = np.full((self.Nsteps,), np.nan, dtype=float)
         self.force_transfer_residual_norms = np.full((self.Nsteps,), np.nan, dtype=float)
@@ -505,6 +574,27 @@ class StructuralSolver:
         self.cp_reference_payload = self.transfer.cp_targets.tolist()
         self.le_reference_payload = self.transfer.le_targets.tolist()
         self.te_reference_payload = self.transfer.te_targets.tolist()
+
+    def _operator_adjointness_check(self, seed=12345):
+        """Relative mismatch of (C^T du).F vs du.(C F) for random du, F.
+
+        This is what the old per-step 'incremental work conservation' metric
+        measured: for any linear transfer whose displacement side is the
+        transpose of its load side it is round-off (~1e-16) by construction, so
+        it is reported once, as an operator check, not as energy conservation
+        (audit F14). The physical interface energy balance is computed by the
+        coupler from the fluid force and the motion of its application points.
+        """
+        rng = np.random.default_rng(seed)
+        n_nodes = self.transfer.interface_coords.shape[0]
+        n_panels = len(self.eta_span_comm)
+        du = rng.standard_normal((n_nodes, 3))
+        F = rng.standard_normal((n_panels, 3))
+        _, nodal = self.transfer.apply_force_transfer(F)
+        dcp = self.transfer.cp_displacements_for_force_work(du)
+        wf = float(np.sum(dcp * (F * self.A_diag[:, None])))
+        ws = float(np.sum(du * nodal))
+        return abs(wf - ws) / max(abs(wf), abs(ws), 1e-300)
 
     def _send_initial_geometry(self):
         init_msg = {
@@ -734,54 +824,33 @@ class StructuralSolver:
             data = json.loads(line)
             step_start = perf_counter()
             if self.mms_target is not None:
-                if "target_force" not in data:
-                    raise RuntimeError("MMS target run requires target_force in the fluid socket payload")
-                target_force = np.asarray(data["target_force"], dtype=float)
-                self.reference_force.set_panel_forces(target_force)
-                physical_time = float(data.get("fluid_time_s", (i_step + 1) * self.dt_value))
-                expected_time = float(self.time[i_step + 1])
-                clock_tolerance = float(cfg_get(
-                    self.coupling_config, "time_match_tolerance_s", default=1.0e-10
-                ))
-                if int(data.get("step", -1)) != i_step + 1:
-                    raise RuntimeError(
-                        f"MMS fluid/solid step mismatch: fluid={data.get('step')}, solid={i_step + 1}"
-                    )
-                if not math.isfinite(physical_time) or abs(physical_time - expected_time) > clock_tolerance:
-                    raise RuntimeError(
-                        f"MMS fluid/solid force clocks differ: fluid={physical_time:.16g} s, "
-                        f"solid={expected_time:.16g} s, tolerance={clock_tolerance:g} s"
-                    )
-                payload_dt = float(data.get("dt", self.dt_value))
-                if not math.isfinite(payload_dt) or abs(payload_dt - self.dt_value) > clock_tolerance:
-                    raise RuntimeError(
-                        f"MMS fluid/solid step sizes differ: fluid={payload_dt:.16g} s, "
-                        f"solid={self.dt_value:.16g} s, tolerance={clock_tolerance:g} s"
-                    )
-                discrete_stage = self.mms_target_history.advance(physical_time, payload_dt)
-                q_stage = _target_function_from_coefficients(
-                    self.model, self.mms_target, discrete_stage["q_alpha_f"], self.mms_spaces
-                )
-                v_stage = _target_function_from_coefficients(
-                    self.model, self.mms_target, discrete_stage["v_alpha_f"], self.mms_spaces
-                )
-                a_stage = _target_function_from_coefficients(
-                    self.model, self.mms_target, discrete_stage["a_alpha_m"], self.mms_spaces
-                )
-                self.mms_rhs_source = add_coupled_mms_source(
-                    self.model, self.mms_target, physical_time, self.reference_force,
-                    self.mms_spaces, q_stage=q_stage, v_stage=v_stage, a_stage=a_stage,
-                )
-                if i_step == 0:
-                    self._mms_target_force_current = target_force.copy()
-            self.force_residuals[i_step] = optional_float(data, "force_residual")
+                self._mms_prepare_step(i_step, data)
+            self.force_residuals[i_step] = optional_float(data, "force_increment")
             self.force_reference_norms[i_step] = optional_float(data, "force_reference_norm")
-            self.force_relative_errors[i_step] = optional_float(data, "force_relative_error")
+            self.force_relative_errors[i_step] = optional_float(data, "force_relative_increment")
+            received_eta_chord = data.get("eta_chord")
+            if received_eta_chord is not None and (
+                len(received_eta_chord) != 1 or abs(float(received_eta_chord[0]) - self.eta_force) > 1e-12
+            ):
+                raise ValueError(
+                    f"fluid force payload acts at eta_chord={received_eta_chord}, solid expects "
+                    f"eta_force={self.eta_force} (audit F4/F45)")
             forces, used_structured_force = self.transfer.parse_force_payload(
-                data, len(self.eta_span_comm), 1, self.eta_span_comm, self.eta_cp_comm
+                data, len(self.eta_span_comm), 1, self.eta_span_comm, self.eta_force_comm
             )
             if not np.isfinite(forces).all():
                 raise RuntimeError(f"Non-finite force data at solid step {i_step + 1}")
+            forces_unsteady = None
+            if data.get("force_unsteady") is not None:
+                # Same span resampling as the total force, so total - unsteady
+                # refers to the same stations.
+                fu, _ = self.transfer.parse_force_payload(
+                    {**data, "force": data["force_unsteady"]}, len(self.eta_span_comm), 1,
+                    self.eta_span_comm, self.eta_force_comm)
+                if fu.shape != forces.shape:
+                    raise ValueError(f"force_unsteady shape {fu.shape} != force shape {forces.shape}")
+                if np.any(fu != 0.0):
+                    forces_unsteady = fu
 
             if i_step == 0:
                 if used_structured_force:
@@ -791,18 +860,13 @@ class StructuralSolver:
                 else:
                     print("Solid: received legacy force payload and resampled to coupling stations")
 
-            if self.forces_prev is None:
-                forces_eff = forces.copy()
-            else:
-                forces_eff = self.force_relax * forces + (1.0 - self.force_relax) * self.forces_prev
+            # Forces arrive already relaxed by the coupler (the only place where
+            # under-relaxation is applied; audit F43).
+            forces_eff = forces
             self.forces_prev = forces_eff.copy()
 
-            nodal_forces = None
             force_transfer_apply_start = perf_counter()
-            if self.force_transfer_mode == "crm":
-                _, nodal_forces = self.transfer.apply_force_transfer(forces_eff)
-            else:
-                _, nodal_forces = self.transfer.apply_force_transfer(forces_eff)
+            _, nodal_forces = self.transfer.apply_force_transfer(forces_eff, forces_unsteady)
             force_transfer_apply_time = perf_counter() - force_transfer_apply_start
             self.force_transfer_apply_times[i_step] = force_transfer_apply_time
             if not np.isfinite(nodal_forces).all():
@@ -810,112 +874,45 @@ class StructuralSolver:
 
             ext_force_vec = self.ext_force_vec_template.copy()
             ext_force_vec.zero()
-            if nodal_forces is not None:
-                self.transfer.add_nodal_forces_to_rhs_plate(
-                    ext_force_vec,
-                    nodal_forces,
-                    self.interface_node_ids,
-                    self.dofs_u_x,
-                    self.dofs_u_y,
-                    self.dofs_w,
-                )
+            self.transfer.add_nodal_forces_to_rhs_plate(ext_force_vec, nodal_forces)
+
+            # F8: evaluate the load at the generalized-alpha stage time.
+            af = float(self.model.integrator.alpha_f)
+            if self.load_time_level == "extrapolated" and self.ext_force_prev is not None:
+                ext_applied = ext_force_vec.copy()
+                ext_applied *= (2.0 - af)
+                ext_applied.axpy(-(1.0 - af), self.ext_force_prev)
+            else:
+                ext_applied = ext_force_vec
+            self.ext_force_prev = ext_force_vec.copy()
 
             solid_solve_start = perf_counter()
-            self._solve_newton_step(ext_force_vec)
+            if self.mms_target is not None and self.mms_variant == "prescribed_structure":
+                self._newton_step_stats = {"iterations": 0, "residual_norm": 0.0,
+                                           "relative_residual": 0.0, "load_stages": 0}
+            else:
+                self._solve_newton_step(ext_applied)
             self.newton_iterations[i_step] = int(self._newton_step_stats.get("iterations", 0))
             self.newton_residual_norm[i_step] = self._newton_step_stats.get("residual_norm", np.nan)
             self.newton_relative_residual[i_step] = self._newton_step_stats.get("relative_residual", np.nan)
             self.newton_load_stages[i_step] = int(self._newton_step_stats.get("load_stages", 0))
             if self.mms_target is not None:
-                num_state = self.model.q.vector().get_local()
-                tgt_func = _target_function(
-                    self.model, self.mms_target, physical_time, 0,
-                    self.mms_spaces,
-                )
-                tgt_state = tgt_func.vector().get_local()
-                srcnorm = self.mms_rhs_source.norm("l2") if self.mms_rhs_source is not None else 0.0
-                from dolfin import assemble
-                num_groups = self.model.q.split(deepcopy=True)
-                tgt_groups = tgt_func.split(deepcopy=True)
-                # The mixed FE ordering is (u0,v0), w, (theta_x,theta_y).
-                num_components = (num_groups[0].sub(0, deepcopy=True),
-                                  num_groups[0].sub(1, deepcopy=True),
-                                  num_groups[1],
-                                  num_groups[2].sub(0, deepcopy=True),
-                                  num_groups[2].sub(1, deepcopy=True))
-                tgt_components = (tgt_groups[0].sub(0, deepcopy=True),
-                                  tgt_groups[0].sub(1, deepcopy=True),
-                                  tgt_groups[1],
-                                  tgt_groups[2].sub(0, deepcopy=True),
-                                  tgt_groups[2].sub(1, deepcopy=True))
-                component_names = ("u", "v", "w", "theta_x", "theta_y")
-                amplitudes = self.mms_target.structural.components
-                component_errors = []
-                for name, num_component, target_component in zip(
-                        component_names, num_components, tgt_components):
-                    difference_sq = float(assemble((num_component-target_component)**2 * self.model.dx))
-                    target_sq = float(assemble(target_component**2 * self.model.dx))
-                    # Component-specific scales have the units of the field:
-                    # translations use metres and rotations use radians.
-                    floor = abs(float(amplitudes[name]["amplitude"])) * math.sqrt(
-                        float(self.mms_target.structural.Lx * self.mms_target.structural.Ly)
-                    )
-                    norm_target = math.sqrt(max(target_sq, 0.0))
-                    scale = norm_target if norm_target > 0.0 else floor
-                    if not math.isfinite(scale) or scale <= 0.0:
-                        raise RuntimeError(f"MMS FE normalization scale for {name} is not positive")
-                    component_errors.append(math.sqrt(max(difference_sq, 0.0)) / scale)
-                self.mms_history_writer.writerow((
-                    i_step + 1,
-                    f"{physical_time:.16e}",
-                    json.dumps(data.get("target_force", [])),
-                    json.dumps(data.get("force", [])),
-                    json.dumps(tgt_state.tolist()),
-                    json.dumps(num_state.tolist()),
-                    f"{np.linalg.norm(num_state-tgt_state):.16e}",
-                    f"{srcnorm:.16e}",
-                    *(f"{value:.16e}" for value in component_errors),
-                    f"{physical_time:.16e}",
-                    f"{physical_time - float(self.model.integrator.alpha_m) * self.dt_value:.16e}",
-                    f"{physical_time - float(self.model.integrator.alpha_f) * self.dt_value:.16e}",
-                    f"{self.dt_value:.16e}",
-                    f"{float(self.model.integrator.alpha_m):.16e}",
-                    f"{float(self.model.integrator.alpha_f):.16e}",
-                    f"{float(self.model.integrator.gamma):.16e}",
-                    f"{float(self.model.integrator.beta):.16e}",
-                    json.dumps(discrete_stage["q_alpha_f"].tolist()),
-                    json.dumps(discrete_stage["v_alpha_f"].tolist()),
-                    json.dumps(discrete_stage["a_alpha_m"].tolist()),
-                ))
-                self.mms_history.flush()
+                self._mms_after_step(i_step)
             solid_solve_time = perf_counter() - solid_solve_start
             self.solid_solve_times[i_step] = solid_solve_time
-            interface_disp_cur = self.transfer.get_nodal_displacements_plate(
-                self.model.q,
-                self.interface_node_ids,
-                self.dofs_u_x,
-                self.dofs_u_y,
-                self.dofs_w,
-            )
 
-            if self.work_conservative_mode and nodal_forces is not None:
-                interface_disp_prev = self.transfer.get_nodal_displacements_plate(
-                    self.model.q_old,
-                    self.interface_node_ids,
-                    self.dofs_u_x,
-                    self.dofs_u_y,
-                    self.dofs_w,
-                )
-                Wf, Ws, work_defect, rel_work_err = self.transfer.incremental_work_metrics(
-                    interface_disp_cur - interface_disp_prev,
-                    forces_eff,
-                    nodal_forces,
-                    epsilon_reg=self.epsilon_reg,
-                )
-                self.incremental_work_Wf[i_step] = Wf
-                self.incremental_work_Ws[i_step] = Ws
-                self.incremental_work_defects[i_step] = work_defect
-                self.incremental_work_rel_errors[i_step] = rel_work_err
+            # F14: work done on the structure over [t_n, t_n+1] by the load the
+            # coupler sent, after force transfer and DOF insertion, using the
+            # actual global DOF increment (independent of interface index maps).
+            # The fluid side of the same interval is computed by the coupler
+            # from the fluid force and the motion of its force-application
+            # points; the difference is the interface energy defect.
+            dq = self.model.q.vector().copy()
+            dq.axpy(-1.0, self.model.q_old.vector())
+            self.interface_work_solid[i_step] = float(ext_force_vec.inner(dq))
+            self.interface_work_solid_applied[i_step] = float(ext_applied.inner(dq))
+
+            if self.work_conservative_mode:
                 (
                     _force_fluid,
                     _force_solid,
@@ -926,8 +923,10 @@ class StructuralSolver:
                     force_rel_error,
                     moment_rel_error,
                 ) = self.transfer.wrench_transfer_metrics(
-                    self.cp_targets,
-                    forces_eff * self.A_diag[:, None],
+                    (self.force_targets if forces_unsteady is None else
+                     np.vstack((self.force_targets, self.transfer.unsteady_force_targets))),
+                    ((forces_eff * self.A_diag[:, None]) if forces_unsteady is None else
+                     np.vstack((forces_eff - forces_unsteady, forces_unsteady))),
                     (
                         np.column_stack(
                             (
@@ -949,18 +948,19 @@ class StructuralSolver:
                 if i_step == 0 or (i_step + 1) % 20 == 0:
                     print(
                         f"Transfer audit step {i_step + 1}: "
-                        f"incremental-work rel_err={rel_work_err:.3e}, "
                         f"force/moment rel_err={force_rel_error:.3e}/{moment_rel_error:.3e}"
                     )
 
             force_transfer_msg = {
                 "type": "force_transfer_diagnostics",
                 "step": i_step + 1,
+                "solid_time_end_s": float(self.time[i_step + 1]),
                 "force_transfer_apply_time": force_transfer_apply_time,
-                "incremental_work_Wf": self.incremental_work_Wf[i_step],
-                "incremental_work_Ws": self.incremental_work_Ws[i_step],
-                "incremental_work_defect": self.incremental_work_defects[i_step],
-                "incremental_work_relative_error": self.incremental_work_rel_errors[i_step],
+                "interface_work_solid": self.interface_work_solid[i_step],
+                "interface_work_solid_applied_load": self.interface_work_solid_applied[i_step],
+                "load_time_level": self.load_time_level,
+                "operator_adjointness_relative_error": self.operator_adjointness_error,
+                "n_structural_dof": self.n_structural_dof,
                 "force_transfer_residual_norm": self.force_transfer_residual_norms[i_step],
                 "force_transfer_relative_error": self.force_transfer_relative_errors[i_step],
                 "moment_transfer_residual_norm": self.moment_transfer_residual_norms[i_step],
@@ -972,6 +972,7 @@ class StructuralSolver:
                 "force_transfer_mode": self.force_transfer_mode,
                 "displacement_transfer_mode": self.displacement_transfer_mode,
                 "crm_moment_conservative": self.transfer.crm_moment_conservative,
+                "eta_force": self.eta_force,
                 "crm_minimum_active_force_weight": (
                     self.transfer.crm_moment_operator_stats["minimum_active_weight"]
                     if self.transfer.crm_moment_operator_stats is not None else None
@@ -987,9 +988,10 @@ class StructuralSolver:
                 "newton_relative_residual": self._newton_step_stats.get("relative_residual", float("nan")),
                 "newton_load_stages": self._newton_step_stats.get("load_stages", 0),
             }
-            self.sock.sendall((json.dumps(force_transfer_msg) + "\n").encode())
 
             self.model.update_fields()
+            if self.mms_target is not None:
+                self._mms_after_update(i_step)
             surface_strain_rms = self.model.compute_surface_strain_rms()
             self.surface_strain_percent[i_step] = 100.0 * surface_strain_rms
             self.strain_increase_percentage_points[i_step] = 100.0 * (
@@ -1042,13 +1044,7 @@ class StructuralSolver:
                 self.u_tip[i_step + 1] = 0.0
 
             if i_step < self.Nsteps - 1:
-                interface_disp_cur = self.transfer.get_nodal_displacements_plate(
-                    self.model.q,
-                    self.interface_node_ids,
-                    self.dofs_u_x,
-                    self.dofs_u_y,
-                    self.dofs_w,
-                )
+                interface_disp_cur = self.transfer.get_nodal_displacements_plate(self.model.q)
                 geometry_transfer_apply_start = perf_counter()
                 u_le_arr, u_te_arr, _u_common_geom, _u_aero_geom = self.transfer.apply_geometry_transfer(
                     self.model.q,
@@ -1180,6 +1176,22 @@ class StructuralSolver:
 
                 solid_step_time = perf_counter() - step_start
                 self.step_walltime[i_step] = solid_step_time
+                # F12: everything measured in solid step k travels in the step-k
+                # diagnostic, so the coupler writes it in row k (the geometry
+                # message is only read at the start of row k+1).
+                force_transfer_msg.update({
+                    "geometry_transfer_apply_time": geometry_transfer_apply_time,
+                    "solid_solve_time": solid_solve_time,
+                    "solid_io_time": solid_io_time,
+                    "solid_step_time": solid_step_time,
+                    "cp_geometry_rms_error": self.cp_geometry_rms_errors[i_step],
+                    "cp_geometry_max_error": self.cp_geometry_max_errors[i_step],
+                    "cp_geometry_relative_rms_error": self.cp_geometry_relative_rms_errors[i_step],
+                    "cp_geometry_reference_rms": self.cp_geometry_reference_rms[i_step],
+                    "cp_chord_representation_rms_error": self.cp_chord_representation_rms_errors[i_step],
+                    "cp_geometry_mapping_rms_error": self.cp_geometry_mapping_rms_errors[i_step],
+                })
+                self.sock.sendall((json.dumps(force_transfer_msg) + "\n").encode())
                 msg_geo = json.dumps(
                     {
                         "step": i_step + 1,
@@ -1223,10 +1235,18 @@ class StructuralSolver:
             else:
                 solid_step_time = perf_counter() - step_start
                 self.step_walltime[i_step] = solid_step_time
+                force_transfer_msg.update({
+                    "solid_solve_time": solid_solve_time,
+                    "solid_io_time": solid_io_time,
+                    "solid_step_time": solid_step_time,
+                })
+                self.sock.sendall((json.dumps(force_transfer_msg) + "\n").encode())
 
         self._finalize()
 
     def _finalize(self):
+        if self.mms_target is not None:
+            self.mms_history.close()
         self.geometry_consistency_fp.close()
         self.state_history_fp.close()
         self.sock_file.close()
@@ -1243,21 +1263,27 @@ class StructuralSolver:
         )
         with open(diag_csv, "w") as fp:
             fp.write(
-                "step,time,u_tip,E_elas,E_kin,E_damp,E_tot,incremental_work_Wf,incremental_work_Ws,"
-                "incremental_work_defect,incremental_work_relative_error,"
+                "step,time,u_tip,E_elas,E_kin,E_damp,E_tot,interface_work_solid_J,"
+                "interface_work_solid_applied_load_J,external_work_cumulative_J,energy_balance_residual_J,"
                 "force_transfer_residual_norm,force_transfer_relative_error,"
                 "moment_transfer_residual_norm,moment_transfer_relative_error,"
                 "cp_geometry_rms_error,cp_geometry_max_error,cp_geometry_relative_rms_error,"
                 "cp_geometry_reference_rms,cp_chord_representation_rms_error,cp_geometry_mapping_rms_error,"
-                "force_residual,force_reference_norm,force_relative_error,"
+                "force_increment,force_reference_norm,force_relative_increment,"
                 "force_transfer_apply_time,"
-                "geometry_residual,geometry_reference_norm,geometry_relative_error,geometry_transfer_apply_time,"
+                "geometry_increment,geometry_reference_norm,geometry_relative_increment,geometry_transfer_apply_time,"
                 "surface_strain_percent,strain_increase_percentage_points,"
                 "solid_solve_time,solid_io_time,step_walltime,surface_strain_max,membrane_stress_max_N_per_m,"
                 "newton_iterations,newton_residual_norm,newton_relative_residual,newton_load_stages,"
                 "force_transfer_mode,displacement_transfer_mode,moment_origin_x_m,moment_origin_y_m,moment_origin_z_m\n"
             )
+            # E_tot = E_elas + E_kin + dissipated energy is not conserved: it
+            # grows by the work of the aerodynamic load. The balance residual
+            # E_tot(t) - E_tot(0) - W_ext(t) is the quantity that should stay
+            # small (audit F34).
+            w_ext_cum = np.nancumsum(self.interface_work_solid_applied)
             for k_idx in range(self.Nsteps):
+                balance = (self.energies[k_idx + 1, 3] - self.energies[0, 3]) - w_ext_cum[k_idx]
                 fp.write(
                     f"{k_idx + 1},"
                     f"{self.time[k_idx + 1]:.12e},"
@@ -1266,10 +1292,9 @@ class StructuralSolver:
                     f"{self.energies[k_idx + 1, 1]:.12e},"
                     f"{self.energies[k_idx + 1, 2]:.12e},"
                     f"{self.energies[k_idx + 1, 3]:.12e},"
-                    f"{self.incremental_work_Wf[k_idx]:.12e},"
-                    f"{self.incremental_work_Ws[k_idx]:.12e},"
-                    f"{self.incremental_work_defects[k_idx]:.12e},"
-                    f"{self.incremental_work_rel_errors[k_idx]:.12e},"
+                    f"{self.interface_work_solid[k_idx]:.12e},"
+                    f"{self.interface_work_solid_applied[k_idx]:.12e},"
+                    f"{w_ext_cum[k_idx]:.12e},{balance:.12e},"
                     f"{self.force_transfer_residual_norms[k_idx]:.12e},"
                     f"{self.force_transfer_relative_errors[k_idx]:.12e},"
                     f"{self.moment_transfer_residual_norms[k_idx]:.12e},"
@@ -1310,10 +1335,11 @@ def main():
     default_config_path=os.path.join(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")), "config")
     parser.add_argument("--config_path",type=str,default=default_config_path)
     parser.add_argument("--config-dir", dest="config_path", default=default_config_path)
-    parser.add_argument("--mms-target", type=str, default=None)
+    parser.add_argument("--mms-manifest", type=str, default=None,
+                        help="verification/mms_2 coupled MMS manifest (verification only)")
     parser.add_argument("--mms-output", type=str, default=None)
     args = parser.parse_args()
-    solver = StructuralSolver(args.config_path, args.mms_target, args.mms_output)
+    solver = StructuralSolver(args.config_path, args.mms_manifest, args.mms_output)
     solver.run()
 if __name__ == "__main__":
     main()

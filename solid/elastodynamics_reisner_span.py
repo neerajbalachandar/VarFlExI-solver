@@ -186,10 +186,16 @@ eta_m = Constant(float(os.getenv("SOLID_ETA_M", "0.8")))
 eta_k = Constant(float(os.getenv("SOLID_ETA_K", "1.0e-4")))
 kappa_shear = Constant(5.0 / 6.0)  # Shear correction factor for Reissner-Mindlin
 
-alpha_m = Constant(0.5789473684210527)
-alpha_f = Constant(0.5263157894736842)
-gamma = Constant(0.5 + alpha_m - alpha_f)
-beta = Constant((gamma + 0.5) ** 2 / 4.0)
+# Chung-Hulbert generalized-alpha (old-state weights), shared with the
+# production integrator; SOLID_RHO_INF sets the high-frequency dissipation.
+from utils.generalized_alpha_coefficients import check_stable, parameters, parameters_from_spectral_radius
+_alpha_m, _alpha_f = parameters_from_spectral_radius(float(os.getenv("SOLID_RHO_INF", "0.9")))
+check_stable(_alpha_m, _alpha_f)
+_gamma, _beta = parameters(_alpha_m, _alpha_f)
+alpha_m = Constant(_alpha_m)
+alpha_f = Constant(_alpha_f)
+gamma = Constant(_gamma)
+beta = Constant(_beta)
 
 print(
     f"Reissner-Mindlin plate v18: span={span} m, c_root={root_chord} m, c_tip={tip_chord} m, "
@@ -476,6 +482,13 @@ def interp_profile(x_src, vals_src, x_dst):
     return out
 
 
+def _check_force_limit(forces):
+    """Stop instead of silently clipping loads (damping/override inventory S11)."""
+    if max_abs_force_component is not None and np.max(np.abs(forces)) > max_abs_force_component:
+        raise RuntimeError(f"aerodynamic force component {np.max(np.abs(forces)):.3e} N exceeds "
+                           f"max_abs_force_component={max_abs_force_component:.3e} N")
+
+
 def resample_forces_to_shape(
     forces,
     n_span_out,
@@ -572,7 +585,7 @@ def parse_force_payload(data, n_span_out, n_chord_out, eta_span_out, eta_chord_o
                 eta_span_out=eta_span_out,
                 eta_chord_out=eta_chord_out,
             )
-            forces = np.clip(forces, -max_abs_force_component, max_abs_force_component)
+            _check_force_limit(forces)
             return forces, True
 
     forces_legacy = np.asarray(data.get("force", []), dtype=float).reshape(-1, 3)
@@ -583,7 +596,7 @@ def parse_force_payload(data, n_span_out, n_chord_out, eta_span_out, eta_chord_o
         eta_span_out=eta_span_out,
         eta_chord_out=eta_chord_out,
     )
-    forces = np.clip(forces, -max_abs_force_component, max_abs_force_component)
+    _check_force_limit(forces)
     return forces, False
 
 
@@ -906,9 +919,20 @@ print(
 
 # Extract DOFs from mixed space for force/displacement mapping
 # Components: [u_mem (2D), w, theta (2D)]
-dofs_u_x = np.asarray(V.sub(0).sub(0).dofmap().dofs(), dtype=np.int64)  # ux component
-dofs_u_y = np.asarray(V.sub(0).sub(1).dofmap().dofs(), dtype=np.int64)  # uy component
-dofs_w = np.asarray(V.sub(1).dofmap().dofs(), dtype=np.int64)           # w component
+# Audit F9: node ids index the COLLAPSED w-space coordinates (aero_coords), whose
+# ordering differs from the per-component dofmap arrays of the mixed space.
+# Build, for every collapsed-space node, the parent DOF of each component by
+# coordinate, so that dofs_c[node_ids] addresses the right DOFs.
+_X_parent = V.tabulate_dof_coordinates().reshape((-1, 2))
+def _component_dofs_by_node(sub):
+    dofs = np.asarray(sub.dofmap().dofs(), dtype=np.int64)
+    dist, loc = cKDTree(_X_parent[dofs]).query(aero_coords, k=1)
+    if dist.max() > 1.0e-10:
+        raise RuntimeError(f"interface DOF map: coordinate mismatch {dist.max():.3e}")
+    return dofs[loc]
+dofs_u_x = _component_dofs_by_node(V.sub(0).sub(0))  # ux component
+dofs_u_y = _component_dofs_by_node(V.sub(0).sub(1))  # uy component
+dofs_w = _component_dofs_by_node(V.sub(1))           # w component
 print("len(dofs_w) =", len(dofs_w))
 # Note: theta components (rotations) don't directly couple to point forces
 

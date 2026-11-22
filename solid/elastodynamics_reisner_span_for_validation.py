@@ -20,7 +20,75 @@ dt = Constant(dt_value)
 span = float(os.getenv("SOLID_SPAN", "0.3"))
 root_chord = float(os.getenv("SOLID_ROOT_CHORD", "0.1"))
 tip_chord = float(os.getenv("SOLID_TIP_CHORD", "0.1"))
-thickness_ratio = float(os.getenv("SOLID_THICKNESS_RATIO", "0.01"))
+
+# ---------------------------------------------------------------------------
+# Plate presets (VALIDATION_PLATE). The structural model is an equivalent
+# homogeneous Reissner-Mindlin plate: bending stiffness per unit width
+# D = E h^3 / (12 (1 - nu^2)) and areal mass rho h. Values per preset:
+#
+# Source of the construction: Heathcote, Wang & Gursul (2008), J. Fluids Struct.
+# 24, 183-199, as described by Liu et al., arXiv:2311.05255 (Sec. 1): inflexible =
+# nylon stiffened with two 8 mm diameter steel rods; flexible = PDMS rubber
+# stiffened with a 1 mm stainless-steel sheet; highly flexible = PDMS stiffened
+# with an aluminium sheet. c = 0.1 m, AR = 3 (span 0.3 m). The paper's Table 1
+# (exact masses/stiffnesses) could NOT be accessed from this machine; every
+# number below is therefore APPROXIMATE and documented in
+# review/changes_validation.md (section "Plate properties").
+#
+#   flexible        : 1 mm stainless steel, E = 200 GPa, nu = 0.30 -> EI/span-chord
+#                     D*c = 1.83 N m^2 (a 1-mode strip fit of the measured Fig. 4/5
+#                     response needs ~1.6 N m^2). Areal mass 7.9 kg/m^2 (steel)
+#                     + ~3 kg/m^2 PDMS (assumed ~3 mm mean PDMS thickness at
+#                     ~1000 kg/m^3) = 10.9 kg/m^2 -> rho_eff = 10900 kg/m^3 at h = 1 mm.
+#   highly_flexible : aluminium sheet, thickness NOT KNOWN; 1 mm assumed
+#                     (E = 70 GPa, nu = 0.33, D*c = 0.66 N m^2; places the wet first
+#                     mode near the kG = 1.82 forcing, consistent with the measured
+#                     ~118 deg tip lag). Areal mass 2.7 + ~3 (PDMS) = 5.7 kg/m^2.
+#   inflexible      : two 8 mm steel rods, EI = 2 * 200e9 * pi d^4/64 = 80.4 N m^2,
+#                     nylon neglected in stiffness; represented as an equivalent
+#                     steel plate (E = 200 GPa, nu = 0.3) of thickness
+#                     h = (12 (1-nu^2) EI / (E c))^(1/3) = 3.52 mm. Mass: rods
+#                     0.79 kg/m + nylon section ~0.8 kg/m (assumed 12% thick
+#                     section, 1140 kg/m^3) = 1.6 kg/m -> 16 kg/m^2.
+#                     NOTE: with the strip added mass this gives a wet f1 ~ 18 Hz and
+#                     a tip/root ratio ~1.02 at kG = 1.82, while Fig. 4 shows 1.13;
+#                     the rods-only estimate is probably too stiff (mount/rod
+#                     compliance unknown). See the notes file.
+#   legacy_tuned    : the in-vacuo-tuned values used for the published plots
+#                     (E = 2.6e10, nu = 0.35, rho = 1100, h = 1 mm; the flexible
+#                     plots used E ~ 3.1e9-3.4e9 via SOLID_E). Use together with
+#                     SOLID_ADDED_MASS_FACTOR=0 and FLUID_DEFER_GEOMETRY=0 to
+#                     reproduce the old (Vkin = 0) results.
+#   legacy_tuned_flexible : as legacy_tuned with E = 3.4e9.
+# Individual SOLID_E / SOLID_NU / SOLID_RHO / SOLID_THICKNESS_RATIO override the preset.
+# ---------------------------------------------------------------------------
+_E_STEEL = 2.0e11
+_EI_RODS = 2.0 * _E_STEEL * np.pi * 0.008 ** 4 / 64.0
+_H_INFLEX = (12.0 * (1.0 - 0.3 ** 2) * _EI_RODS / (_E_STEEL * root_chord)) ** (1.0 / 3.0)
+PLATE_PRESETS = {
+    "flexible": dict(h=1.0e-3, E=_E_STEEL, nu=0.30, rho=10.9 / 1.0e-3,
+                     approximate=True,
+                     description="PDMS + 1 mm stainless steel sheet (Heathcote et al. 2008)"),
+    "highly_flexible": dict(h=1.0e-3, E=7.0e10, nu=0.33, rho=5.7 / 1.0e-3,
+                            approximate=True,
+                            description="PDMS + aluminium sheet; sheet thickness assumed 1 mm"),
+    "inflexible": dict(h=_H_INFLEX, E=_E_STEEL, nu=0.30, rho=16.0 / _H_INFLEX,
+                       approximate=True,
+                       description="nylon + two 8 mm steel rods as an equivalent steel plate (EI = 80.4 N m^2)"),
+    "legacy_tuned": dict(h=0.01 * root_chord, E=2.6e10, nu=0.35, rho=1100.0,
+                         approximate=False,
+                         description="legacy in-vacuo tuned plate (published inflexible plots)"),
+    "legacy_tuned_flexible": dict(h=0.01 * root_chord, E=3.4e9, nu=0.35, rho=1100.0,
+                                  approximate=False,
+                                  description="legacy in-vacuo tuned plate (flexible, E = 3.4e9)"),
+}
+validation_plate = os.getenv("VALIDATION_PLATE", "flexible").strip().lower()
+if validation_plate not in PLATE_PRESETS:
+    raise ValueError(f"VALIDATION_PLATE must be one of {sorted(PLATE_PRESETS)}, got '{validation_plate}'")
+if "VALIDATION_PLATE" not in os.environ:
+    print("WARNING: VALIDATION_PLATE not set; using the 'flexible' preset (Heathcote flexible wing).")
+plate_preset = PLATE_PRESETS[validation_plate]
+thickness_ratio = float(os.getenv("SOLID_THICKNESS_RATIO", repr(plate_preset["h"] / root_chord)))
 leading_edge_sweep = float(os.getenv("SOLID_LE_SWEEP", "0.0"))
 
 # For 2D Reissner-Mindlin plate: only chord and span directions (no thickness discretization)
@@ -86,6 +154,11 @@ def build_eta_span_comm(n_span_vals, ny_vals, mode):
 eta_span_comm, eta_span_comm_indices = build_eta_span_comm(n_span_comm, ny, span_sampling_mode)
 eta_cp = float(os.getenv("COUPLING_ETA_CP", "0.75"))
 eta_cp_comm = np.array([eta_cp], dtype=float)
+# F4: the fluid's Kutta-Joukowski force acts on the bound vortex (1/4 chord);
+# the force channel is spread around this chordwise station. The fluid labels
+# its payload with the same value (eta_chord) and it is asserted on receipt.
+eta_force = float(os.getenv("COUPLING_ETA_FORCE", "0.25"))
+eta_force_comm = np.array([eta_force], dtype=float)
 
 work_conservative_mode = True
 rbf_radius = float(os.getenv("COUPLING_RBF_RADIUS", os.getenv("COUPLING_RBF_EPS", "0.08")))
@@ -180,18 +253,37 @@ Vsig = TensorFunctionSpace(mesh, "DG", 0, shape=(2, 2))
 
 t_aero = Function(Vt, name="AerodynamicTraction")
 
-E = float(os.getenv("SOLID_E", "2.6e10")) # 5 to 4 to 2.5e9, 3.4e9; 2.6e10
-nu = float(os.getenv("SOLID_NU", "0.35"))
-rho_s = float(os.getenv("SOLID_RHO", "1100.0"))
+E = float(os.getenv("SOLID_E", repr(plate_preset["E"])))
+nu = float(os.getenv("SOLID_NU", repr(plate_preset["nu"])))
+rho_s = float(os.getenv("SOLID_RHO", repr(plate_preset["rho"])))
 rho = Constant(rho_s)
+
+# Non-circulatory (added) mass of the surrounding water, carried IMPLICITLY in
+# the structural mass matrix. In water the entrained mass rho_f*pi*c^2/4 per span
+# (7.84 kg/m for c = 0.1 m) is ~7-70x the plate mass; as an explicit load it
+# makes the staggered coupling unstable (added-mass instability), so it enters
+# the inertia term here and the fluid sends only the circulatory (KJ) load
+# (FLUID_UNSTEADY_FORCE_MODEL=none). 2-D flat-plate distribution for heave:
+# mu(x) = rho_f * c * 2 sqrt(xi (1 - xi)), xi = (x - x_le)/c, whose chordwise
+# integral is rho_f*pi*c^2/4. (Its pitch inertia is 2x the 2-D value, which is
+# acceptable for a spanwise-bending plate with negligible twist.)
+# SOLID_ADDED_MASS_FACTOR scales it (1.0 = 2-D strip theory; 0 disables it).
+rho_fluid = float(os.getenv("SOLID_FLUID_RHO", "998.0"))
+added_mass_factor = float(os.getenv("SOLID_ADDED_MASS_FACTOR", "1.0"))
 eta_m = Constant(float(os.getenv("SOLID_ETA_M", "0.02")))
 eta_k = Constant(float(os.getenv("SOLID_ETA_K", "1.0e-6")))
 kappa_shear = Constant(5.0 / 6.0)  # Shear correction factor for Reissner-Mindlin
 
-alpha_m = Constant(0.5789473684210527)
-alpha_f = Constant(0.5263157894736842)
-gamma = Constant(0.5 + alpha_m - alpha_f)
-beta = Constant((gamma + 0.5) ** 2 / 4.0)
+# Chung-Hulbert generalized-alpha (old-state weights), shared with the
+# production integrator; SOLID_RHO_INF sets the high-frequency dissipation.
+from utils.generalized_alpha_coefficients import check_stable, parameters, parameters_from_spectral_radius
+_alpha_m, _alpha_f = parameters_from_spectral_radius(float(os.getenv("SOLID_RHO_INF", "0.9")))
+check_stable(_alpha_m, _alpha_f)
+_gamma, _beta = parameters(_alpha_m, _alpha_f)
+alpha_m = Constant(_alpha_m)
+alpha_f = Constant(_alpha_f)
+gamma = Constant(_gamma)
+beta = Constant(_beta)
 
 print(
     f"Reissner-Mindlin plate v18: span={span} m, c_root={root_chord} m, c_tip={tip_chord} m, "
@@ -217,16 +309,20 @@ q_old = Function(V)
 v_old = Function(V)
 a_old = Function(V)
 
-Uinf = 0.30
-chord = 0.1
+Uinf = float(os.getenv("FLUID_VINF", "0.30"))
+chord = root_chord
 
-kG = 1.90
+# F19: kG is an input shared with the fluid driver (VALIDATION_KG); Heathcote's
+# Fig. 4 / Fig. 5 point is kG = 1.82. f = kG U / (pi c).
+kG = float(os.getenv("VALIDATION_KG", "1.82"))
 
 freq = kG * Uinf / (np.pi * chord)
 
 omega = 2.0 * np.pi * freq
 
-a_root = 0.175 * chord
+heave_amp_over_chord = float(os.getenv("VALIDATION_HEAVE_AMP", "0.175"))
+a_root = heave_amp_over_chord * chord
+a_root_amplitude = a_root   # (a_root is reused below as an acceleration array)
 
 # zero= Constant((0.0, 0.0, 0.0))
 
@@ -243,7 +339,9 @@ u_zero_2d = Constant((0.0, 0.0))
 #     degree=2
 # )
 
-Tramp = 3.0 / freq     # one oscillation period
+# Start-up ramp of the heave amplitude, in forcing periods (was a hard-coded 3/f).
+tramp_periods = float(os.getenv("VALIDATION_TRAMP_PERIODS", "3"))
+Tramp = max(tramp_periods, 1.0e-12) / freq
 
 heave_expr = Expression(
     """
@@ -361,6 +459,25 @@ def m_form(q_trial, q_test):
         rho*h*(inner(u_t,u_x)+w_t*w_x)*dx
         + inertia_rot*inner(theta_t,theta_x)*dx
     )
+
+xs_plate = SpatialCoordinate(mesh)
+_c_y = Constant(root_chord) + Constant(tip_chord - root_chord) * xs_plate[1] / Constant(span)
+_xle_y = Constant(leading_edge_sweep) * xs_plate[1] / Constant(span)
+_xi_c = (xs_plate[0] - _xle_y) / _c_y
+_xi_prod = _xi_c * (1.0 - _xi_c)
+mu_added = (
+    Constant(added_mass_factor * rho_fluid) * _c_y * 2.0
+    * sqrt(conditional(gt(_xi_prod, 0.0), _xi_prod, 0.0))
+)
+dx_added = dx(metadata={"quadrature_degree": 8})
+
+
+def ma_form(q_trial, q_test):
+    """Fluid added-mass form (transverse w only): int mu_added w_a w_t dA."""
+    _, w_a, _ = q_trial if isinstance(q_trial, tuple) else split(q_trial)
+    _, w_t, _ = q_test if isinstance(q_test, tuple) else split(q_test)
+    return mu_added * w_a * w_t * dx_added
+
 
 #get from the fenics demo 
 def k_form(q_trial, q_test):
@@ -484,7 +601,8 @@ q_alpha = (
 
 res = (
     m_form(a_alpha, q_test)
-    + c_form(v_alpha, q_test)
+    + ma_form(a_alpha, q_test)   # implicit fluid added mass (same alpha_m stage)
+    + c_form(v_alpha, q_test)    # Rayleigh damping on the structural mass only
     + k_form(q_alpha, q_test)
     - Wext(q_test)
 )
@@ -502,8 +620,10 @@ newton_maxit = int(os.getenv("SOLID_NEWTON_MAXIT", "120"))
 dq_newton = Function(V)
 linear_solver = LUSolver("mumps")
 
-# Optional ramp on the applied coupling forces during the Newton iterations.
-force_ramp_iters = int(os.getenv("SOLID_FORCE_RAMP_ITERS", "20"))
+# Optional ramp on the applied coupling forces during the Newton iterations
+# (F57). Off by default; when on, convergence is only accepted once the full
+# load (ramp = 1) is applied.
+force_ramp_iters = int(os.getenv("SOLID_FORCE_RAMP_ITERS", "0"))
 
 
 def local_project(v_expr, Vout, u_out=None):
@@ -606,6 +726,16 @@ def resample_forces_to_shape(
     return grid_out.reshape((n_out, 3))
 
 
+def check_force_limit(forces):
+    """Raise instead of silently clipping (S11): a clipped load is a wrong load."""
+    fmax = float(np.max(np.abs(forces))) if np.size(forces) else 0.0
+    if fmax > max_abs_force_component:
+        raise RuntimeError(
+            f"Force component {fmax:.3e} N exceeds COUPLING_MAX_FORCE_COMPONENT="
+            f"{max_abs_force_component:.3e} N (diverging coupling?)"
+        )
+
+
 def parse_force_payload(data, n_span_out, n_chord_out, eta_span_out, eta_chord_out):
     eta_span_out = as_eta_array(eta_span_out, n_span_out)
     eta_chord_out = as_eta_array(eta_chord_out, n_chord_out)
@@ -647,7 +777,7 @@ def parse_force_payload(data, n_span_out, n_chord_out, eta_span_out, eta_chord_o
                 eta_span_out=eta_span_out,
                 eta_chord_out=eta_chord_out,
             )
-            forces = np.clip(forces, -max_abs_force_component, max_abs_force_component)
+            check_force_limit(forces)
             return forces, True
 
     forces_legacy = np.asarray(data.get("force", []), dtype=float).reshape(-1, 3)
@@ -658,7 +788,7 @@ def parse_force_payload(data, n_span_out, n_chord_out, eta_span_out, eta_chord_o
         eta_span_out=eta_span_out,
         eta_chord_out=eta_chord_out,
     )
-    forces = np.clip(forces, -max_abs_force_component, max_abs_force_component)
+    check_force_limit(forces)
     return forces, False
 
 
@@ -861,31 +991,109 @@ def apply_Tf_operator(Fa, n_solid_nodes, nbr_ids, nbr_w, A_diag, S_lumped):
     return Fs_coeff, rhs
 
 
-def add_nodal_forces_to_rhs_plate(rhs_vec, nodal_forces, node_ids, dofs_u_x, dofs_u_y, dofs_w):
-    """Add 3D nodal forces to plate model RHS: map [fx, fy, fz] to [u_x, u_y, w] DOFs"""
+def interface_component_dofs(V_mixed, sub_path, coords_xy, tol=1.0e-10):
+    """F9: parent (mixed-space) DOF of one scalar component at each interface node.
+
+    The interface node ids index the COLLAPSED w-space; the parent sub-space dof
+    arrays (V.sub(..).dofmap().dofs()) are ordered differently, so indexing them
+    with collapsed ids put loads on / read displacements from the wrong nodes.
+    Match by coordinate instead (exact for the P2 nodes shared by all components).
+    """
+    sub = V_mixed
+    for k in sub_path:
+        sub = sub.sub(k)
+    dofs = np.asarray(sub.dofmap().dofs(), dtype=np.int64)
+    X_all = V_mixed.tabulate_dof_coordinates().reshape((-1, 2))
+    dist, loc = cKDTree(X_all[dofs]).query(np.asarray(coords_xy, dtype=float)[:, :2])
+    if dist.max() > tol:
+        raise RuntimeError(
+            f"Interface node / DOF coordinate mismatch for component {sub_path}: "
+            f"max distance {dist.max():.3e} m"
+        )
+    return dofs[loc]
+
+
+def add_nodal_forces_to_rhs_plate(rhs_vec, nodal_forces, iface_ux, iface_uy, iface_w):
+    """Add 3D nodal forces [fx, fy, fz] to the [u_x, u_y, w] DOFs of each interface node."""
     arr = rhs_vec.get_local()
-    arr[dofs_u_x[node_ids]] += nodal_forces[:, 0]
-    arr[dofs_u_y[node_ids]] += nodal_forces[:, 1]
-    arr[dofs_w[node_ids]] += nodal_forces[:, 2]
+    np.add.at(arr, iface_ux, nodal_forces[:, 0])
+    np.add.at(arr, iface_uy, nodal_forces[:, 1])
+    np.add.at(arr, iface_w, nodal_forces[:, 2])
     rhs_vec.set_local(arr)
     rhs_vec.apply("insert")
 
 
-def get_nodal_displacements_plate(q_fun, node_ids, dofs_u_x, dofs_u_y, dofs_w):
-    """Extract 3D displacement from plate state: [u_x, u_y, w]"""
+def get_nodal_displacements_plate(q_fun, iface_ux, iface_uy, iface_w):
+    """Extract the 3D displacement [u_x, u_y, w] at each interface node."""
     q_arr = q_fun.vector().get_local()
-    out = np.zeros((len(node_ids), 3), dtype=float)
-    out[:, 0] = q_arr[dofs_u_x[node_ids]]
-    out[:, 1] = q_arr[dofs_u_y[node_ids]]
-    out[:, 2] = q_arr[dofs_w[node_ids]]
+    out = np.zeros((len(iface_w), 3), dtype=float)
+    out[:, 0] = q_arr[iface_ux]
+    out[:, 1] = q_arr[iface_uy]
+    out[:, 2] = q_arr[iface_w]
     return out
 
 
 sig = Function(Vsig, name="MembraneStress")
 
 repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-out_dir = os.path.join(repo_root, "results", "results_KG9_inflex", "solid")
+# F19/F24: one case directory per (plate, kG); VALIDATION_OUT_DIR overrides it
+# (the fluid driver and coupling.py derive the same directory).
+case_dir = os.getenv("VALIDATION_OUT_DIR", "").strip() or os.path.join(
+    repo_root, "results", "heathcote_validation", f"{validation_plate}_kG{round(kG, 2)}"
+)
+out_dir = os.path.join(case_dir, "solid")
 os.makedirs(out_dir, exist_ok=True)
+
+# Physical parameters of this run (F19). Beam estimates use the root chord.
+plate_D = E * plate_thickness ** 3 / (12.0 * (1.0 - nu ** 2))
+plate_EI_section = plate_D * root_chord                       # N m^2
+plate_mass_per_span = rho_s * plate_thickness * root_chord    # kg/m
+added_mass_per_span_exact = added_mass_factor * rho_fluid * np.pi * root_chord ** 2 / 4.0
+plate_area = assemble(Constant(1.0) * dx(domain=mesh))
+added_mass_per_span_fe = assemble(mu_added * dx_added) / span
+_beta1 = 1.8751040687
+f1_vac_beam = _beta1 ** 2 / (2.0 * np.pi) * np.sqrt(plate_EI_section / (plate_mass_per_span * span ** 4))
+f1_wet_beam = f1_vac_beam / np.sqrt(1.0 + added_mass_per_span_exact / plate_mass_per_span)
+print(
+    f"Plate preset '{validation_plate}': h={plate_thickness:.4e} m, E={E:.4e} Pa, nu={nu}, "
+    f"rho={rho_s:.1f} kg/m^3 -> EI={plate_EI_section:.4g} N m^2, m_s={plate_mass_per_span:.4g} kg/m"
+)
+print(
+    f"Added mass: factor={added_mass_factor}, rho_f={rho_fluid}: FE integral "
+    f"{added_mass_per_span_fe:.6g} kg/m vs rho*pi*c^2/4*factor = {added_mass_per_span_exact:.6g} kg/m; "
+    f"beam f1 vacuo={f1_vac_beam:.3f} Hz, wet={f1_wet_beam:.3f} Hz, forcing f={freq:.4f} Hz"
+)
+validation_metadata = {
+    "case_dir": case_dir,
+    "plate_preset": validation_plate,
+    "plate_preset_description": plate_preset["description"],
+    "plate_values_approximate": bool(plate_preset["approximate"]),
+    "plate_overrides": {k: os.environ[k] for k in
+                        ("SOLID_E", "SOLID_NU", "SOLID_RHO", "SOLID_THICKNESS_RATIO") if k in os.environ},
+    "E": E, "nu": nu, "rho_s": rho_s, "thickness": plate_thickness,
+    "D_per_width": plate_D, "EI_section": plate_EI_section,
+    "plate_mass_per_span": plate_mass_per_span, "areal_mass": rho_s * plate_thickness,
+    "span": span, "root_chord": root_chord, "tip_chord": tip_chord, "le_sweep": leading_edge_sweep,
+    "rho_fluid": rho_fluid, "added_mass_factor": added_mass_factor,
+    "added_mass_per_span_exact": added_mass_per_span_exact,
+    "added_mass_per_span_fe": added_mass_per_span_fe,
+    "f1_vacuo_beam_estimate_hz": f1_vac_beam, "f1_wet_beam_estimate_hz": f1_wet_beam,
+    "kG": kG, "U": Uinf, "frequency_hz": freq, "period_s": 1.0 / freq, "omega": omega,
+    "heave_amplitude_over_chord": heave_amp_over_chord, "a_root": a_root,
+    "tramp_periods": tramp_periods, "Tramp_s": Tramp,
+    "T_total": T, "Nsteps": Nsteps, "dt": dt_value, "omega_dt_deg": float(np.degrees(omega * dt_value)),
+    "rho_inf": float(os.getenv("SOLID_RHO_INF", "0.9")),
+    "alpha_m": _alpha_m, "alpha_f": _alpha_f, "gamma": _gamma, "beta": _beta,
+    "rayleigh_eta_m": float(eta_m), "rayleigh_eta_k": float(eta_k),
+    "heave_bc_time_level": "t_{n+1}",
+    "force_ramp_iters": force_ramp_iters, "newton_atol": newton_atol, "newton_rtol": newton_rtol,
+    "eta_cp": eta_cp, "eta_force": eta_force,
+    "nx": nx, "ny": ny, "n_span_comm": n_span_comm, "span_sampling": span_sampling_mode,
+    "rbf_radius": rbf_radius, "rbf_neighbors": rbf_neighbors,
+    "tip_probe_xy": [0.075, 0.30], "root_probe_xy": [0.075, 0.0],
+}
+with open(os.path.join(case_dir, "metadata.json"), "w") as fp_meta:
+    json.dump(validation_metadata, fp_meta, indent=2)
 
 # =====================================================================
 #                    DIAGNOSTICS AND RESTART SETUP
@@ -986,7 +1194,12 @@ diag_writer.writerow([
     # -----------------------------
     # CPU
     # -----------------------------
-    "WallTime"
+    "WallTime",
+
+    # Appended columns (kept last so older readers keep working)
+    "AddedMassKineticEnergy",
+    "LoadFactor",
+    "ForceZTotal",
 ])
 
 diag_fp.flush()
@@ -1041,12 +1254,20 @@ interface_tree = cKDTree(interface_coords)
 
 # Rebuild target points for 2D plate (z=0 on midsurface)
 cp_targets = build_spanwise_targets(eta_span_comm, eta_cp, xi_eps=0.0)
+force_targets = build_spanwise_targets(eta_span_comm, eta_force, xi_eps=0.0)   # F4
 le_targets = build_spanwise_targets(eta_span_comm, 0.0, xi_eps=edge_eval_xi_eps)
 te_targets = build_spanwise_targets(eta_span_comm, 1.0, xi_eps=edge_eval_xi_eps)
 
 np.savetxt(
     os.path.join(out_dir, "coupling_cp_targets.csv"),
     cp_targets,
+    delimiter=",",
+    header="x,y,z",
+    comments="",
+)
+np.savetxt(
+    os.path.join(out_dir, "coupling_force_targets.csv"),
+    force_targets,
     delimiter=",",
     header="x,y,z",
     comments="",
@@ -1066,10 +1287,12 @@ np.savetxt(
     comments="",
 )
 
-cp_targets_2d = cp_targets[:, :2]
+# F4: spread each station's force around its application point (bound vortex,
+# eta_force = 0.25), not around the 3/4-chord control point.
+force_targets_2d = force_targets[:, :2]
 
 nbr_ids, nbr_w = build_local_rbf_map(
-    cp_targets_2d,
+    force_targets_2d,
     interface_coords,
     rbf_radius,
     n_neighbors=rbf_neighbors
@@ -1079,20 +1302,25 @@ nbr_ids, nbr_w = build_local_rbf_map(
 #     cp_targets, interface_coords, rbf_radius, n_neighbors=rbf_neighbors
 # )
 
-A_diag = np.ones((cp_targets.shape[0],), dtype=float)
+A_diag = np.ones((force_targets.shape[0],), dtype=float)
 S_lumped = compute_S_lumped(len(interface_node_ids), nbr_ids, nbr_w, A_diag)
 
 print(
     f"Interface ready: surface_nodes={len(interface_node_ids)}, "
-    f"cp_stations={len(cp_targets)}, RBF neighbors={nbr_ids.shape[1]}"
+    f"force_stations={len(force_targets)} at eta_chord={eta_force}, RBF neighbors={nbr_ids.shape[1]}"
 )
 
 # Extract DOFs from mixed space for force/displacement mapping
 # Components: [u_mem (2D), w, theta (2D)]
-dofs_u_x = np.asarray(V.sub(0).sub(0).dofmap().dofs(), dtype=np.int64)  # ux component
-dofs_u_y = np.asarray(V.sub(0).sub(1).dofmap().dofs(), dtype=np.int64)  # uy component
-dofs_w = np.asarray(V.sub(1).dofmap().dofs(), dtype=np.int64)           # w component
-print("len(dofs_w) =", len(dofs_w))
+# F9: parent DOFs matched to the interface nodes by coordinate.
+iface_ux = interface_component_dofs(V, (0, 0), interface_coords)
+iface_uy = interface_component_dofs(V, (0, 1), interface_coords)
+iface_w = interface_component_dofs(V, (1,), interface_coords)
+_dofs_w_naive = np.asarray(V.sub(1).dofmap().dofs(), dtype=np.int64)[interface_node_ids]
+print(
+    f"Interface DOF map: {len(iface_w)} nodes; "
+    f"{int(np.sum(_dofs_w_naive != iface_w))} differ from the old collapsed-index map (F9)"
+)
 # Note: theta components (rotations) don't directly couple to point forces
 
 ext_force_vec_template = q.vector().copy()
@@ -1140,12 +1368,15 @@ work_error = np.zeros(Nsteps+1)
 newton_iterations = np.zeros(Nsteps+1, dtype=int)
 
 newton_residual = np.zeros(Nsteps+1)
+load_factor = np.zeros(Nsteps+1)
+added_mass_kinetic_energy = np.zeros(Nsteps+1)
 force_norm = np.zeros(Nsteps+1)
+force_z_total = np.zeros(Nsteps+1)
 
 # tip_x = x_leading_edge_at(span) + eta_cp * chord_at(span)
 # tip_y = span - 1.0e-8
-tip_x = 0.075      # 75% chord
-tip_y = 0.30       # span tip
+tip_x = x_leading_edge_at(span) + 0.75 * chord_at(span)   # 3/4 chord (0.075 m)
+tip_y = span                                              # span tip (0.30 m)
 
 
 
@@ -1243,7 +1474,9 @@ for i_step in range(Nsteps):
     step_start = perf_counter()
     print(f"Solid step {i_step + 1}/{Nsteps}: waiting for force...")
     
-    current_time = time[i_step]
+    # F55: this solve produces the state at t_{n+1}; impose the root heave at
+    # t_{n+1} (it was set at t_n, a one-step lag of omega*dt = 3.1 deg at kG 1.82).
+    current_time = time[i_step + 1]
     heave_expr.t = current_time
 
     for bc in bcs:
@@ -1254,8 +1487,16 @@ for i_step in range(Nsteps):
         raise RuntimeError("Coupling server disconnected while sending force data")
 
     data = json.loads(line)
+    # F4: the fluid must label its force channel with the station the solid
+    # spreads it around (both read COUPLING_ETA_FORCE; default 0.25).
+    eta_chord_in = np.asarray(data.get("eta_chord", []), dtype=float).reshape(-1)
+    if eta_chord_in.size != 1 or abs(eta_chord_in[0] - eta_force) > 1.0e-9:
+        raise RuntimeError(
+            f"Fluid force eta_chord={eta_chord_in.tolist()} does not match the solid "
+            f"force-application station COUPLING_ETA_FORCE={eta_force}"
+        )
     forces, used_structured_force = parse_force_payload(
-        data, n_span_comm, n_chord_comm, eta_span_comm, eta_cp_comm
+        data, n_span_comm, n_chord_comm, eta_span_comm, eta_force_comm
     )
     if not np.isfinite(forces).all():
         raise RuntimeError(f"Non-finite force data at solid step {i_step + 1}")
@@ -1275,6 +1516,7 @@ for i_step in range(Nsteps):
     forces_prev = forces_eff.copy()
 
     force_norm[i_step+1] = np.linalg.norm(forces_eff)
+    force_z_total[i_step+1] = float(np.sum(forces_eff[:, 2]))
 
     nodal_forces = None
     Fs_coeff = None
@@ -1290,7 +1532,7 @@ for i_step in range(Nsteps):
     ext_force_vec.zero()
     if nodal_forces is not None:
         add_nodal_forces_to_rhs_plate(
-            ext_force_vec, nodal_forces, interface_node_ids, dofs_u_x, dofs_u_y, dofs_w
+            ext_force_vec, nodal_forces, iface_ux, iface_uy, iface_w
         )
 
     converged = False
@@ -1319,7 +1561,8 @@ for i_step in range(Nsteps):
         if r0 is None:
             r0 = max(r_norm, 1.0e-16)
         r_rel = r_norm / r0
-        if r_norm <= newton_atol or r_rel <= newton_rtol:
+        # F57: never accept a step before the full load is applied.
+        if ramp >= 1.0 and (r_norm <= newton_atol or r_rel <= newton_rtol):
             converged = True
             break
         linear_solver.solve(A, dq_newton.vector(), b)
@@ -1361,15 +1604,16 @@ for i_step in range(Nsteps):
 
     newton_iterations[i_step+1] = newton_it + 1
     newton_residual[i_step+1] = r_norm
+    load_factor[i_step+1] = ramp
     
 
     if work_conservative_mode and nodal_forces is not None and Fs_coeff is not None:
         interface_disp_prev = get_nodal_displacements_plate(
-            q_old, interface_node_ids, dofs_u_x, dofs_u_y, dofs_w
+            q_old, iface_ux, iface_uy, iface_w
         )
         u_cp_prev = sample_vector_field_at_targets(
             q_old,
-            cp_targets,
+            force_targets,   # F4: work of the station force at its application point
             fallback_tree=interface_tree,
             fallback_vals=interface_disp_prev,
         )
@@ -1403,7 +1647,7 @@ for i_step in range(Nsteps):
 
         save_restart(
             i_step+1,
-            t,
+            time[i_step + 1],
             q_old,
             v_old,
             a_old
@@ -1427,6 +1671,8 @@ for i_step in range(Nsteps):
           * inner(shear_strain(theta_t, w_t), shear_strain(theta_t, w_t)) * dx
     )
     E_kin = 0.5 * assemble(m_form(v_old, v_old))
+    E_kin_added = 0.5 * assemble(ma_form(v_old, v_old)) if added_mass_factor != 0.0 else 0.0
+    added_mass_kinetic_energy[i_step+1] = E_kin_added
     E_damp_acc += dt_value * assemble(c_form(v_old, v_old))
     E_tot = E_elas + E_kin + E_damp_acc
     # energies[i_step + 1, :] = np.array([E_elas, E_kin, E_damp_acc, E_tot])
@@ -1476,11 +1722,11 @@ for i_step in range(Nsteps):
         u_tip[i_step + 1] = 0.0
 
 
-    root_x = 0.075
+    root_x = 0.75 * root_chord
     root_y = 0.0
 
-    mid_x = 0.075
-    mid_y = 0.15
+    mid_x = x_leading_edge_at(0.5 * span) + 0.75 * chord_at(0.5 * span)
+    mid_y = 0.5 * span
 
     try:
 
@@ -1572,7 +1818,11 @@ for i_step in range(Nsteps):
         100.0 * surface_strain_rms_current,
         100.0 * (surface_strain_rms_current - initial_surface_strain_rms),
 
-        simulation_walltime
+        simulation_walltime,
+
+        added_mass_kinetic_energy[i_step+1],
+        load_factor[i_step+1],
+        force_z_total[i_step+1],
 
     ])
 
@@ -1584,7 +1834,7 @@ for i_step in range(Nsteps):
 
     if i_step < Nsteps - 1:
         interface_disp_cur = get_nodal_displacements_plate(
-            q, interface_node_ids, dofs_u_x, dofs_u_y, dofs_w
+            q, iface_ux, iface_uy, iface_w
         )
         u_le_arr = sample_vector_field_at_targets(
             q,

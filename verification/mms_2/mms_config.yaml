@@ -1,0 +1,103 @@
+# Configuration for the coupled VarFlExI MMS (verification/mms_2).
+# Geometry (span, chord, thickness, material) is read from config/*.yaml so
+# the verification exercises the production model. Only the manufactured
+# fields, refinement paths and the documented MMS deviations live here.
+config_dir: config
+output_dir: verification/mms_2/results
+
+fluid:
+  rho: 1.225
+  vinf: 15.0
+  aoa_deg: 5.0
+  sigma_surface: 0.0025        # x span = FLOWUnsteady sigma_vlm_surf (production value)
+
+target:
+  structure:
+    shape: twist               # twist (coupled/spatial) | p2_bending (temporal: exact in P2)
+    omega: 40.0                # rad/s, S(t) = 1 - cos(omega t)
+    theta0: 0.02               # rad, tip twist amplitude of Theta(y) = theta0 (y/b)^2
+    a_u: 2.0e-4                # in-plane u* = a_u (x - x_bv) (y/b)^2 S
+    eps_shear: 1.0e-5          # rad, transverse-shear perturbation of theta*
+  circulation:
+    G0: 0.5                    # m^2/s
+    a: 0.3
+    omega: 60.0                # rad/s
+    phase: 0.4
+    beta: 0.4                  # spanwise asymmetry of sin^2(pi y/b)(1 + beta y/b)
+  ring:
+    rho0: 1.0
+    radius: 0.12               # m, compact support radius of the vortex ring
+    center0: [-0.20, 0.48, 0.155]
+    center_velocity: freestream
+    moment_amplitude: [1.6, 1.3, 0.6]
+    moment_omega: 50.0
+    moment_phase: [0.3, 0.7, 0.0]
+    seed_margin: 0.03          # m, lattice extends this far beyond the support
+
+# Solid time integrator: the MMS uses the production generalized-alpha pair
+# derived from config/solid_params.yaml alpha_inf (Chung-Hulbert, old-state
+# weights). Before audit F1 the production pair was unconditionally unstable.
+solid_integrator:
+  source: production_alpha_inf
+
+structural:
+  spatial:                     # static nonlinear MMS (no time error)
+    meshes: [[4, 16], [8, 32], [16, 64], [32, 128]]
+    load_time: 0.03            # S(load_time) scales the static state
+    expected_order_l2: 3.0
+    expected_order_h1: 2.0
+  temporal:                    # dynamic MMS with a P2-exact spatial target
+    mesh: [8, 32]
+    final_time: 0.06
+    dts: [0.004, 0.002, 0.001, 0.0005]
+    expected_order: 2.0
+  scalar_check:
+    omega: 2.0
+    final_time: 1.0
+    dts: [0.1, 0.05, 0.025, 0.0125, 0.00625]
+  newton: {atol: 1.0e-13, rtol: 1.0e-11, maxiter: 25}   # relative to |source|
+  quadrature_degree: 8
+
+transfer:
+  levels: [8, 16, 32, 64]      # n_span; solid mesh nx = n/2, ny = 2n
+  load_time: 0.02
+  modes: [crm, mc_crm, rbf]
+  displacement_modes: [crm, rbf]
+
+vpm:                           # standalone free-space rVPM field MMS
+  final_time: 0.006
+  spatial:
+    h: [0.03, 0.0212, 0.015, 0.0106, 0.0075]
+    lambda: 1.3                # sigma = lambda h
+    dt: 0.0005
+    expected_order: 2.0
+  temporal:
+    h: 0.015
+    dts: [0.003, 0.0015, 0.00075, 0.000375]
+    expected_order: 3.0
+  grid:                        # fixed Eulerian probe grid (relative to ring centre at final time)
+    half_width: [0.12, 0.12, 0.12]
+    nodes: [13, 13, 13]
+
+coupled:
+  final_time: 0.03
+  base: {n_span: 8, nx: 4, ny: 16, dt: 0.003, h: 0.03}
+  levels: [1, 2, 4, 8]         # refinement factor r: n_span,nx,ny * r; dt / r; h / sqrt(r)
+  variant_levels:
+    bc_without_surface_velocity: [1, 2, 4]
+  particle_refinement_exponent: 0.5
+  lambda: 1.3
+  force_transfer_mode: crm
+  displacement_transfer_mode: crm
+  crm_moment_conservative: false
+  vlm_relaxation: -1.0         # off: the MMS verifies the unfiltered operator (production uses 0.7, a documented low-pass filter; no shedding here, so no instability)
+  grid:                        # fixed Eulerian box (same at every level)
+    bounds: [[-0.30, 0.45], [0.30, 0.66], [0.06, 0.32]]
+    nodes: [16, 9, 7]
+  output_every: 5              # unused by the coupled hooks (kept for the manifest)
+  grid_every_coarse_steps: 3   # Eulerian-grid snapshots at t = 0, 3 dt_0, 6 dt_0, ... (common times)
+  startup_window: 0.2          # time-max "after start-up" excludes t < startup_window * final_time
+  expected_order: 1.0          # explicit staggered coupling and the backward-
+                               # difference surface velocity are first order
+  variants: [two_way, prescribed_structure, bc_without_surface_velocity]
+  timeout_s: 7200

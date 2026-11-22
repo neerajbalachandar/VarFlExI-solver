@@ -1,5 +1,5 @@
 from dolfin import *
-from .generalized_alpha_coefficients import acceleration, intermediate, parameters, velocity
+from .generalized_alpha_coefficients import acceleration, check_stable, intermediate, parameters, velocity
 
 
 class GeneralizedAlphaIntegrator:
@@ -8,14 +8,15 @@ class GeneralizedAlphaIntegrator:
     ``average(old,new,alpha) = alpha*old + (1-alpha)*new``. The model thus
     evaluates inertia at ``a_(n+alpha_m)`` and damping/internal force at
     ``v_(n+alpha_f)`` / ``q_(n+alpha_f)``. Kinematic updates follow the
-    Newmark forms using ``gamma=.5+alpha_m-alpha_f`` and
-    ``beta=(gamma+.5)^2/4``.
+    Newmark forms with the Chung-Hulbert ``gamma=1/2-alpha_m+alpha_f`` and
+    ``beta=(1-alpha_m+alpha_f)^2/4`` (old-state weights).
     """
 
     def __init__(self, dt, alpha_m, alpha_f):
         self.dt = dt
         self.alpha_m = alpha_m
         self.alpha_f = alpha_f
+        check_stable(float(self.alpha_m), float(self.alpha_f))
         gamma, beta = parameters(float(self.alpha_m), float(self.alpha_f))
         self.gamma = Constant(gamma)
         self.beta = Constant(beta)

@@ -1,7 +1,9 @@
 from pathlib import Path
 import json
+import math
 import os
 import re
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -26,9 +28,10 @@ SELECTED_NY = []
 BASE = Path("/media/dysco/New Volume/Neeraj/varflexi solver/publish_result/results_solver/")
 OUTPUT_DIR = Path(__file__).resolve().parent / "plots" / "convergence"
 
-FALLBACK_CHORD = 0.12
-FALLBACK_UINF = 8.0
-FALLBACK_RHO = 1.0
+# Spanwise station (y/b) at which the sectional load per unit span is compared
+# across cases.  Comparing the force on the outermost strip is meaningless
+# across an n_span sweep: it scales as 1/n_span and its centre moves (AUDIT F28).
+ETA_PROBE = 0.95
 
 # ------------------- COLOUR SCHEME -------------------
 # Edit these hex values to change the colours used across all plots.
@@ -76,9 +79,11 @@ LABEL_KEYS = {
     "dx_dy": "case_label",
 }
 
+# dt and particles/step change sigma = lambda U dt / p too: they are combined
+# refinement paths at fixed lambda, not pure temporal convergence (AUDIT F17).
 LABEL_NAMES = {
-    "dt": "dt",
-    "pperstep": "particles/step",
+    "dt": r"dt (fixed $\lambda$)",
+    "pperstep": r"particles/step (fixed $\lambda$)",
     "dy_fluid": r"$n_{\mathrm{span}}$",
     "dx_dy": "case",
 }
@@ -101,7 +106,9 @@ plt.rcParams.update({
 
 def load_yaml(path):
     if not path.exists():
-        return {}
+        raise FileNotFoundError(
+            f"Missing run config {path}; refusing to fall back to the live repo config or hard-coded scales"
+        )
     with path.open("r", encoding="utf-8") as stream:
         return yaml.safe_load(stream) or {}
 
@@ -115,17 +122,19 @@ def case_configs(case_dir):
 
 
 def case_scales(case_dir):
+    """Reference scales from the case's own saved configs (AUDIT F63: no fallbacks)."""
     fluid, solid, coupling = case_configs(case_dir)
-    root_chord = float(solid.get("root_chord", fluid.get("root_chord", FALLBACK_CHORD)))
-    tip_chord = float(solid.get("tip_chord", fluid.get("tip_chord", root_chord)))
-    span = float(solid.get("span", fluid.get("span", 1.0)))
+    root_chord = float(solid["root_chord"])
+    tip_chord = float(solid.get("tip_chord", root_chord))
+    span = float(solid["span"])
     c_ref = 0.5 * (root_chord + tip_chord)
-    u_inf = float(fluid.get("vinf", FALLBACK_UINF))
-    rho = float(fluid.get("rho", FALLBACK_RHO))
-    total_time = float(coupling.get("total_time", fluid.get("total_time", 0.0)))
-    n_steps = int(coupling.get("n_steps", coupling.get("nsteps", fluid.get("nsteps", 0))))
-    dt = total_time / n_steps if total_time > 0.0 and n_steps > 0 else np.nan
+    u_inf = float(fluid["vinf"])
+    rho = float(fluid["rho"])
+    total_time = float(coupling["total_time"])
+    n_steps = int(coupling["n_steps"])
+    dt = total_time / n_steps
     return {
+        "aoa_deg": float(fluid["aoa_deg"]),
         "c_ref": c_ref,
         "u_inf": u_inf,
         "rho": rho,
@@ -150,8 +159,10 @@ def load_tip_displacement(case_dir):
     if not path.exists():
         raise FileNotFoundError(f"Missing solid diagnostics CSV below {case_dir}")
     df = pd.read_csv(path)
-    time_col = next((col for col in df.columns if "time" in col.lower()), None)
-    tip_col = next((col for col in df.columns if "tip" in col.lower()), None)
+    # Solid diagnostics: "time" is the end of solid step k (t_k), "u_tip" the tip deflection.
+    # A substring search could pick a timing column such as solid_solve_time.
+    time_col = "time" if "time" in df.columns else None
+    tip_col = "u_tip" if "u_tip" in df.columns else None
     if time_col is None or tip_col is None:
         raise KeyError(f"Could not find time/tip columns in {path}: {df.columns.tolist()}")
     scales = case_scales(case_dir)
@@ -161,29 +172,42 @@ def load_tip_displacement(case_dir):
     }
 
 
-def load_coupling_history(case_dir):
-    path = case_dir / "results" / "coupling" / "coupling_history.csv"
-    if not path.exists():
-        raise FileNotFoundError(f"Missing coupling history: {path}")
-    df = pd.read_csv(path)
-    scales = case_scales(case_dir)
-    if "step" in df.columns and np.isfinite(scales["dt"]):
-        t_nd = df["step"].to_numpy(dtype=float) * scales["dt"] * scales["u_inf"] / scales["c_ref"]
-    else:
-        t_nd = np.arange(len(df), dtype=float)
-    return {
-        "force_t_nd": t_nd,
-        "cl": df["cl"].to_numpy(dtype=float),
-        "cd": df["cd"].to_numpy(dtype=float),
-    }
+def wind_axes(payload, scales, source):
+    """Lift/drag unit vectors: from the JSONL row, else the configured AoA (never body axes)."""
+    if "lift_direction" in payload and "drag_direction" in payload:
+        lift_dir = np.asarray(payload["lift_direction"], dtype=float)
+        drag_dir = np.asarray(payload["drag_direction"], dtype=float)
+        return lift_dir, drag_dir
+    alpha = math.radians(scales["aoa_deg"])
+    if not scales.get("_warned_axes"):
+        warnings.warn(
+            f"{source}: no lift_direction/drag_direction in the JSONL (legacy run); using wind axes of the "
+            f"configured aoa_deg = {scales['aoa_deg']} (freestream U[cos a, 0, sin a])"
+        )
+        scales["_warned_axes"] = True
+    return (np.array([-math.sin(alpha), 0.0, math.cos(alpha)]),
+            np.array([math.cos(alpha), 0.0, math.sin(alpha)]))
+
+
+def fluid_time(payload, scales, source):
+    """Time at which the fluid evaluated the forces of this row (AUDIT F12)."""
+    value = payload.get("fluid_time_s")
+    if value is not None and np.isfinite(float(value)):
+        return float(value)
+    step = int(payload["step"])
+    if not scales.get("_warned_time"):
+        warnings.warn(f"{source}: no fluid_time_s (legacy run); using (step-1)*dt for the force time")
+        scales["_warned_time"] = True
+    return (step - 1) * scales["dt"]
 
 
 def force_grid(payload):
-    forces = np.asarray(payload.get("force_sent", payload.get("force_received", [])), dtype=float)
+    # Raw fluid force (what the fluid computed); force_sent is the relaxed load applied to the solid.
+    forces = np.asarray(payload.get("force_received", payload.get("force_sent", [])), dtype=float)
     if forces.size == 0:
         return None
-    n_span = int(payload.get("n_span", len(forces)))
-    n_chord = int(payload.get("n_chord", 1))
+    n_span = int(payload.get("n_span") or len(forces))
+    n_chord = int(payload.get("n_chord") or 1)
     if forces.shape[0] != n_span * n_chord:
         n_span = forces.shape[0]
         n_chord = 1
@@ -194,15 +218,25 @@ def force_grid(payload):
 
 
 def load_force_json(case_dir):
+    """Wind-axis load histories from the coupling JSONL.
+
+    Sectional and total lift/drag are the projections of the panel forces on
+    the lift/drag directions of each row (AUDIT F3).  Strip widths assume the
+    uniform spanwise VLM discretisation used by setup.jl.
+    """
     path = case_dir / "results" / "coupling" / "forces_sent_received_history.jsonl"
     if not path.exists():
         raise FileNotFoundError(f"Missing force JSONL: {path}")
     scales = case_scales(case_dir)
+    source = str(path)
     profiles_lift = []
     profiles_drag = []
-    tip_force = []
+    total_cl = []
+    total_cd = []
+    probe_load = []
     t_nd = []
     eta = None
+    ref_area = scales["c_ref"] * scales["span"]
     with path.open("r", encoding="utf-8") as stream:
         for line in stream:
             if not line.strip():
@@ -211,25 +245,34 @@ def load_force_json(case_dir):
             grid = force_grid(payload)
             if grid is None:
                 continue
+            lift_dir, drag_dir = wind_axes(payload, scales, source)
             n_span = grid.shape[0]
             panel_forces = grid.sum(axis=1)
-            panel_area = scales["c_ref"] * scales["span"] / max(n_span, 1)
+            strip_width = scales["span"] / max(n_span, 1)
+            panel_area = scales["c_ref"] * strip_width
             denom = max(scales["q_inf"] * panel_area, 1.0e-16)
-            profiles_lift.append(panel_forces[:, 2] / denom)
-            profiles_drag.append(-panel_forces[:, 0] / denom)
-            tip_force.append(np.linalg.norm(panel_forces[-1]))
-            step = int(payload.get("step", len(t_nd) + 1))
-            t_nd.append(step * scales["dt"] * scales["u_inf"] / scales["c_ref"])
+            lift_panels = panel_forces @ lift_dir
+            drag_panels = panel_forces @ drag_dir
+            profiles_lift.append(lift_panels / denom)
+            profiles_drag.append(drag_panels / denom)
+            total_cl.append(lift_panels.sum() / (scales["q_inf"] * ref_area))
+            total_cd.append(drag_panels.sum() / (scales["q_inf"] * ref_area))
             if eta is None:
                 eta = np.asarray(payload.get("eta_span", []), dtype=float)
                 if eta.size != n_span:
                     eta = (np.arange(n_span, dtype=float) + 0.5) / n_span
+            per_span = panel_forces / strip_width   # sectional force vector per unit span [N/m]
+            probe = [np.interp(ETA_PROBE, eta, per_span[:, k]) for k in range(3)]
+            probe_load.append(float(np.linalg.norm(probe)))
+            t_nd.append(fluid_time(payload, scales, source) * scales["u_inf"] / scales["c_ref"])
     if not profiles_lift:
         raise RuntimeError(f"No force payloads found in {path}")
     return {
         "force_t_nd": np.asarray(t_nd, dtype=float),
-        "tip_force": np.asarray(tip_force, dtype=float),
+        "probe_load": np.asarray(probe_load, dtype=float),
         "eta_span": eta,
+        "cl": np.asarray(total_cl, dtype=float),
+        "cd": np.asarray(total_cd, dtype=float),
         "cl_span": np.asarray(profiles_lift, dtype=float),
         "cd_span": np.asarray(profiles_drag, dtype=float),
     }
@@ -283,7 +326,6 @@ def load_cases(setting):
             data["t_nd"] = np.asarray([], dtype=float)
             data["tip_nd"] = np.asarray([], dtype=float)
             data["has_tip"] = False
-        data.update(load_coupling_history(case_dir))
         data.update(load_force_json(case_dir))
         data["case_dir"] = case_dir
         results[case_dir.name] = data
@@ -345,14 +387,14 @@ def plot_tip_force(results, setting, output_dir):
     fig, ax = plt.subplots(figsize=(4, 3), dpi=300)
     for idx, (_, data) in enumerate(sorted_cases(results, setting)):
         step = max(1, len(data["force_t_nd"]) // 30)
-        ax.plot(data["force_t_nd"], data["tip_force"], color=series_color(idx), linewidth=0.8,
+        ax.plot(data["force_t_nd"], data["probe_load"], color=series_color(idx), linewidth=0.8,
                 marker="o", markevery=step, markersize=2.5, markeredgewidth=0.3,
                 markerfacecolor=COLOUR_SCHEME["marker_face"], label=label_for(data, setting))
     ax.set_xlabel(r"$tU_\infty/c_{\mathrm{ref}}$")
-    ax.set_ylabel(r"$\|\mathbf{F}_{\mathrm{tip}}\|$ [N]")
+    ax.set_ylabel(rf"$\|\mathbf{{f}}'(y/b={ETA_PROBE:g})\|$ [N/m]")
     style_axes(ax)
     ax.legend(frameon=False, loc="best", handletextpad=0.3, labelspacing=0.2)
-    save_show(fig, output_dir, f"tip_force_{setting}_overlay.pdf")
+    save_show(fig, output_dir, f"section_load_eta{ETA_PROBE:g}_{setting}_overlay.pdf")
 
 
 def plot_coeff_time(results, setting, coeff, output_dir):
@@ -374,13 +416,12 @@ def plot_coeff_time(results, setting, coeff, output_dir):
             label=label_for(data, setting),
         )
 
-    ax.set_xlim(0, 100)
     ax.set_xlabel(r"$tU_\infty/c_{\mathrm{ref}}$")
 
     if coeff.lower() == "cl":
-        ax.set_ylabel(r"$C_L$")
+        ax.set_ylabel(r"$C_L$ (wind axes)")
     elif coeff.lower() == "cd":
-        ax.set_ylabel(r"$C_D$")
+        ax.set_ylabel(r"$C_D$ (wind axes)")
     else:
         ax.set_ylabel(rf"${coeff.upper()}$")
 
@@ -475,6 +516,70 @@ def plot_dx_dy_existing(results, output_dir):
         save_show(fig, output_dir, f"tip_disp_dx_dy_nx_{nx}.pdf")
 
 
+# Refinement measure h (smaller = finer) for the one-parameter sweeps.
+REFINEMENT_H = {
+    "dt": lambda meta: float(meta["dt"]),
+    "pperstep": lambda meta: 1.0 / float(meta["particles_per_step"]),
+    "dy_fluid": lambda meta: 1.0 / float(meta["n_span"]),
+}
+
+
+def _common_grid(cases, t_key):
+    t0 = max(float(np.nanmin(d[t_key])) for _, d in cases)
+    t1 = min(float(np.nanmax(d[t_key])) for _, d in cases)
+    n = max(len(d[t_key]) for _, d in cases)
+    return np.linspace(t0, t1, n) if t1 > t0 else None
+
+
+def convergence_table(results, setting, output_dir):
+    """Discrete differences against the finest level and the observed order (AUDIT F27).
+
+    Every level is interpolated onto a common t U/c grid over the overlapping
+    time window.  e_i = ||q_i - q_finest|| (L2 is RMS over the grid, Linf is the
+    maximum).  With three successive levels at a constant ratio r, the observed
+    order is p = ln(||q_1 - q_2|| / ||q_2 - q_3||) / ln r.
+    """
+    if setting not in REFINEMENT_H:
+        print(f"[{setting}] no one-parameter refinement measure; skipping convergence table.")
+        return
+    rows = []
+    quantities = (("tip_nd", "t_nd"), ("cl", "force_t_nd"), ("cd", "force_t_nd"), ("probe_load", "force_t_nd"))
+    cases = sorted(results.items(), key=lambda item: -REFINEMENT_H[setting](item[1]))   # coarse -> fine
+    for quantity, t_key in quantities:
+        usable = [(name, d) for name, d in cases if len(d.get(quantity, [])) > 1]
+        if len(usable) < 2:
+            continue
+        grid = _common_grid(usable, t_key)
+        if grid is None:
+            continue
+        series = [np.interp(grid, d[t_key], d[quantity]) for _, d in usable]
+        hs = [REFINEMENT_H[setting](d) for _, d in usable]
+        finest = series[-1]
+        for (name, _), h, q in zip(usable, hs, series):
+            diff = q - finest
+            rows.append({"quantity": quantity, "case": name, "h": h, "reference": usable[-1][0],
+                         "L2_diff_vs_finest": float(np.sqrt(np.mean(diff ** 2))),
+                         "Linf_diff_vs_finest": float(np.max(np.abs(diff))),
+                         "t_nd_window": f"[{grid[0]:.4g}, {grid[-1]:.4g}]"})
+        for i in range(len(series) - 2):
+            r1, r2 = hs[i] / hs[i + 1], hs[i + 1] / hs[i + 2]
+            e12 = float(np.sqrt(np.mean((series[i] - series[i + 1]) ** 2)))
+            e23 = float(np.sqrt(np.mean((series[i + 1] - series[i + 2]) ** 2)))
+            constant = abs(r1 - r2) <= 1.0e-6 * r1
+            p_obs = math.log(e12 / e23) / math.log(r1) if constant and e12 > 0 and e23 > 0 and r1 > 1 else float("nan")
+            rows.append({"quantity": quantity, "case": f"order[{usable[i][0]},{usable[i+1][0]},{usable[i+2][0]}]",
+                         "h": hs[i + 2], "reference": "successive levels",
+                         "L2_diff_vs_finest": float("nan"), "Linf_diff_vs_finest": float("nan"),
+                         "observed_order_L2": p_obs,
+                         "refinement_ratio": r1 if constant else f"non-constant ({r1:.3g}, {r2:.3g})",
+                         "t_nd_window": f"[{grid[0]:.4g}, {grid[-1]:.4g}]"})
+    if not rows:
+        return
+    table = pd.DataFrame(rows)
+    table.to_csv(output_dir / f"convergence_table_{setting}.csv", index=False)
+    print(table.to_string(index=False))
+
+
 def run_setting(setting):
     output_dir = OUTPUT_DIR / setting
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -488,7 +593,9 @@ def run_setting(setting):
     for coeff in ("cl", "cd"):
         plot_coeff_time(results, setting, coeff, output_dir)
         plot_coeff_span(results, setting, coeff, output_dir)
+    convergence_table(results, setting, output_dir)
 
 
-for setting in SETTINGS:
-    run_setting(setting)
+if __name__ == "__main__":
+    for setting in SETTINGS:
+        run_setting(setting)

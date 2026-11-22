@@ -75,6 +75,11 @@ def main():
         root = ROOT / case.get("results_dir", f"results/resolution_{args.study}/{case['case']}")
         solid = read_csv(root / "solid" / "solid_v18_diagnostics.csv")
         fluid = read_csv(root / "fluid" / f"{args.study}_{case['case']}_coupling_diagnostics.csv")
+        # The fluid CSV labels callback times "fluid_time_s" (= (k-1) dt, audit F12);
+        # older files used "time" (= k dt). Expose one key for both.
+        for row in fluid:
+            if "time" not in row and "fluid_time_s" in row:
+                row["time"] = row["fluid_time_s"]
         case["solid_csv"] = str(root / "solid" / "solid_v18_diagnostics.csv")
         case["fluid_csv"] = str(root / "fluid" / f"{args.study}_{case['case']}_coupling_diagnostics.csv")
         case["status"] = "COMPLETE" if solid and fluid else "NO_OUTPUT"

@@ -1,8 +1,7 @@
 run_name: 09-11-momentcons-crm
-# Vahana uses 5 wake particles per shed segment and step. This improves wake
-# resolution and reduces sigma_vpm_overwrite at fixed dt and freestream speed.
+# Wake particles per shed segment and step (the Vahana example uses 5).
+# sigma_vpm = lambda_vpm * vinf * dt / particles_per_step.
 particles_per_step: 3
-save_every: 1
 
 aoa_deg: 5.0
 rho: 1.225
@@ -55,8 +54,12 @@ dihedral: 0.0
 # span mesh. setup.jl validates this interface shape before starting the run.
 n_span: 80
 n_chord: 1
+# FLOWVLM fixes the control point at 3/4 c and the bound vortex at 1/4 c; the
+# fluid checks that these values agree. The Kutta-Joukowski panel force acts
+# on the bound vortex, so it is transferred to the structure at eta_force.
 eta_cp: 0.75
 eta_bv: 0.25
+eta_force: 0.25
 
 x: 1.0
 y: 1.0
@@ -64,8 +67,9 @@ z: 1.0
 
 lambda_vpm: 2.125
 remove_every: 1
-# Retain a finite near wake while avoiding the very large 200-span cutoff.
-# This truncates far-wake history and can affect long-memory aerodynamic loads.
+# Particles farther than sphere_factor*span (= 48 m here) from x = 0.5 b are
+# removed. The wake reaches only vinf*total_time = 22.5 m, so this filter
+# removes nothing in the baseline run.
 sphere_factor: 50.0
 # Keep weak wake filaments (important around the low-dGamma midspan region),
 # cap anomalously strong filaments, and use Vahana-like core-size bounds.
@@ -78,10 +82,29 @@ sigma_max_factor: 5.0
 wake_coupled: true
 start_with_wake: true
 unsteady: true
-unsteady_criterion: 0.0
-omit_rows: []
+# Must be > 0: FLOWUnsteady sheds the unsteady (spanwise, Kelvin) wake only for
+# a positive criterion; 0 re-shed the trailing wake a second time per step and
+# never shed dGamma (~10 % CL loss, no wake lag). A tiny value keeps every
+# increment (FLOWUnsteady's default 0.01 drops increments below 1 %).
+unsteady_criterion: 1.0e-10
+# Unsteady (dGamma/dt) panel force: none | bernoulli | flowunsteady_legacy.
+# FLOWUnsteady leaves it out of the total force by default; its sign is
+# opposite to unsteady Bernoulli and the one-panel value over-predicts the
+# flat-plate added mass, so it is off by default.
+unsteady_force_model: none
+# rVPM relaxation: correctedpedrizzetti keeps |Gamma_p| (plain pedrizzetti
+# dissipates particle strength); none; pedrizzetti.
+vpm_relaxation: correctedpedrizzetti
 
-relaxation: 0.35
+# Under-relaxation of the bound circulation, Gamma = r Gamma_new + (1-r) Gamma_old
+# (FLOWUnsteady vlm_rlx). r < 1 low-pass filters the aerodynamic load (lag
+# atan[(1-r) sin(w dt)/(1-(1-r) cos(w dt))], i.e. artificial damping): the old
+# 0.35 gave 2.5 deg lag on the first bending mode and 18.7 deg on the first
+# torsion mode; 0.7 gives 0.6 / 4.6 deg. With unsteady shedding fixed (criterion
+# > 0) it cannot simply be switched off: -1 (off) was stable at the production
+# U dt/c = 0.156 but diverged at U dt/c = 0.015 (Heathcote validation), and dt
+# refinement studies go below 0.156. 0.7 is FLOWUnsteady's own example value.
+relaxation: 0.7
 sigma_solver: -1
 sigma_surface: 0.0025
 
@@ -102,15 +125,11 @@ viscous_scheme: none
 vpm_sfs: none
 
 save_directory: results/09-11-momentcons-crm/fluid/
-create_directory: true
 create_savepath: true
 prompt: false
-io: false
 
-print_solver_info: true
 save_geometry_csv: true
-save_force_history: true
-save_diagnostics: true
 save_horseshoes: false
-regularize_vlm: true
+# FLOWVLM kernel regularization (additive core 1e-9 m^2); off = FLOWVLM default.
+regularize_vlm: false
 nsteps_save: 1

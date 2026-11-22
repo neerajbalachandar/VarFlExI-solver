@@ -17,11 +17,12 @@ class CouplingTransfer:
         eta_span_comm,
         eta_cp,
         force_transfer_mode="rbf",
+        eta_force=None,
         displacement_transfer_mode="rbf",
         crm_moment_conservative=True,
         rbf_radius=0.08,
         rbf_neighbors=24,
-        max_abs_force_component=5.0e3,
+        max_abs_force_component=None,
         edge_eval_xi_eps=1.0e-6,
         work_conservative_mode=True,
         enforce_chord_projection=False,
@@ -48,6 +49,12 @@ class CouplingTransfer:
         self.eta_span_comm = np.asarray(eta_span_comm, dtype=float).reshape(-1)
         self.eta_cp = float(eta_cp)
         self.eta_cp_comm = np.array([self.eta_cp], dtype=float)
+        # Chord fraction at which the aerodynamic panel force acts. The
+        # Kutta-Joukowski force of the lifting line acts on the bound vortex
+        # (1/4 c); the control point (3/4 c) is only where no-penetration is
+        # enforced (audit F4). None keeps the legacy control-point location.
+        self.eta_force = self.eta_cp if eta_force is None else float(eta_force)
+        self.eta_force_comm = np.array([self.eta_force], dtype=float)
         self.rbf_radius = float(rbf_radius)
         self.rbf_neighbors = int(rbf_neighbors)
         self.max_abs_force_component = (
@@ -69,6 +76,12 @@ class CouplingTransfer:
             self._build_interface_sets()
         )
         self.cp_targets = self.domain.build_spanwise_targets(self.eta_span_comm, self.eta_cp, xi_eps=0.0)
+        self.force_targets = self.domain.build_spanwise_targets(self.eta_span_comm, self.eta_force, xi_eps=0.0)
+        self.unsteady_force_targets = self.domain.build_spanwise_targets(self.eta_span_comm, 0.5, xi_eps=0.0)
+        # Parent-space DOFs of (u_x, u_y, w) at each interface node, matched by
+        # coordinate (audit F9: indexing the per-component dofmap arrays with
+        # node ids of the collapsed w space mis-mapped some nodes).
+        self.interface_dofs = self._build_interface_dofs()
         self.le_targets = self.domain.build_spanwise_targets(self.eta_span_comm, 0.0, xi_eps=0.0)
         self.te_targets = self.domain.build_spanwise_targets(self.eta_span_comm, 1.0, xi_eps=0.0)
 
@@ -134,21 +147,21 @@ class CouplingTransfer:
             self.crm_transfer_matrix, self.crm_panel_areas, self.crm_panel_polys = (
                 self.crm_backend.build_common_refinement_operator()
             )
+            self.crm_plain_transfer_matrix = self.crm_transfer_matrix
             if self.crm_moment_conservative:
                 self.crm_transfer_matrix, self.crm_moment_operator_stats = (
                     self.crm_backend.build_moment_constrained_operator(
                         self.crm_transfer_matrix,
                         self.crm_panel_areas,
-                        self.cp_targets[:, :2],
+                        self.force_targets[:, :2],
                         self.crm_backend.force_dof_coords,
                     )
                 )
             self.crm_setup_time = perf_counter() - t_setup
         else:
             t_setup = perf_counter()
-            cp_targets_2d = self.cp_targets[:, :2]
             self.rbf_backend = RBFTransfer(
-                cp_targets_2d,
+                self.force_targets[:, :2],
                 self.interface_coords,
                 self.rbf_radius,
                 n_neighbors=self.rbf_neighbors,
@@ -158,6 +171,24 @@ class CouplingTransfer:
             self.nbr_w = self.rbf_backend.nbr_w
             self.S_lumped = self.rbf_backend.S_lumped
             self.rbf_setup_time = perf_counter() - t_setup
+        self._unsteady_transfer = None
+
+    def _build_interface_dofs(self):
+        V = self.model.V
+        gdim = self.domain.mesh.geometry().dim()
+        X = V.tabulate_dof_coordinates().reshape((-1, gdim))
+        out = []
+        for path in ((0, 0), (0, 1), (1,)):
+            S = V
+            for k in path:
+                S = S.sub(k)
+            dofs = np.asarray(S.dofmap().dofs(), dtype=np.int64)
+            dist, loc = cKDTree(X[dofs, :2]).query(self.interface_coords[:, :2], k=1)
+            if dist.max() > 1.0e-10:
+                raise RuntimeError(
+                    f"interface DOF map for sub-space {path}: coordinate mismatch {dist.max():.3e}")
+            out.append(dofs[loc])
+        return tuple(out)
 
 
     def get_aero_surface_node_ids(self):
@@ -275,11 +306,14 @@ class CouplingTransfer:
             raise RuntimeError("Non-finite aerodynamic force received during force transfer")
         if self.max_abs_force_component is None:
             return forces
-        return np.clip(
-            forces,
-            -self.max_abs_force_component,
-            self.max_abs_force_component,
-        )
+        # A silent clip would change the load without telling anyone; stop
+        # instead (damping inventory S11).
+        peak = float(np.max(np.abs(forces))) if forces.size else 0.0
+        if peak > self.max_abs_force_component:
+            raise RuntimeError(
+                f"aerodynamic force component {peak:.3e} N exceeds max_abs_force_component="
+                f"{self.max_abs_force_component:.3e} N")
+        return forces
 
     def parse_force_payload(self, data, n_span_out, n_chord_out, eta_span_out, eta_chord_out):
         eta_span_out = self.as_eta_array(eta_span_out, n_span_out)
@@ -359,7 +393,22 @@ class CouplingTransfer:
                 out[k_idx, :] = fallback_vals[int(idx), :]
         return out
 
-    def apply_force_transfer(self, forces):
+    def apply_force_transfer(self, forces, forces_unsteady=None):
+        """Map panel forces to structural nodal forces.
+
+        ``forces`` is the total panel force. If ``forces_unsteady`` (the part
+        acting at mid-chord, e.g. a dGamma/dt term) is given and non-zero, it is
+        transferred about the mid-chord and the remainder about eta_force.
+        """
+        forces = np.asarray(forces, dtype=float).reshape(-1, 3)
+        if forces_unsteady is not None:
+            fu = np.asarray(forces_unsteady, dtype=float).reshape(-1, 3)
+            if np.any(fu != 0.0):
+                _, n1 = self._apply_force_transfer_main(forces - fu)
+                return None, n1 + self._apply_unsteady_transfer(fu)
+        return self._apply_force_transfer_main(forces)
+
+    def _apply_force_transfer_main(self, forces):
         if self.force_transfer_mode == "crm":
             nodal_forces = self.crm_backend.panel_loads_to_solid_nodal_forces(
                 forces, self.crm_transfer_matrix, self.crm_panel_areas
@@ -368,6 +417,24 @@ class CouplingTransfer:
         if self.rbf_backend is None:
             raise RuntimeError("RBF backend is not initialized")
         return self.rbf_backend.apply(forces)
+
+    def _apply_unsteady_transfer(self, forces):
+        if self._unsteady_transfer is None:
+            if self.force_transfer_mode == "crm":
+                C = self.crm_plain_transfer_matrix
+                if self.crm_moment_conservative:
+                    C, _ = self.crm_backend.build_moment_constrained_operator(
+                        C, self.crm_panel_areas, self.unsteady_force_targets[:, :2],
+                        self.crm_backend.force_dof_coords)
+                self._unsteady_transfer = ("crm", C)
+            else:
+                self._unsteady_transfer = ("rbf", RBFTransfer(
+                    self.unsteady_force_targets[:, :2], self.interface_coords, self.rbf_radius,
+                    n_neighbors=self.rbf_neighbors, A_diag=self.A_diag))
+        kind, op = self._unsteady_transfer
+        if kind == "crm":
+            return self.crm_backend.panel_loads_to_solid_nodal_forces(forces, op, self.crm_panel_areas)
+        return op.apply(forces)[1]
 
     @staticmethod
     def apply_rbf_interpolation(values, nbr_ids, nbr_w):
@@ -654,22 +721,25 @@ class CouplingTransfer:
     def apply_Tf_operator(cls, Fa, n_solid_nodes, nbr_ids, nbr_w, A_diag, S_lumped):
         return RBFTransfer.apply_Tf_operator(Fa, n_solid_nodes, nbr_ids, nbr_w, A_diag, S_lumped)
 
-    @staticmethod
-    def add_nodal_forces_to_rhs_plate(rhs_vec, nodal_forces, node_ids, dofs_u_x, dofs_u_y, dofs_w):
+    def add_nodal_forces_to_rhs_plate(self, rhs_vec, nodal_forces, *_legacy_dof_args):
+        """Add interface nodal forces (n_iface x 3) to the global load vector.
+
+        Uses the coordinate-matched interface DOFs (F9); the legacy node-id and
+        per-component dofmap arguments are accepted and ignored.
+        """
+        nodal_forces = np.asarray(nodal_forces, dtype=float).reshape(-1, 3)
         arr = rhs_vec.get_local()
-        arr[dofs_u_x[node_ids]] += nodal_forces[:, 0]
-        arr[dofs_u_y[node_ids]] += nodal_forces[:, 1]
-        arr[dofs_w[node_ids]] += nodal_forces[:, 2]
+        for k in range(3):
+            np.add.at(arr, self.interface_dofs[k], nodal_forces[:, k])
         rhs_vec.set_local(arr)
         rhs_vec.apply("insert")
 
-    @staticmethod
-    def get_nodal_displacements_plate(q_fun, node_ids, dofs_u_x, dofs_u_y, dofs_w):
+    def get_nodal_displacements_plate(self, q_fun, *_legacy_dof_args):
+        """(u_x, u_y, w) at the interface nodes via the coordinate-matched DOFs (F9)."""
         q_arr = q_fun.vector().get_local()
-        out = np.zeros((len(node_ids), 3), dtype=float)
-        out[:, 0] = q_arr[dofs_u_x[node_ids]]
-        out[:, 1] = q_arr[dofs_u_y[node_ids]]
-        out[:, 2] = q_arr[dofs_w[node_ids]]
+        out = np.zeros((len(self.interface_dofs[0]), 3), dtype=float)
+        for k in range(3):
+            out[:, k] = q_arr[self.interface_dofs[k]]
         return out
 
 
