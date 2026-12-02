@@ -1,0 +1,77 @@
+% LaTeX-ready claim and proof for the paper.  Requires no theorem package.
+\subsection{Interface work without a transpose geometry map}
+\label{sec:interface_work_without_transpose}
+
+Let $F$ be the stacked aerodynamic forces at the physical force-application
+points, $q$ the stacked structural interface displacements, and
+$f=T_FF$ the transferred structural load.  The fluid does not move its force
+points with $T_F^Tq$.  Instead it requires leading-edge, trailing-edge and
+control-point geometry, reconstructed by a separate map $G$: edge transfer to
+the aerodynamic stations, station-to-node interpolation, chordwise placement,
+and bound-vortex midpoint evaluation.  Hence the physically relevant virtual
+works are
+\begin{equation}
+  \delta W_f=F^TG\,\delta q,\qquad
+  \delta W_s=(T_FF)^T\delta q,
+\end{equation}
+and their exact difference is
+\begin{equation}
+  D( F,\delta q )=\delta W_f-\delta W_s
+       =F^T\left(G-T_F^T\right)\delta q .
+  \label{eq:actual_interface_work_defect}
+\end{equation}
+Equation~\eqref{eq:actual_interface_work_defect}, rather than the identity
+$(T_F^T\delta q)^T F=\delta q^T T_FF$, is the interface-work quantity reported
+in this work.
+
+\paragraph{Why a transpose geometry map is not used.}
+The transpose $T_F^T$ supplies one displacement at each load point only.  A
+lifting surface requires a one-to-many reconstruction: leading and trailing
+edges, control points, and bound-vortex nodes.  The chord orientation and thus
+the no-penetration condition cannot be recovered from one force-point
+displacement.  Using $T_F^T$ would therefore make $D=0$ by construction while
+leaving the required aerodynamic geometry undefined, or would require an
+additional reconstruction that is no longer the transpose.  We instead use the
+consistent physical geometry map $G$ and measure its work defect directly.
+
+\paragraph{Proposition 1 (exact rigid-motion work).}
+Assume that $T_F$ preserves total force and moment about the aerodynamic
+force-application points, and that $G$ reproduces every infinitesimal rigid
+motion at those points.  Then $D(F,\delta q)=0$ for every aerodynamic load $F$
+and every rigid displacement
+$\delta u(x)=c+\theta\times x$.
+
+\paragraph{Proof.}
+For a rigid displacement,
+\begin{align}
+ \delta W_s
+ &=\sum_i f_i\mathbin{\cdot}(c+\theta\times x_i) \\
+ &=c\mathbin{\cdot}\sum_i f_i+
+   \theta\mathbin{\cdot}\sum_i x_i\times f_i \\
+ &=c\mathbin{\cdot}\sum_a F_a+
+   \theta\mathbin{\cdot}\sum_a x_a\times F_a \\
+ &=\sum_aF_a\mathbin{\cdot}\delta u(x_a)=\delta W_f.
+\end{align}
+The middle equality is force and moment conservation, and the last is rigid
+motion reproduction by $G$.  Thus $D=0$. \hfill $\square$
+
+\paragraph{Proposition 2 (smooth deformation statement).}
+If both $G$ and $T_F^T$ reproduce affine fields at the force points, their
+stencils are uniformly bounded with spanwise extent $O(h)$, and the load
+stencils satisfy
+\begin{equation}
+ \sum_i w_{ai}(x_i-x_a)(y_i-y_a)=O(h^2),
+ \label{eq:mixed_moment_condition}
+\end{equation}
+then $D=O(h^2)$ for smooth fields affine in the chordwise coordinate, including
+spanwise bending and twist.  MC-CRM+$\mu$ imposes the left side of
+Eq.~\eqref{eq:mixed_moment_condition} as zero panel by panel.  This statement
+does not apply to chordwise camber with one aerodynamic chordwise panel.
+
+\paragraph{Scope of the claim.}
+The result is exact for rigid modes and conditional for smooth bending and
+twist; it is not a claim of universal work conservation.  The accompanying
+operator study verifies the hypotheses and measures $D$, while coupled runs
+write the time-discrete values
+$W_f^k=F^k\mathbin{\cdot}(X^{k+1}-X^k)$ and
+$W_s^k=f^k\mathbin{\cdot}(q^k-q^{k-1})$.
