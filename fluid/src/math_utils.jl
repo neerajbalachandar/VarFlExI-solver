@@ -28,15 +28,3 @@ function safe_row_vec(sol::Dict{String, Any}, key::String, i::Int)
     any(!isfinite, vv) && return nothing
     return vv
 end
-
-function fallback_relative_velocity(wing, i::Int, T::Float64)
-    Xcp = [wing._xm[i], wing._ym[i], wing._zm[i]]
-    Vrel = copy(Vinf(Xcp, T))
-    Vind = safe_row_vec(wing.sol, "Vind", i)
-    Vvpm = safe_row_vec(wing.sol, "Vvpm", i)
-    Vkin = safe_row_vec(wing.sol, "Vkin", i)
-    Vind !== nothing && (Vrel .+= Vind)
-    Vvpm !== nothing && (Vrel .+= Vvpm)
-    Vkin !== nothing && (Vrel .-= Vkin)
-    return Vrel
-end

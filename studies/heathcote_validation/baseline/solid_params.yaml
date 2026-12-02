@@ -1,0 +1,96 @@
+# Heathcote, Wang & Gursul (2008) heaving-plate validation (paper Sec. 5, Table 5),
+# derived from studies/common/baseline (paper Table 3) with the Heathcote values.
+# Every case of studies/heathcote_validation/cases.yaml = this baseline + its updates.
+# Run through the production solver (run.sh: fluid/fluid.jl, solid/structural_solver.py,
+# coupling/varflexi.py).
+# Heathcote planform: c = 0.10 m, span 0.30 m (AR 3), rectangular.
+span: 0.30
+root_chord: 0.10
+tip_chord: 0.10
+# PLATE: preset "flexible" of review/changes_validation.md sec. 6.6 (APPROXIMATE,
+# Heathcote Table 1 not available): 1 mm stainless-steel sheet + PDMS as an
+# equivalent homogeneous plate h = 1 mm (thickness_ratio = h / root_chord),
+# E = 200 GPa, nu = 0.30, rho_eff = 10900 kg/m^3 (areal mass 10.9 kg/m^2).
+# The cases override E / nu / rho_s / thickness_ratio for the other plates.
+thickness_ratio: 0.01
+leading_edge_sweep: 0.0
+
+# Structural mesh (chord x span); resolution set: 5x60 / 10x120 / 20x240.
+nx: 10
+ny: 120
+
+results_root: results/heathcote/
+output_dir: solid/
+output_run_name: heathcote
+
+xdmf_filename: elastodynamics-results.xdmf
+mesh_pvd_filename: solid_mesh.pvd
+q_pvd_filename: plate_state.pvd
+sig_pvd_filename: membrane_stress.pvd
+diag_csv_filename: solid_v18_diagnostics.csv
+# XDMF/PVD field files every 50 steps and at the end (CSV histories every step).
+field_output_every: 50
+
+# Written with a signed exponent so PyYAML reads a float (5.0e9 is a string
+# under YAML 1.1).
+E: 2.0e+11
+nu: 0.3
+rho_s: 10900.0
+
+# Rayleigh damping C = eta_m M + eta_k K (structural mass only, not the added mass).
+# Rayleigh damping of the former validation solid (structural mass/stiffness
+# only; the water damps through the fluid loads). Not measured: see README.
+eta_m: 0.02
+eta_k: 1.0e-6
+kappa_shear: 0.8333333333333334
+
+# Green--Lagrange mid-surface membrane kinematics.  Set
+# geometric_nonlinearity false for the linear baseline; set
+# include_quadratic_inplane_strain false for the preceding von Karman model.
+geometric_nonlinearity: true
+include_quadratic_inplane_strain: true
+
+# Generalized-alpha (Chung-Hulbert) spectral radius at infinite frequency.
+# alpha_m/alpha_f are OLD-state weights, x_a = a*x_n + (1-a)*x_(n+1); for
+# rho_inf they are (2 rho-1)/(rho+1) and rho/(rho+1), with
+# gamma = 1/2 - alpha_m + alpha_f and beta = (1 - alpha_m + alpha_f)^2/4.
+# The solver derives them from alpha_inf and rejects inconsistent values.
+alpha_inf: 0.9
+alpha_m: 0.42105263157894735
+alpha_f: 0.47368421052631576
+# Time level of the fluid load in the generalized-alpha stage
+# t_n + (1 - alpha_f) dt: "extrapolated" = F_n + (1 - alpha_f)(F_n - F_(n-1))
+# (second order); "t_n" = F_n (first order, the previous behaviour).
+load_time_level: extrapolated
+
+newton_atol: 1.0e-6
+newton_rtol: 1.0e-5
+newton_maxiter: 120
+# Exact Newton with Armijo backtracking is the default.  The alternative
+# regularizes the Newton tangent as J + lambda*K_ref after rejected trials.
+nonlinear_solver: newton_linesearch
+newton_max_backtracks: 12
+newton_armijo_c1: 1.0e-4
+regularized_newton_initial_lambda: 1.0e-6
+regularized_newton_lambda_growth: 10.0
+regularized_newton_lambda_decay: 0.25
+regularized_newton_max_attempts: 8
+
+# Number of fixed-load continuation stages, not Newton iterations.
+# One load stage per step (the bisection fallback still handles failures).
+force_ramp_iters: 1
+newton_max_load_subdivisions: 5
+
+# ---- Heathcote validation (all off in the production baseline) ----
+# Prescribed root heave, paper Eq. (50):
+#   w_root(t) = A sin^2(pi t / (2 T_ramp)) cos(2 pi f t) for t < T_ramp, A cos(2 pi f t) after,
+#   T_ramp = root_heave_ramp_periods / f, imposed at t_(n+1); other root DOFs clamped.
+# A = a_root = 0.175 c; f = kG U / (pi c) (kG = 1.82 -> 1.738 Hz).
+root_heave_amplitude: 0.0175
+root_heave_frequency_hz: 1.7379719785634973
+root_heave_ramp_periods: 3.0
+# Implicit non-circulatory added mass (2-D strip, rho_f pi c^2 / 4 per span = 7.84 kg/m),
+# at the generalized-alpha inertia stage; the fluid sends the circulatory load only
+# (fluid unsteady_force_model none), so it is not counted twice.
+added_mass_factor: 1.0
+added_mass_fluid_density: 998.0

@@ -24,6 +24,13 @@ convergence plots with reference slopes, and a JSON summary under
 gives the verdict for every quantity. The coupled study also keeps every
 case's configs, logs, raw fluid/solid MMS histories and `case_errors.json`.
 
+The paper's MMS (Sec. 6-7, Tables 7-12, Fig. 5) is run from `studies/mms`
+(`studies/mms/run.sh`), which uses this code with `studies/mms/mms_config.yaml`:
+the same manufactured fields, but geometry and material from
+`studies/common/baseline` (paper Table 3) and results in `studies/mms/results`.
+`config_dir` in an MMS config (relative to the repository root) selects the
+production configs; every study reads it through `target.config_dir_of`.
+
 ## Files
 
 | file | role |

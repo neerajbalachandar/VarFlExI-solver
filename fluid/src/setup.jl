@@ -218,10 +218,7 @@ vpm_fmm_settings = vpm.FMM(
     min_ncrit=wake_cfg.fmm_minimum_ncrit
 )
 
-core_spreading_beta = parse(Float64, get(ENV, "VARFLEXI_CORE_SPREADING_BETA", "1.0"))
-isfinite(core_spreading_beta) && core_spreading_beta > 0 || error(
-    "VARFLEXI_CORE_SPREADING_BETA must be finite and positive"
-)
+core_spreading_beta = wake_cfg.core_spreading_beta   # FluidConfig.core_spreading_beta_from
 vpm_viscous = wake_cfg.viscous_scheme == "CoreSpreading" ?
               vpm.CoreSpreading(nu, sigma_vpm_overwrite, production_zeta_fmm_compat!;
                                 beta=core_spreading_beta) :
@@ -261,6 +258,7 @@ run_metadata = Dict{String, Any}(
         "dynamic_particle_prefix" => run_name * "_pfield",
         "static_particle_prefix" => run_name * "_staticpfield",
         "viscous_scheme" => wake_cfg.viscous_scheme,
+        "core_spreading_beta" => core_spreading_beta,
         "vpm_sfs" => solver_cfg.vpm_sfs,
         "vlm_relaxation" => vlm_rlx,
         "vlm_kernel_regularization" => solver_cfg.regularize_vlm,

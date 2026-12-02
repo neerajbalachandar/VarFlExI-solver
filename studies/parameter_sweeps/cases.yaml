@@ -1,0 +1,244 @@
+# Appendix A.1 (Table 13, Figs. 6-9): sensitivity / convergence of the impulsively
+# started clamped flexible plate wing.  Every case = ../common/baseline (paper
+# Table 3) + the updates below.  See README.md for the rationale of every set.
+#
+# Conventions used by every case
+#   * coupling.total_time / coupling.n_steps = dt (exact integer step counts).
+#   * fluid.n_span and coupling.comm_nspan are always set together.
+#   * fluid.nsteps_save = 0.04 s / dt: particle-field snapshots every
+#     t* = 2.67 convective times (the baseline value 1 writes one HDF5 file per
+#     step, tens of GB per case).  It changes output only.
+#   * coupling.port: 9301-9309 for smoke, 9310 for every other set (cases of one
+#     study run one after another, so one port is enough).
+#   * notes.h: refinement measure used by the analysis (absent = not part of a
+#     refinement family, e.g. the timing case).  notes.label: legend label.
+#
+# Set-level `analysis` blocks are read by analysis/sensitivity_analysis.py only
+# (run_study.py ignores them):
+#   kind            convergence (GCI tables) | sweep (QoI vs parameter, no GCI)
+#   parameter       what is refined, h_label: axis label of h
+#   formal_order    nominal order of the refined discretisation (slope line)
+#   mean_window_tstar  [t*_a, t*_b] for time means (t* = t U / c_ref)
+#   fit_start_tstar    start of the damped-oscillator fit of the tip response
+#   reuse              cases of another set that belong to this set too (the shared
+#                      Table 3 discretisation is run once, in conv_dt / paper_dt, and
+#                      reused here with this set's h / x and label; run that set first)
+study: parameter_sweeps
+baseline: ../common/baseline
+default_sets: [conv_dt, conv_dt_fixed_sigma, conv_nspan, conv_pps, conv_solid_mesh]
+
+sets:
+  # ------------------------------------------------------------------ smoke
+  smoke:
+    description: "pipeline test: coarse n_span 10/20/40 (r = 2) at dt = 0.004 s, 40 steps, 8x24 plate; plus a 50-step timing case at the Table 3 discretisation"
+    analysis: {kind: convergence, parameter: n_span, h_label: "$1/N_\\mathrm{span}$", formal_order: 1,
+               mean_window_tstar: [5.0, 10.67], fit_start_tstar: 1.0}
+    cases:
+      - name: smoke_nspan_10
+        fluid: {n_span: 10, nsteps_save: 10}
+        solid: {nx: 8, ny: 24}
+        coupling: {comm_nspan: 10, total_time: 0.16, n_steps: 40, port: 9301}
+        notes: {h: 0.1, label: "$N_\\mathrm{span}=10$"}
+      - name: smoke_nspan_20
+        fluid: {n_span: 20, nsteps_save: 10}
+        solid: {nx: 8, ny: 24}
+        coupling: {comm_nspan: 20, total_time: 0.16, n_steps: 40, port: 9302}
+        notes: {h: 0.05, label: "$N_\\mathrm{span}=20$"}
+      - name: smoke_nspan_40
+        fluid: {n_span: 40, nsteps_save: 10}
+        solid: {nx: 8, ny: 24}
+        coupling: {comm_nspan: 40, total_time: 0.16, n_steps: 40, port: 9303}
+        notes: {h: 0.025, label: "$N_\\mathrm{span}=40$"}
+      - name: smoke_timing_table3
+        fluid: {n_span: 80, nsteps_save: 10}
+        solid: {nx: 50, ny: 150}
+        coupling: {comm_nspan: 80, total_time: 0.05, n_steps: 50, port: 9304}
+        notes: {label: "Table 3, 50 steps (timing only)"}
+
+  # ------------------------------------------------- convergence (default)
+  conv_dt_fixed_sigma:
+    description: "pure temporal refinement dt = 0.004/0.002/0.001 s (r = 2) with particles_per_step = 4/2/1, so the release spacing U dt/p = 0.008 m and sigma = 0.017 m are fixed; T = 1 s (t* = 66.7)"
+    analysis: {kind: convergence, parameter: dt, h_label: "$\\Delta t$ [s]", formal_order: 2,
+               mean_window_tstar: [40.0, 66.67], fit_start_tstar: 20.0,
+               reuse: [{case: conv_dt/dt_0.001, h: 0.001, label: "$\\Delta t=0.001$ s, $p=1$"}]}
+    cases:
+      - name: dt_0.004_p4
+        fluid: {particles_per_step: 4, nsteps_save: 10}
+        coupling: {total_time: 1.0, n_steps: 250, port: 9310}
+        notes: {h: 0.004, label: "$\\Delta t=0.004$ s, $p=4$"}
+      - name: dt_0.002_p2
+        fluid: {particles_per_step: 2, nsteps_save: 20}
+        coupling: {total_time: 1.0, n_steps: 500, port: 9310}
+        notes: {h: 0.002, label: "$\\Delta t=0.002$ s, $p=2$"}
+
+  conv_dt:
+    description: "combined space-time refinement at fixed lambda_vpm and p = 1: dt = 0.004/0.002/0.001/0.0005 s (r = 2), sigma = lambda U dt shrinks with dt; T = 1 s (t* = 66.7)"
+    analysis: {kind: convergence, parameter: dt, h_label: "$\\Delta t$ [s] (fixed $\\lambda$, $\\sigma\\propto\\Delta t$)", formal_order: 2,
+               mean_window_tstar: [40.0, 66.67], fit_start_tstar: 20.0}
+    cases:
+      - name: dt_0.004
+        fluid: {nsteps_save: 10}
+        coupling: {total_time: 1.0, n_steps: 250, port: 9310}
+        notes: {h: 0.004, label: "$\\Delta t=0.004$ s"}
+      - name: dt_0.002
+        fluid: {nsteps_save: 20}
+        coupling: {total_time: 1.0, n_steps: 500, port: 9310}
+        notes: {h: 0.002, label: "$\\Delta t=0.002$ s"}
+      - name: dt_0.001
+        fluid: {nsteps_save: 40}
+        coupling: {total_time: 1.0, n_steps: 1000, port: 9310}
+        notes: {h: 0.001, label: "$\\Delta t=0.001$ s"}
+      - name: dt_0.0005
+        fluid: {nsteps_save: 80}
+        coupling: {total_time: 1.0, n_steps: 2000, port: 9310}
+        notes: {h: 0.0005, label: "$\\Delta t=0.0005$ s"}
+
+  conv_nspan:
+    description: "spanwise VLM/interface refinement N_span = 20/40/80/160 (r = 2), n_span = comm_nspan, dt = 0.001 s, p = 1, 50x150 plate; T = 1 s"
+    analysis: {kind: convergence, parameter: n_span, h_label: "$1/N_\\mathrm{span}$", formal_order: 1,
+               mean_window_tstar: [40.0, 66.67], fit_start_tstar: 20.0,
+               reuse: [{case: conv_dt/dt_0.001, h: 0.0125, label: "$N_\\mathrm{span}=80$"}]}
+    cases:
+      - name: nspan_20
+        fluid: {n_span: 20, nsteps_save: 40}
+        coupling: {comm_nspan: 20, total_time: 1.0, n_steps: 1000, port: 9310}
+        notes: {h: 0.05, label: "$N_\\mathrm{span}=20$"}
+      - name: nspan_40
+        fluid: {n_span: 40, nsteps_save: 40}
+        coupling: {comm_nspan: 40, total_time: 1.0, n_steps: 1000, port: 9310}
+        notes: {h: 0.025, label: "$N_\\mathrm{span}=40$"}
+      - name: nspan_160
+        fluid: {n_span: 160, nsteps_save: 40}
+        coupling: {comm_nspan: 160, total_time: 1.0, n_steps: 1000, port: 9310}
+        notes: {h: 0.00625, label: "$N_\\mathrm{span}=160$"}
+
+  conv_pps:
+    description: "wake-release refinement p = 1/2/4 particles per step (r = 2) at dt = 0.001 s and fixed lambda: release spacing U dt/p and sigma both shrink as 1/p; T = 1 s"
+    analysis: {kind: convergence, parameter: particles_per_step, h_label: "$U\\Delta t/(p\\,c_\\mathrm{ref})$ (fixed $\\lambda$)", formal_order: 2,
+               mean_window_tstar: [40.0, 66.67], fit_start_tstar: 20.0,
+               reuse: [{case: conv_dt/dt_0.001, h: 0.0666667, label: "$p=1$"}]}
+    cases:
+      - name: pps_2
+        fluid: {particles_per_step: 2, nsteps_save: 40}
+        coupling: {total_time: 1.0, n_steps: 1000, port: 9310}
+        notes: {h: 0.0333333, label: "$p=2$"}
+      - name: pps_4
+        fluid: {particles_per_step: 4, nsteps_save: 40}
+        coupling: {total_time: 1.0, n_steps: 1000, port: 9310}
+        notes: {h: 0.0166667, label: "$p=4$"}
+
+  conv_solid_mesh:
+    description: "structural mesh refinement 25x75 / 50x150 / 100x300 (exact r = 2, GCI triplet) plus a 13x38 pre-asymptotic level (r ~ 1.9); fluid at Table 3 (dt 0.001, N_span 80, p 1); T = 1 s. 100x300 = 605k DOF"
+    analysis: {kind: convergence, parameter: solid mesh, h_label: "$h_s=\\sqrt{bc/(n_x n_y)}$ [m]", formal_order: 2,
+               mean_window_tstar: [40.0, 66.67], fit_start_tstar: 20.0,
+               reuse: [{case: conv_dt/dt_0.001, h: 0.0035777, label: "$50\\times150$"}]}
+    cases:
+      - name: mesh_13x38
+        fluid: {nsteps_save: 40}
+        solid: {nx: 13, ny: 38}
+        coupling: {total_time: 1.0, n_steps: 1000, port: 9310}
+        notes: {h: 0.0139402, label: "$13\\times38$", gci_triplet: false}
+      - name: mesh_25x75
+        fluid: {nsteps_save: 40}
+        solid: {nx: 25, ny: 75}
+        coupling: {total_time: 1.0, n_steps: 1000, port: 9310}
+        notes: {h: 0.0071554, label: "$25\\times75$"}
+      - name: mesh_100x300
+        fluid: {nsteps_save: 40}
+        solid: {nx: 100, ny: 300}
+        coupling: {total_time: 1.0, n_steps: 1000, port: 9310}
+        notes: {h: 0.0017889, label: "$100\\times300$"}
+
+  # ------------------------------------- reproductions of the published figures
+  paper_dt:
+    description: "reproduction of Table 13 / Figs. 6-7 (dt = 0.05/0.01/0.001 s + 0.0005 s for the mean spanwise loading) with the corrected code; fixed lambda and p = 1, so sigma changes with dt (combined path, audit F17); dt = 0.05 s is unresolved (U dt/c = 3.3, sigma = 0.85 m > span). T = 1.5 s (t* = 100, the window of Figs. 6-9)"
+    analysis: {kind: sweep, parameter: dt, h_label: "$\\Delta t$ [s]", formal_order: 2,
+               mean_window_tstar: [50.0, 100.0], fit_start_tstar: 20.0}
+    cases:
+      - name: dt_0.05
+        fluid: {nsteps_save: 1}
+        coupling: {total_time: 1.5, n_steps: 30, port: 9310}
+        notes: {h: 0.05, label: "$\\Delta t=0.05$ s"}
+      - name: dt_0.01
+        fluid: {nsteps_save: 4}
+        coupling: {total_time: 1.5, n_steps: 150, port: 9310}
+        notes: {h: 0.01, label: "$\\Delta t=0.01$ s"}
+      - name: dt_0.001
+        fluid: {nsteps_save: 40}
+        coupling: {total_time: 1.5, n_steps: 1500, port: 9310}
+        notes: {h: 0.001, label: "$\\Delta t=0.001$ s"}
+      - name: dt_0.0005
+        fluid: {nsteps_save: 80}
+        coupling: {total_time: 1.5, n_steps: 3000, port: 9310}
+        notes: {h: 0.0005, label: "$\\Delta t=0.0005$ s"}
+
+  paper_nspan:
+    description: "reproduction of Table 13 / Fig. 8: N_span = 20/110/200 (non-constant ratio), dt = 0.001 s, p = 1; T = 1.5 s (t* = 100)"
+    analysis: {kind: sweep, parameter: n_span, h_label: "$1/N_\\mathrm{span}$", formal_order: 1,
+               mean_window_tstar: [50.0, 100.0], fit_start_tstar: 20.0}
+    cases:
+      - name: nspan_20
+        fluid: {n_span: 20, nsteps_save: 40}
+        coupling: {comm_nspan: 20, total_time: 1.5, n_steps: 1500, port: 9310}
+        notes: {h: 0.05, label: "$N_\\mathrm{span}=20$"}
+      - name: nspan_110
+        fluid: {n_span: 110, nsteps_save: 40}
+        coupling: {comm_nspan: 110, total_time: 1.5, n_steps: 1500, port: 9310}
+        notes: {h: 0.00909091, label: "$N_\\mathrm{span}=110$"}
+      - name: nspan_200
+        fluid: {n_span: 200, nsteps_save: 40}
+        coupling: {comm_nspan: 200, total_time: 1.5, n_steps: 1500, port: 9310}
+        notes: {h: 0.005, label: "$N_\\mathrm{span}=200$"}
+
+  paper_pps:
+    description: "reproduction of Table 13 / Fig. 9: particles_per_step = 1/2/3 at dt = 0.001 s and fixed lambda (sigma ~ 1/p); T = 1.5 s (t* = 100)"
+    analysis: {kind: sweep, parameter: particles_per_step, h_label: "$U\\Delta t/(p\\,c_\\mathrm{ref})$", formal_order: 2,
+               mean_window_tstar: [50.0, 100.0], fit_start_tstar: 20.0,
+               reuse: [{case: paper_dt/dt_0.001, h: 0.0666667, label: "$p=1$"}]}
+    cases:
+      - name: pps_2
+        fluid: {particles_per_step: 2, nsteps_save: 40}
+        coupling: {total_time: 1.5, n_steps: 1500, port: 9310}
+        notes: {h: 0.0333333, label: "$p=2$"}
+      - name: pps_3
+        fluid: {particles_per_step: 3, nsteps_save: 40}
+        coupling: {total_time: 1.5, n_steps: 1500, port: 9310}
+        notes: {h: 0.0222222, label: "$p=3$"}
+
+  # --------------------------------------------- optional physical parameter sets
+  physical_stiffness:
+    description: "Young's modulus E = 1e9/3e9/1e10/3e10 Pa (first bending frequency ~ sqrt(E)) at the Table 3 discretisation (dt 0.001 s, N_span 80, p 1, 50x150); T = 1.5 s (t* = 100)"
+    analysis: {kind: sweep, parameter: E, h_label: "$E$ [Pa]",
+               mean_window_tstar: [50.0, 100.0], fit_start_tstar: 20.0,
+               reuse: [{case: paper_dt/dt_0.001, x: 3.0e+10, label: "$E=30$ GPa (Table 3)"}]}
+    cases:
+      - name: E_1e9
+        fluid: {nsteps_save: 40}
+        solid: {E: 1.0e+9}
+        coupling: {total_time: 1.5, n_steps: 1500, port: 9310}
+        notes: {x: 1.0e+9, label: "$E=1$ GPa"}
+      - name: E_3e9
+        fluid: {nsteps_save: 40}
+        solid: {E: 3.0e+9}
+        coupling: {total_time: 1.5, n_steps: 1500, port: 9310}
+        notes: {x: 3.0e+9, label: "$E=3$ GPa"}
+      - name: E_1e10
+        fluid: {nsteps_save: 40}
+        solid: {E: 1.0e+10}
+        coupling: {total_time: 1.5, n_steps: 1500, port: 9310}
+        notes: {x: 1.0e+10, label: "$E=10$ GPa"}
+
+  physical_vinf:
+    description: "freestream U = 4/8/12 m/s at fixed convective resolution: dt = 0.008 m / U (U dt = 0.008 m, sigma = 0.017 m, 1500 steps) and fixed t* = 100 (T = 3.0/1.5/1.0 s)"
+    analysis: {kind: sweep, parameter: vinf, h_label: "$U_\\infty$ [m/s]",
+               mean_window_tstar: [50.0, 100.0], fit_start_tstar: 20.0,
+               reuse: [{case: paper_dt/dt_0.001, x: 8.0, label: "$U_\\infty=8$ m/s"}]}
+    cases:
+      - name: U_4
+        fluid: {vinf: 4.0, nsteps_save: 20}
+        coupling: {total_time: 3.0, n_steps: 1500, port: 9310}
+        notes: {x: 4.0, label: "$U_\\infty=4$ m/s"}
+      - name: U_12
+        fluid: {vinf: 12.0, nsteps_save: 60}
+        coupling: {total_time: 1.0, n_steps: 1500, port: 9310}
+        notes: {x: 12.0, label: "$U_\\infty=12$ m/s"}

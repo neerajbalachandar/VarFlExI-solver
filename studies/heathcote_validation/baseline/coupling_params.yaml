@@ -1,0 +1,53 @@
+# Heathcote, Wang & Gursul (2008) heaving-plate validation (paper Sec. 5, Table 5),
+# derived from studies/common/baseline (paper Table 3) with the Heathcote values.
+# Every case of studies/heathcote_validation/cases.yaml = this baseline + its updates.
+# Run through the production solver (run.sh: fluid/fluid.jl, solid/structural_solver.py,
+# coupling/varflexi.py).
+# kG = 1.82 (f = 1.737972 Hz, T = 0.575383 s): 3T ramp + 5T settling + 6T fit window, rounded up to dt.
+total_time: 8.06
+# dt = total_time / n_steps = 5.0e-3 s (Table 5).
+n_steps: 1612
+
+host: 127.0.0.1
+port: 9103
+
+# Must equal fluid n_span (run_case keeps them in sync).
+comm_nspan: 40
+
+# Per-step force/moment transfer residuals (solid side). The interface energy
+# balance (fluid force x motion of its application points vs. work on the
+# structure) is always written to coupling/interface_energy_history.csv.
+audit_transfer_metrics: true
+
+span_sampling_mode: midpoint
+custom_span_stride: null
+
+force_transfer_mode: crm
+# Correct CRM panel weights so each panel force keeps its moment about its
+# point of application (the bound vortex, fluid eta_force = 1/4 chord).
+crm_moment_conservative: true
+# Geometry/displacement transfer to aerodynamic LE/TE stations.
+displacement_transfer_mode: crm
+rbf_radius: 0.03
+rbf_neighbors: 24
+# null disables the check; a number makes the solid stop (not clip) when a
+# panel force component exceeds it. Non-finite forces always error.
+max_abs_force_component: null
+
+enforce_chord_projection: false
+enforce_span_projection: false
+
+# Under-relaxation is applied only in the coupler (force) and the fluid
+# (geometry). Values < 1 low-pass filter the coupling (lag + artificial
+# damping); keep 1 unless a run is unstable, and report the lag if not.
+force_relax: 1.0
+geom_relax: 1.0
+force_change_warning_relative: 0.5
+force_change_warning_interval: 20
+epsilon_reg: 1.0e-16
+
+debug_io: null
+
+results_root: results/baseline/
+
+

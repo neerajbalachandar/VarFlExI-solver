@@ -66,6 +66,17 @@ def load_config(path: Path | str | None = None) -> dict:
         return yaml.safe_load(stream)
 
 
+def config_dir_of(cfg: dict | None) -> Path:
+    """Directory of the production solver configs the MMS reads geometry/material from.
+
+    ``config_dir`` in the MMS config is relative to the repository root (or
+    absolute); default ``config`` (verification/mms_2), ``studies/common/baseline``
+    for studies/mms (paper Table 3).
+    """
+    p = Path(str((cfg or {}).get("config_dir", "config")))
+    return (p if p.is_absolute() else ROOT / p).resolve()
+
+
 def production_geometry(config_dir: Path | str | None = None) -> dict:
     config_dir = Path(config_dir) if config_dir is not None else ROOT / "config"
     solid = yaml.safe_load((config_dir / "solid_params.yaml").read_text(encoding="utf-8"))
@@ -98,7 +109,9 @@ class MMSTarget:
     # ---------------------------------------------------------------- setup
     @classmethod
     def from_config(cls, cfg: dict, config_dir: Path | str | None = None) -> "MMSTarget":
-        prod = production_geometry(config_dir)
+        # Default: the config_dir named in the MMS config (it used to be config/
+        # regardless, so a study config pointing elsewhere mixed two geometries).
+        prod = production_geometry(config_dir if config_dir is not None else config_dir_of(cfg))
         solid, fluid = prod["solid"], prod["fluid"]
         span = float(solid["span"])
         chord = float(solid["root_chord"])

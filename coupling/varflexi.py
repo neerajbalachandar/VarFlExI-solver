@@ -162,6 +162,7 @@ class CouplingRuntimeState:
     prev_force_unsteady_raw: Optional[List[List[float]]] = None
     prev_fluid_time: float = float("nan")
     pending_work_solid: float = float("nan")
+    pending_work_solid_applied: float = float("nan")
     cum_work_fluid: float = 0.0
     cum_work_solid: float = 0.0
     cum_gross_work: float = 0.0
@@ -197,6 +198,11 @@ class VarFlExICoupler:
         if not 0.0 < self.force_relax <= 1.0:
             raise ValueError("force_relax must lie in (0, 1]")
         self.debug_io = as_bool(cfg_get(self.coupling_params, "debug_io", default=False))
+        # Opt-in 4th MC-CRM constraint (zero mixed moment, studies/work_conservation/
+        # THEORY.md). The solid builds the operator; the coupler checks at step 1
+        # that the solid really applied it instead of silently ignoring the key.
+        self.crm_mixed_moment_constraint = as_bool(
+            cfg_get(self.coupling_params, "crm_mixed_moment_constraint", default=False))
 
         results_root = cfg_get(self.coupling_params, "results_root", default=os.path.join(self.repo_root, "results"))
         if os.path.isabs(results_root):
@@ -387,6 +393,7 @@ class VarFlExICoupler:
             else:
                 wf_raw = work(F_raw, pts, st.prev_force_points)
             ws = st.pending_work_solid
+            big = max(abs(wf), abs(ws)) if math.isfinite(ws) else float("nan")
             if math.isfinite(ws):
                 st.cum_work_fluid += wf
                 st.cum_work_solid += ws
@@ -399,6 +406,14 @@ class VarFlExICoupler:
                 "work_fluid_unrelaxed_force_J": wf_raw,
                 "work_solid_J": ws,
                 "work_defect_J": wf - ws,
+                # Per-interval relative defect, two normalisations (studies/work_conservation):
+                # |D| / max(|W_f|, |W_s|) (paper e_W) and |D| / sum |F_a||dX_a| (gross).
+                "relative_defect": abs(wf - ws) / big if big and big > 1e-300 else float("nan"),
+                "relative_defect_gross": abs(wf - ws) / g if g > 1e-300 else float("nan"),
+                # Work of the load the solid actually integrated (generalized-alpha
+                # stage extrapolation, F8) over the same dq; its difference from
+                # work_solid_J is a time-integration term, not a transfer defect.
+                "work_solid_applied_load_J": st.pending_work_solid_applied,
                 "gross_work_J": g,
                 "cum_work_fluid_J": st.cum_work_fluid,
                 "cum_work_solid_J": st.cum_work_solid,
@@ -433,6 +448,7 @@ class VarFlExICoupler:
         "cum_interface_relative_defect",
         "force_transfer_residual_norm", "force_transfer_relative_error",
         "moment_transfer_residual_norm", "moment_transfer_relative_error",
+        "moment_residual_x_Nm", "moment_residual_y_Nm", "moment_residual_z_Nm", "pitching_moment_relative_error",
         "geometry_transfer_relative_error",
         "force_transfer_apply_time", "geometry_transfer_apply_time", "solid_solve_time", "solid_io_time",
         "cp_geometry_rms_error", "cp_geometry_max_error", "cp_geometry_relative_rms_error",
@@ -446,7 +462,8 @@ class VarFlExICoupler:
     ]
     ENERGY_COLUMNS = [
         "interval", "t_start_s", "t_end_s", "work_fluid_J", "work_fluid_unrelaxed_force_J", "work_solid_J",
-        "work_defect_J", "gross_work_J", "cum_work_fluid_J", "cum_work_solid_J", "cum_defect_J",
+        "work_defect_J", "relative_defect", "relative_defect_gross", "work_solid_applied_load_J",
+        "gross_work_J", "cum_work_fluid_J", "cum_work_solid_J", "cum_defect_J",
         "cum_gross_work_J", "cum_relative_defect",
     ]
 
@@ -592,14 +609,23 @@ class VarFlExICoupler:
                     raise RuntimeError(
                         f"Solid force-transfer diagnostic step mismatch: got {diag.get('step')}, expected {step}")
                 self.state.pending_work_solid = optional_float(diag, "interface_work_solid")
+                self.state.pending_work_solid_applied = optional_float(diag, "interface_work_solid_applied_load")
 
                 if step == 1:
+                    solid_mixed = diag.get("crm_mixed_moment_constraint")
+                    if self.crm_mixed_moment_constraint and solid_mixed is not True:
+                        raise RuntimeError(
+                            "coupling_params crm_mixed_moment_constraint=true but the solid reports "
+                            f"crm_mixed_moment_constraint={solid_mixed!r}: the solid must pass the key to "
+                            "CouplingTransfer and report it in its force-transfer diagnostic")
                     run_metadata = {
                         key: diag.get(key) for key in (
                             "force_transfer_mode", "displacement_transfer_mode", "crm_moment_conservative",
                             "crm_minimum_active_force_weight", "crm_max_moment_constraint_residual",
                             "rbf_radius", "rbf_neighbors", "eta_force", "load_time_level",
-                            "operator_adjointness_relative_error", "n_structural_dof")
+                            "operator_adjointness_relative_error", "n_structural_dof",
+                            "crm_mixed_moment_constraint", "crm_mixed_moment_fallback_panels",
+                            "crm_max_abs_mixed_second_moment_m2")
                     }
                     run_metadata.update({
                         "crm_force_operator_setup_time_s": diag.get("crm_setup_time"),
@@ -661,6 +687,11 @@ class VarFlExICoupler:
                             "solid_step_time", "newton_iterations", "newton_residual_norm",
                             "newton_relative_residual", "newton_load_stages"):
                     row[key] = optional_float(diag, key)
+                # F46: components instead of one origin-dependent norm.
+                vec = diag.get("moment_transfer_residual_vector") or [None, None, None]
+                for comp, value in zip(("x", "y", "z"), vec):
+                    row[f"moment_residual_{comp}_Nm"] = value
+                row["pitching_moment_relative_error"] = optional_float(diag, "pitching_moment_relative_error")
                 row["coupler_step_wall_time"] = perf_counter() - step_wall_start
 
                 history = dict(row)

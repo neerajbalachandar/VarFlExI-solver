@@ -1,0 +1,50 @@
+# VarFlExI study baseline = paper Table 3 (sensitivity / work-conservation / time-complexity).
+# Every study under studies/ derives its cases from this directory; config/ is not used by the studies.
+# Deviation from Table 3: generalized-alpha weights come from alpha_inf = 0.9 (alpha_m 0.4211, alpha_f 0.4737);
+# the Table 3 pair (0.1, 0.2) is unconditionally unstable in the implemented convention (audit F1).
+total_time: 5.0
+# Faster exploratory run: dt = 1.5 / 600 = 0.0025 s.
+# This is a coarser temporal discretization than the 6000-step run.
+n_steps: 5000
+
+host: 127.0.0.1
+port: 9000
+
+comm_nspan: 80
+
+# Per-step force/moment transfer residuals (solid side). The interface energy
+# balance (fluid force x motion of its application points vs. work on the
+# structure) is always written to coupling/interface_energy_history.csv.
+audit_transfer_metrics: true
+
+span_sampling_mode: midpoint
+custom_span_stride: null
+
+force_transfer_mode: crm
+# Correct CRM panel weights so each panel force keeps its moment about its
+# point of application (the bound vortex, fluid eta_force = 1/4 chord).
+crm_moment_conservative: true
+crm_mixed_moment_constraint: false   # opt-in 4th MC-CRM constraint (zero mixed second moment); second-order twist work conservation on non-matching meshes, see studies/work_conservation/THEORY.md
+# Geometry/displacement transfer to aerodynamic LE/TE stations.
+displacement_transfer_mode: crm
+rbf_radius: 0.03
+rbf_neighbors: 24
+# null disables the check; a number makes the solid stop (not clip) when a
+# panel force component exceeds it. Non-finite forces always error.
+max_abs_force_component: null
+
+enforce_chord_projection: false
+enforce_span_projection: false
+
+# Under-relaxation is applied only in the coupler (force) and the fluid
+# (geometry). Values < 1 low-pass filter the coupling (lag + artificial
+# damping); keep 1 unless a run is unstable, and report the lag if not.
+force_relax: 1.0
+geom_relax: 1.0
+force_change_warning_relative: 0.5
+force_change_warning_interval: 20
+epsilon_reg: 1.0e-16
+
+debug_io: null
+
+results_root: results/baseline/

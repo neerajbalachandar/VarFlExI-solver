@@ -15,6 +15,7 @@ scalar studies are repeated with the production pair from solid_params.yaml.
 from __future__ import annotations
 
 import copy
+import json
 import math
 import sys
 import time
@@ -30,11 +31,11 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(HERE))
 
 from convergence import dump_json, observed_orders, plot_convergence, print_table, verdict, write_table  # noqa: E402
-from target import MMSTarget, load_config  # noqa: E402
+from target import MMSTarget, config_dir_of, load_config  # noqa: E402
 
 
 def _solid_cfg(cfg):
-    return yaml.safe_load((ROOT / cfg.get("config_dir", "config") / "solid_params.yaml").read_text())
+    return yaml.safe_load((config_dir_of(cfg) / "solid_params.yaml").read_text())
 
 
 def scalar_check(cfg, alpha_m, alpha_f):
@@ -213,7 +214,12 @@ def run(cfg, out: Path, parts=("scalar", "spatial", "temporal")):
     sys.path.insert(0, str(ROOT / "solid"))
     from utils.generalized_alpha_coefficients import parameters_from_spectral_radius
     am, af = parameters_from_spectral_radius(float(s.get("alpha_inf", 0.9)))
-    summary = {"production_alpha": [am, af], "alpha_inf": float(s.get("alpha_inf", 0.9))}
+    # Merge into an existing summary so the parts can be run separately
+    # (studies/mms/run.sh scalar | structural) without discarding each other.
+    summary_path = out / "structural_summary.json"
+    summary = json.loads(summary_path.read_text()) if summary_path.exists() else {}
+    summary.update({"production_alpha": [am, af], "alpha_inf": float(s.get("alpha_inf", 0.9)),
+                    "config_dir": str(config_dir_of(cfg))})
     if "scalar" in parts:
         summary["scalar"] = {"production": scalar_check(cfg, am, af)}
         for k, v in summary["scalar"].items():
@@ -224,7 +230,7 @@ def run(cfg, out: Path, parts=("scalar", "spatial", "temporal")):
         summary["spatial"] = spatial_study(cfg, out, am, af)
     if "temporal" in parts:
         summary["temporal"] = {"production": temporal_study(cfg, out, am, af, "production_alpha")}
-    dump_json(out / "structural_summary.json", summary)
+    dump_json(summary_path, summary)
     return summary
 
 

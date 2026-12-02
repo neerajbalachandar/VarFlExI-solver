@@ -1,0 +1,76 @@
+# VarFlExI study baseline = paper Table 3 (sensitivity / work-conservation / time-complexity).
+# Every study under studies/ derives its cases from this directory; config/ is not used by the studies.
+# Deviation from Table 3: generalized-alpha weights come from alpha_inf = 0.9 (alpha_m 0.4211, alpha_f 0.4737);
+# the Table 3 pair (0.1, 0.2) is unconditionally unstable in the implemented convention (audit F1).
+span: 0.80
+root_chord: 0.12
+tip_chord: 0.12
+# Keep the geometry, material, and nonlinear model fixed. The reduced mesh
+# below is a faster exploratory discretization and should be refined for
+# quantitative structural results.
+thickness_ratio: 0.12
+leading_edge_sweep: 0.0
+
+nx: 50
+ny: 150
+
+results_root: results/baseline/
+output_dir: solid/
+output_run_name: baseline
+
+xdmf_filename: elastodynamics-results.xdmf
+mesh_pvd_filename: solid_mesh.pvd
+q_pvd_filename: plate_state.pvd
+sig_pvd_filename: membrane_stress.pvd
+diag_csv_filename: solid_v18_diagnostics.csv
+field_output_every: 100   # solid XDMF/VTU every 100 steps (+ final state); CSV diagnostics are written every step
+
+# Written with a signed exponent so PyYAML reads a float (5.0e9 is a string
+# under YAML 1.1).
+E: 3.0e+10
+nu: 0.35
+rho_s: 1600.0
+
+# Rayleigh damping C = eta_m M + eta_k K. Not from material data: these
+# Table 3 values. zeta_i = (eta_m/omega_i + eta_k omega_i)/2 (paper Eq. 24):
+# about 0.9 % in the first bending mode of this plate (~15.8 Hz, from the
+# impulsive-start smoke fit). Set from measured damping if available.
+eta_m: 0.8
+eta_k: 1.0e-4
+kappa_shear: 0.833
+
+# Green--Lagrange mid-surface membrane kinematics.  Set
+# geometric_nonlinearity false for the linear baseline; set
+# include_quadratic_inplane_strain false for the preceding von Karman model.
+geometric_nonlinearity: true
+include_quadratic_inplane_strain: true
+
+# Generalized-alpha (Chung-Hulbert) spectral radius at infinite frequency.
+# alpha_m/alpha_f are OLD-state weights, x_a = a*x_n + (1-a)*x_(n+1); for
+# rho_inf they are (2 rho-1)/(rho+1) and rho/(rho+1), with
+# gamma = 1/2 - alpha_m + alpha_f and beta = (1 - alpha_m + alpha_f)^2/4.
+# The solver derives them from alpha_inf and rejects inconsistent values.
+alpha_inf: 0.9
+alpha_m: 0.42105263157894735
+alpha_f: 0.47368421052631576
+# Time level of the fluid load in the generalized-alpha stage
+# t_n + (1 - alpha_f) dt: "extrapolated" = F_n + (1 - alpha_f)(F_n - F_(n-1))
+# (second order); "t_n" = F_n (first order, the previous behaviour).
+load_time_level: extrapolated
+
+newton_atol: 1.0e-6
+newton_rtol: 1.0e-4
+newton_maxiter: 100
+# Exact Newton with Armijo backtracking is the default.  The alternative
+# regularizes the Newton tangent as J + lambda*K_ref after rejected trials.
+nonlinear_solver: newton_linesearch
+newton_max_backtracks: 12
+newton_armijo_c1: 1.0e-4
+regularized_newton_initial_lambda: 1.0e-6
+regularized_newton_lambda_growth: 10.0
+regularized_newton_lambda_decay: 0.25
+regularized_newton_max_attempts: 8
+
+# Number of fixed-load continuation stages, not Newton iterations.
+force_ramp_iters: 1   # one load stage per time step; the solver bisects the load automatically if Newton fails (newton_max_load_subdivisions). 10 stages gave the same converged state at ~10x the cost.
+newton_max_load_subdivisions: 5

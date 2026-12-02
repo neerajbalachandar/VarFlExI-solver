@@ -83,11 +83,21 @@ SOLID_PID=$!
 PROJECT_DIR="$(cd "$ROOT_DIR/.." && pwd)"
 
 # fluid solver
+# Each process's exit status is checked separately (audit F76): `wait A B`
+# returns only the status of B, so a coupler crash used to be reported as success.
+set +e
 julia --project="$PROJECT_DIR" \
     fluid/fluid.jl \
     --fluid "$CONFIG_DIR/fluid_params.yaml" \
     --solid "$CONFIG_DIR/solid_params.yaml" \
     --coupling "$CONFIG_DIR/coupling_params.yaml"
+FLUID_STATUS=$?
+wait "$COUPLING_PID"; COUPLING_STATUS=$?
+wait "$SOLID_PID"; SOLID_STATUS=$?
+set -e
 
-
-wait "$COUPLING_PID" "$SOLID_PID"
+echo "exit status: fluid=$FLUID_STATUS coupler=$COUPLING_STATUS solid=$SOLID_STATUS"
+if [ "$FLUID_STATUS" -ne 0 ] || [ "$COUPLING_STATUS" -ne 0 ] || [ "$SOLID_STATUS" -ne 0 ]; then
+  echo "run.sh: at least one solver failed" >&2
+  exit 1
+fi

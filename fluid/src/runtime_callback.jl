@@ -1,3 +1,37 @@
+# Opt-in diagnostic of the wake near the lifting surface (off by default; it only
+# adds output). For each station: distance from the nearest non-static particle to
+# the control point and to the bound-vortex midpoint, in units of that particle's
+# core size, with the particle's |Gamma| and sigma.
+const WAKE_PROXIMITY_DIAG = lowercase(strip(get(ENV, "VARFLEXI_WAKE_PROXIMITY_DIAG", "0"))) in ("1", "true", "yes")
+
+function wake_proximity(pfield, cps, bvs)
+    n = vpm.get_np(pfield)
+    m = length(cps)
+    out = Dict{String,Any}("cp_d_over_sigma" => fill(Inf, m), "cp_d_m" => fill(Inf, m),
+        "cp_gamma" => zeros(m), "cp_sigma" => zeros(m), "cp_x" => [zeros(3) for _ in 1:m],
+        "bv_d_over_sigma" => fill(Inf, m), "bv_gamma" => zeros(m))
+    for k in 1:n
+        P = vpm.get_particle(pfield, k)
+        vpm.get_static(P)[] > 0 && continue
+        X = vpm.get_X(P); sg = vpm.get_sigma(P)[]; G = norm(vpm.get_Gamma(P))
+        for i in 1:m
+            d = norm(X .- cps[i])
+            if d / sg < out["cp_d_over_sigma"][i]
+                out["cp_d_over_sigma"][i] = d / sg; out["cp_d_m"][i] = d
+                out["cp_gamma"][i] = G; out["cp_sigma"][i] = sg; out["cp_x"][i] = Float64.(collect(X))
+            end
+            db = norm(X .- bvs[i]) / sg
+            if db < out["bv_d_over_sigma"][i]
+                out["bv_d_over_sigma"][i] = db; out["bv_gamma"][i] = G
+            end
+        end
+    end
+    for key in ("cp_d_over_sigma", "cp_d_m", "bv_d_over_sigma")
+        out[key] = [isfinite(v) ? v : -1.0 for v in out[key]]
+    end
+    return out
+end
+
 function coupling_runtime_function(sim, PFIELD, T, DT; vprintln=(s)->nothing)
     step_start_ns = time_ns()
     step_ref[] += 1
@@ -204,6 +238,14 @@ function coupling_runtime_function(sim, PFIELD, T, DT; vprintln=(s)->nothing)
             "n_chord" => 1,
             "indexing" => "span-major",
             "bound_circulation" => Float64.(gamma_w),
+            # Surface velocity seen by the no-penetration condition in this
+            # solve, Vkin = -(X^n - X^(n-1))/dt at the control points (F2).
+            "kinematic_velocity_cp" => haskey(system.sol, "Vkin") ?
+                [Float64.(v) for v in system.sol["Vkin"]] : nothing,
+            # Opt-in diagnostic (VARFLEXI_WAKE_PROXIMITY_DIAG=1): nearest free
+            # particle to each control point and bound-vortex midpoint.
+            "wake_proximity" => WAKE_PROXIMITY_DIAG ?
+                wake_proximity(PFIELD, geometry_cp_absolute, geometry_bv_absolute) : nothing,
             "particle_count" => np,
             "rVPM_RK3_stage_times_s" => rk3_stage_times,
             "rVPM_RK3_stage_source_norms" => rk3_stage_source_norms,

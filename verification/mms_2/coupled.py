@@ -41,7 +41,7 @@ ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 
 from convergence import dump_json, plot_convergence, print_table, verdict, write_table  # noqa: E402
-from target import MMSTarget, level_tables, load_config, write_json  # noqa: E402
+from target import MMSTarget, config_dir_of, level_tables, load_config, write_json  # noqa: E402
 
 PYTHON = os.environ.get("MMS_PYTHON", sys.executable)
 JULIA = os.environ.get("JULIA_BIN", "julia")
@@ -102,7 +102,7 @@ def prepare_case(cfg: dict, r: int, variant: str, out_root: Path) -> dict:
     if case.exists():
         shutil.rmtree(case)
     (case / "config").mkdir(parents=True)
-    prod_dir = ROOT / cfg.get("config_dir", "config")
+    prod_dir = config_dir_of(cfg)
     fluid = yaml.safe_load((prod_dir / "fluid_params.yaml").read_text())
     solid = yaml.safe_load((prod_dir / "solid_params.yaml").read_text())
     coupling = yaml.safe_load((prod_dir / "coupling_params.yaml").read_text())

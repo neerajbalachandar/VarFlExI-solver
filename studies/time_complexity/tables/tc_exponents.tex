@@ -1,0 +1,28 @@
+\begin{table}[t]
+\centering
+\caption{Empirical cost exponents $t \propto x^p$ of one coupled step (least squares in log-log over all repeats; 95\% t-interval). Valid over the sampled range only.}
+\label{tab:tc_exponents}
+\begin{tabular}{lllllll}
+\toprule
+set & size & component & range & exponent (95\% CI) & $R^2$ & runs \\
+\midrule
+smoke & $N_\mathrm{span}$ & fluid advance (VLM + rVPM/FMM) & 20--40 & $1.36 \pm 0.91$ & 0.812 & 6 \\
+smoke & $N_\mathrm{span}$ & force extraction & 20--40 & $1.50 \pm 1.03$ & 0.806 & 6 \\
+smoke & $N_\mathrm{span}$ & force transfer F$\to$S & 20--40 & $0.11 \pm 0.72$ & 0.043 & 6 \\
+smoke & $N_\mathrm{span}$ & geometry transfer S$\to$F & 20--40 & $0.21 \pm 0.77$ & 0.131 & 6 \\
+smoke & $N_\mathrm{span}$ & total step & 20--40 & $0.62 \pm 0.96$ & 0.441 & 6 \\
+smoke & structural DOF & solid Newton solve & 6405--1.232e+04 & $0.52 \pm 0.65$ & 0.554 & 6 \\
+smoke & structural DOF & force transfer F$\to$S & 6405--1.232e+04 & $-0.30 \pm 0.43$ & 0.487 & 6 \\
+smoke & structural DOF & geometry transfer S$\to$F & 6405--1.232e+04 & $-0.27 \pm 0.45$ & 0.408 & 6 \\
+smoke & structural DOF & solid output & 6405--1.232e+04 & $0.22 \pm 0.80$ & 0.130 & 6 \\
+smoke & structural DOF & solid post-processing & 6405--1.232e+04 & $-0.22 \pm 0.68$ & 0.168 & 6 \\
+smoke & structural DOF & total step & 6405--1.232e+04 & $0.16 \pm 0.60$ & 0.123 & 6 \\
+smoke & $N_p$ (per step, binned) & fluid advance (VLM + rVPM/FMM) (all bins) & 222--2.21e+03 & $1.52 \pm 0.07$ & 0.989 & 23 \\
+smoke & $N_p$ (per step, binned) & fluid advance (VLM + rVPM/FMM) (upper half) & 752--2.21e+03 & $1.36 \pm 0.21$ & 0.954 & 12 \\
+smoke & $N_p$ ($c_0 + cN^p$) & fluid advance (VLM + rVPM/FMM) &  & $1.15 \pm 0.21$ &  &  \\
+smoke & $N_p$ (per step, binned) & force extraction (all bins) & 222--2.21e+03 & $1.06 \pm 0.14$ & 0.918 & 23 \\
+smoke & $N_p$ (per step, binned) & force extraction (upper half) & 752--2.21e+03 & $1.36 \pm 0.29$ & 0.916 & 12 \\
+smoke & $N_p$ ($c_0 + cN^p$) & force extraction &  & $1.23 \pm 0.42$ &  &  \\
+\bottomrule
+\end{tabular}
+\end{table}
