@@ -1,0 +1,46 @@
+% Core comparison for the interface-transfer discussion.  Requires booktabs.
+% The convergence/force-consistency results belong in a separate table; this
+% table reports conservation, actual geometry work, and geometry fidelity.
+\begin{table}[t]
+\centering
+\caption{Core interface-transfer comparison on the Table~3 discretisation
+($n_{\mathrm{span}}=80$, $50\times150$ plate).  $e_F$ is the relative
+resultant-force residual.  $e_M$ is the relative vector moment residual about
+the global origin; $e_{M_y}$ is the pitching-moment residual about the root
+quarter-chord, normalised by $|\sum F_z|c$.  $e_W^{\mathrm{rigid}}$ is the
+maximum actual work defect over rigid translations and rotations; the bending
+and twist entries use an elliptic load and the fluid geometry actually used by
+the solver.  Geometry error is the RMS displacement error at force points for
+the twist mode, in metres.  MC-CRM+$\mu$ is MC-CRM with the zero mixed-moment
+constraint; it is the recommended CRM-family candidate because it restores
+second-order twist-work behaviour on non-matching meshes.}
+\label{tab:transfer_core}
+\small
+\begin{tabular}{llrrrrrrr}
+\toprule
+Loads & Geometry & $e_F$ & $e_M$ & $e_{M_y}$ & $e_W^{\mathrm{rigid}}$
+& $e_W^{\mathrm{bend}}$ & $e_W^{\mathrm{twist}}$ & geometry RMS [m] \\
+\midrule
+CRM & CRM
+& $8.5\times10^{-15}$ & $8.8\times10^{-2}$ & $2.5\times10^{-1}$ & $1.6\times10^{-2}$
+& $2.3\times10^{-4}$ & $5.0\times10^{-1}$ & $1.2\times10^{-4}$ \\
+MC-CRM+$\mu$ & CRM
+& $1.6\times10^{-15}$ & $1.7\times10^{-15}$ & $3.7\times10^{-16}$ & $<10^{-16}$
+& $2.0\times10^{-4}$ & $3.8\times10^{-5}$ & $1.2\times10^{-4}$ \\
+Wendland--C2 RBF & RBF
+& $7.2\times10^{-16}$ & $4.8\times10^{-15}$ & $8.3\times10^{-16}$ & $<10^{-16}$
+& $2.5\times10^{-4}$ & $9.4\times10^{-6}$ & $5.5\times10^{-4}$ \\
+Shepard (legacy) & CRM
+& $2.0\times10^{-16}$ & $8.7\times10^{-6}$ & $4.6\times10^{-16}$ & $3.4\times10^{-5}$
+& $1.9\times10^{-4}$ & $4.6\times10^{-5}$ & $1.2\times10^{-4}$ \\
+\bottomrule
+\end{tabular}
+\par\medskip
+\footnotesize
+The former ``relative work error'' $\delta q^T T_F F-(T_F^T\delta q)^T F$
+is deliberately omitted: it is an adjoint identity for every $T_F$, not an
+interface-conservation measurement.  Chordwise-camber results are also omitted:
+with one aerodynamic chordwise panel, they diagnose an irreducible geometry
+model limitation rather than distinguish these operators.  Report the
+force-transfer MMS error and observed order in a separate consistency table.
+\end{table}
