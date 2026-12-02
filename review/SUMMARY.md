@@ -1,3 +1,5 @@
+> **Superseded in part (Nov 2026):** see `review/CORRECTIONS_REPORT.md`. Files referred to here under `scripts/`, `notebooks/`, `coupling.py`, `fluid/fluid_validation_span_heave_viscous.jl` and `solid/elastodynamics_reisner_span*.py` were moved into `studies/` or removed.
+
 # VarFlExI review: summary of changes and open concerns
 
 ## What this is

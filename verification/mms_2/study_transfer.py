@@ -12,6 +12,13 @@ on the bound-vortex line x = c/4 where the lifting-line force acts), and
 Displacement transfer: an exact plate field is projected onto the P2 space and
 sent through the production geometry transfer; LE/TE station displacements are
 compared with the exact edge displacements.
+
+RBF (audit F15): a true Wendland-C2 interpolant with linear augmentation over
+the interface nodes (displacement), and its transpose for the loads
+(conservative). The support radius is max(rbf_radius, 3 h), so the coarse
+levels are in the stationary regime (r ~ h, where compactly supported RBF
+interpolation saturates) and the fine ones at the fixed configured radius;
+the radius used is written to the tables.
 """
 
 from __future__ import annotations
@@ -30,7 +37,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(HERE))
 
 from convergence import dump_json, plot_convergence, print_table, verdict, write_table  # noqa: E402
-from target import MMSTarget, load_config  # noqa: E402
+from target import MMSTarget, config_dir_of, load_config  # noqa: E402
 
 MODES = {"crm": ("crm", False, "uniform_chord"), "mc_crm": ("crm", True, "line_at_force_point"),
          "rbf": ("rbf", False, "line_at_force_point")}
@@ -40,15 +47,17 @@ def _setup(cfg, n, force_mode, moment, disp_mode):
     from dolfin import Constant
     from utils import ReissnerMindlinModel, SolidDomain
     from coupling.utils.coupling_transfer import CouplingTransfer
-    s = yaml.safe_load((ROOT / "config" / "solid_params.yaml").read_text())
-    c = yaml.safe_load((ROOT / "config" / "coupling_params.yaml").read_text())
+    # Same config directory as the manufactured target (cfg['config_dir']).
+    cdir = config_dir_of(cfg)
+    s = yaml.safe_load((cdir / "solid_params.yaml").read_text())
+    c = yaml.safe_load((cdir / "coupling_params.yaml").read_text())
     dom = SolidDomain(span=s["span"], root_chord=s["root_chord"], tip_chord=s["tip_chord"],
                       thickness_ratio=s["thickness_ratio"], leading_edge_sweep=s.get("leading_edge_sweep", 0.0),
                       nx=max(4, n // 2), ny=2 * n, n_span_comm=n, span_sampling_mode="midpoint")
     model = ReissnerMindlinModel(domain=dom, E=s["E"], nu=s["nu"], rho_s=s["rho_s"], eta_m=s["eta_m"],
                                  eta_k=s["eta_k"], kappa_shear=s["kappa_shear"], dt=Constant(1e-3),
                                  alpha_m=0.5, alpha_f=0.5)
-    fl = yaml.safe_load((ROOT / "config" / "fluid_params.yaml").read_text())
+    fl = yaml.safe_load((cdir / "fluid_params.yaml").read_text())
     tr = CouplingTransfer(domain=dom, model=model, eta_span_comm=dom.eta_span_comm,
                           eta_cp=float(fl.get("eta_cp", 0.75)),
                           eta_force=float(fl.get("eta_force", fl.get("eta_bv", 0.25))),
@@ -97,7 +106,7 @@ def force_study(cfg, out: Path) -> dict:
                 return float(np.sqrt(assemble(inner(f, f) * dx(domain=dom.mesh))))
             uh, wh, th = split(u_h); uc, wc, tc = split(u_c)
             total_h = np.asarray(nodal).sum(axis=0); total_c = Fstar.sum(axis=0)
-            rows.append({"n_span": n, "h": T.span / n,
+            rows.append({"n_span": n, "h": T.span / n, "rbf_radius_used": tr.rbf_radius if fmode == "rbf" else float("nan"),
                          "e_response_w": nrm(wh - wc) / nrm(wc), "e_response_theta": nrm(th - tc) / nrm(tc),
                          "e_response_u": nrm(uh - uc) / nrm(uc),
                          "resultant_rel_error": float(np.linalg.norm(total_h - total_c) / np.linalg.norm(total_c)),
@@ -108,6 +117,7 @@ def force_study(cfg, out: Path) -> dict:
         ver = {k: verdict(h, v, 2.0) for k, v in cols.items()}
         write_table(out / f"transfer_force_{mode}.csv", "h_panel", h, cols,
                     extra={"n_span": [r["n_span"] for r in rows],
+                           "rbf_radius_used": [f"{r['rbf_radius_used']:.4g}" for r in rows],
                            "resultant_rel_error": [f"{r['resultant_rel_error']:.3e}" for r in rows]})
         plot_convergence(out / f"transfer_force_{mode}", h, cols, 2.0, "panel width b/n_span [m]",
                          f"Force transfer [{mode}] vs continuum {load_mode} load (plate response)")
@@ -144,7 +154,7 @@ def displacement_study(cfg, out: Path) -> dict:
             fixed = list(tr.interface_dofs)
             def rel(a, b):
                 return float(np.linalg.norm(a - b) / np.linalg.norm(b))
-            rows.append({"n_span": n, "h": T.span / n, "e_le": rel(u_le, ex_le), "e_te": rel(u_te, ex_te),
+            rows.append({"n_span": n, "h": T.span / n, "rbf_radius_used": tr.rbf_radius, "e_le": rel(u_le, ex_le), "e_te": rel(u_te, ex_te),
                          "e_le_legacy_dofmap": rel(le_f, ex_le), "e_te_legacy_dofmap": rel(te_f, ex_te),
                          "dofmap_mismatches": int(np.sum(np.any(np.column_stack(fixed) != np.column_stack(
                              [dux[tr.interface_node_ids], duy[tr.interface_node_ids], dw[tr.interface_node_ids]]), axis=1)))})
@@ -156,9 +166,10 @@ def displacement_study(cfg, out: Path) -> dict:
         ver = {k: verdict(h, v, 2.0) for k, v in cols.items()}
         write_table(out / f"transfer_displacement_{mode}.csv", "h_panel", h, cols,
                     extra={"n_span": [r["n_span"] for r in rows],
+                           **({} if mode == "crm" else {"rbf_radius_used": [f"{r['rbf_radius_used']:.4g}" for r in rows]}),
                            **({"dofmap_mismatches": [r["dofmap_mismatches"] for r in rows]} if mode == "crm" else {})})
         plot_convergence(out / f"transfer_displacement_{mode}", h, cols, 2.0, "panel width b/n_span [m]",
-                         f"Displacement transfer [{mode}]: LE/TE station error" + (" (production vs legacy DOF map)" if mode == "crm" else " (fixed rbf_radius)"))
+                         f"Displacement transfer [{mode}]: LE/TE station error" + (" (production vs legacy DOF map)" if mode == "crm" else " (Wendland C2 + linear interpolant, r = max(rbf_radius, 3h))"))
         print_table(f"displacement transfer [{mode}]", "h", h, cols, ver)
         res[mode] = {"rows": rows, "verdicts": ver}
     return res

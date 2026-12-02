@@ -1,0 +1,42 @@
+\begin{table*}[t]
+\centering
+\small
+\caption{Coupled FSI MMS at $t_c = t_f - \Delta t_0$ (relative errors; observed order against the next-coarser level in parentheses; expected 1, and 2 at $t = 0$). \emph{bc without surface velocity} is a negative control that must not converge.}
+\label{tab:mms_coupled}
+\resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{%
+\begin{tabular}{lllllllllllllll}
+\toprule
+ & $r$ & $N_{span}$ & $\Delta t$ [s] & $\Gamma$ ($t=0$) & $\Gamma$ & $F$ & CP geom. & LE/TE geom. & $w$ & $\theta_y$ & $u$ & $u_\omega$ at CP & grid $u_\omega$ & grid $\omega$ \\
+\midrule
+two way & 1 & 8 & 0.003 & $2.52\times10^{-2}$ (--) & $2.53\times10^{-2}$ (--) & $4.05\times10^{-2}$ (--) & $4.55\times10^{-3}$ (--) & $1.44\times10^{-2}$ (--) & $1.11\times10^{-3}$ (--) & $4.33\times10^{-4}$ (--) & $2.06\times10^{-3}$ (--) & $3.49\times10^{-2}$ (--) & $5.57\times10^{-1}$ (--) & $7.01\times10^{-1}$ (--) \\
+ & 2 & 16 & 0.0015 & $5.10\times10^{-3}$ (2.31) & $5.12\times10^{-3}$ (2.31) & $8.88\times10^{-3}$ (2.19) & $8.88\times10^{-4}$ (2.36) & $3.27\times10^{-3}$ (2.14) & $4.86\times10^{-4}$ (1.19) & $8.15\times10^{-5}$ (2.41) & $4.62\times10^{-4}$ (2.16) & $2.09\times10^{-2}$ (0.74) & $3.67\times10^{-1}$ (0.60) & $4.92\times10^{-1}$ (0.51) \\
+ & 4 & 32 & 0.00075 & $1.02\times10^{-3}$ (2.33) & $1.03\times10^{-3}$ (2.31) & $1.96\times10^{-3}$ (2.18) & $2.90\times10^{-4}$ (1.61) & $8.11\times10^{-4}$ (2.01) & $1.55\times10^{-4}$ (1.65) & $1.99\times10^{-5}$ (2.03) & $6.95\times10^{-5}$ (2.73) & $1.08\times10^{-2}$ (0.94) & $2.17\times10^{-1}$ (0.76) & $3.06\times10^{-1}$ (0.68) \\
+ & LS order &  &  & 2.32 & 2.31 & 2.18 & 1.99 & 2.07 & 1.42 & 2.22 & 2.45 & 0.84 & 0.68 & 0.60 \\
+\bottomrule
+\end{tabular}}
+\par\medskip
+\resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{%
+\begin{tabular}{lllllllllllllll}
+\toprule
+ & $r$ & $N_{span}$ & $\Delta t$ [s] & $\Gamma$ ($t=0$) & $\Gamma$ & $F$ & CP geom. & LE/TE geom. & $w$ & $\theta_y$ & $u$ & $u_\omega$ at CP & grid $u_\omega$ & grid $\omega$ \\
+\midrule
+prescribed structure & 1 & 8 & 0.003 & $2.52\times10^{-2}$ (--) & $2.53\times10^{-2}$ (--) & $4.05\times10^{-2}$ (--) & $4.28\times10^{-3}$ (--) & $1.41\times10^{-2}$ (--) & $1.02\times10^{-4}$ (--) & $8.94\times10^{-7}$ (--) & $1.02\times10^{-4}$ (--) & $3.49\times10^{-2}$ (--) & $5.57\times10^{-1}$ (--) & $7.01\times10^{-1}$ (--) \\
+ & 2 & 16 & 0.0015 & $5.10\times10^{-3}$ (2.31) & $5.14\times10^{-3}$ (2.30) & $8.89\times10^{-3}$ (2.19) & $1.08\times10^{-3}$ (1.99) & $3.43\times10^{-3}$ (2.04) & $1.35\times10^{-5}$ (2.92) & $1.22\times10^{-7}$ (2.87) & $1.35\times10^{-5}$ (2.92) & $2.08\times10^{-2}$ (0.74) & $3.67\times10^{-1}$ (0.60) & $4.92\times10^{-1}$ (0.51) \\
+ & 4 & 32 & 0.00075 & $1.02\times10^{-3}$ (2.33) & $1.03\times10^{-3}$ (2.31) & $1.97\times10^{-3}$ (2.18) & $2.71\times10^{-4}$ (2.00) & $8.39\times10^{-4}$ (2.03) & $1.73\times10^{-6}$ (2.96) & $1.57\times10^{-8}$ (2.96) & $1.73\times10^{-6}$ (2.96) & $1.08\times10^{-2}$ (0.94) & $2.17\times10^{-1}$ (0.76) & $3.06\times10^{-1}$ (0.68) \\
+ & LS order &  &  & 2.32 & 2.31 & 2.18 & 1.99 & 2.04 & 2.94 & 2.91 & 2.94 & 0.84 & 0.68 & 0.60 \\
+\bottomrule
+\end{tabular}}
+\par\medskip
+\resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{%
+\begin{tabular}{lllllllllllllll}
+\toprule
+ & $r$ & $N_{span}$ & $\Delta t$ [s] & $\Gamma$ ($t=0$) & $\Gamma$ & $F$ & CP geom. & LE/TE geom. & $w$ & $\theta_y$ & $u$ & $u_\omega$ at CP & grid $u_\omega$ & grid $\omega$ \\
+\midrule
+bc without surface velocity & 1 & 8 & 0.003 & $2.52\times10^{-2}$ (--) & $2.74\times10^{-2}$ (--) & $4.18\times10^{-2}$ (--) & $8.50\times10^{-3}$ (--) & $1.65\times10^{-2}$ (--) & $1.41\times10^{-2}$ (--) & $1.84\times10^{-3}$ (--) & $1.83\times10^{-3}$ (--) & $3.45\times10^{-2}$ (--) & $5.57\times10^{-1}$ (--) & $7.01\times10^{-1}$ (--) \\
+ & 2 & 16 & 0.0015 & $5.10\times10^{-3}$ (2.31) & $1.19\times10^{-2}$ (1.20) & $1.40\times10^{-2}$ (1.57) & $9.89\times10^{-3}$ (-0.22) & $9.07\times10^{-3}$ (0.86) & $1.36\times10^{-2}$ (0.05) & $1.63\times10^{-3}$ (0.18) & $6.61\times10^{-4}$ (1.47) & $2.05\times10^{-2}$ (0.75) & $3.67\times10^{-1}$ (0.60) & $4.92\times10^{-1}$ (0.51) \\
+ & 4 & 32 & 0.00075 & $1.02\times10^{-3}$ (2.33) & $1.06\times10^{-2}$ (0.17) & $1.08\times10^{-2}$ (0.38) & $9.76\times10^{-3}$ (0.02) & $8.60\times10^{-3}$ (0.08) & $1.30\times10^{-2}$ (0.07) & $1.52\times10^{-3}$ (0.10) & $9.48\times10^{-4}$ (-0.52) & $1.05\times10^{-2}$ (0.97) & $2.17\times10^{-1}$ (0.76) & $3.06\times10^{-1}$ (0.68) \\
+ & LS order &  &  & 2.32 & 0.69 & 0.98 & -0.10 & 0.47 & 0.06 & 0.14 & 0.47 & 0.86 & 0.68 & 0.60 \\
+\bottomrule
+\end{tabular}}
+\par\medskip
+\end{table*}

@@ -7,8 +7,12 @@
     python verification/mms_2/run_mms.py coupled [--levels 1,2,4] [--variants two_way,prescribed_structure]
     python verification/mms_2/run_mms.py report
     python verification/mms_2/run_mms.py all
+    python verification/mms_2/run_mms.py structural --parts scalar --config studies/mms/mms_config.yaml
 
-Results go to verification/mms_2/results/<study>/ (CSV tables with observed
+`--config` selects the MMS config (default: verification/mms_2/mms_config.yaml).
+Its `config_dir` names the production configs that supply geometry and material
+(config/ here, studies/common/baseline for studies/mms) and its `output_dir`
+the results root.  Results go to <output_dir>/<study>/ (CSV tables with observed
 orders, PNG/PDF plots, JSON summaries); `report` writes results/MMS_REPORT.md.
 """
 
@@ -28,7 +32,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 
-from target import MMSTarget, load_config, write_json  # noqa: E402
+from target import MMSTarget, config_dir_of, load_config, write_json  # noqa: E402
 
 
 # ------------------------------------------------------------------ selftest
@@ -200,6 +204,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     cfg = load_config(a.config)
     results = Path(a.results) if a.results else (ROOT / cfg.get("output_dir", "verification/mms_2/results"))
+    print(f"MMS config: {Path(a.config).resolve()}\nproduction configs (geometry/material): {config_dir_of(cfg)}\n"
+          f"results: {results}")
     modes = ["selftest", "structural", "transfer", "vpm", "coupled", "report"] if a.mode == "all" else [a.mode]
     for m in modes:
         print(f"\n######## {m}")

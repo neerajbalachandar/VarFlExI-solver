@@ -1,0 +1,12 @@
+,value
+ring_support_to_plate_min_gap_m,0.051815582970270085
+ring_centre_y_over_b,0.6
+ring_support_to_tip_m,0.20000000000000007
+ring_over_LE_s,0.013384264500577966
+ring_over_TE_s,0.021414823200924745
+ring_centre_x_at_tc_minus_TE_m,0.08345885272715692
+ring_support_inside_box_at_tc,True
+box_margin_min_m,0.009701924187198452
+box_to_tip_m,0.14
+box_above_plate_m,0.06
+seed_lattice_min_z_m,0.0050000000000000044

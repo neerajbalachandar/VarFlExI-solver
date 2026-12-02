@@ -1,3 +1,5 @@
+> **Superseded in part (Nov 2026):** see `review/CORRECTIONS_REPORT.md`. Files referred to here under `scripts/`, `notebooks/`, `coupling.py`, `fluid/fluid_validation_span_heave_viscous.jl` and `solid/elastodynamics_reisner_span*.py` were moved into `studies/` or removed.
+
 # VarFlExI: what was implemented, what was wrong, and what was changed
 
 This document covers the fixes made after the audit in `review/AUDIT_FINDINGS.md`. Finding numbers (F1…F82) refer to that file. N1 and S1–S18 are new findings from the fix investigations: N1 is the shedding criterion, and S-numbers refer to the damping inventory (section 4). For each item it gives:

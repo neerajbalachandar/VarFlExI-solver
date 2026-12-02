@@ -4,7 +4,7 @@ from time import perf_counter
 from scipy.spatial import cKDTree
 
 from .common_refinement_mesh import CommonRefinementMesh
-from .rbf_transfer import RBFTransfer
+from .rbf_transfer import RBFInterpolation, RBFTransfer, ShepardFilter
 
 
 class CouplingTransfer:
@@ -21,6 +21,7 @@ class CouplingTransfer:
         displacement_transfer_mode="rbf",
         crm_moment_conservative=True,
         rbf_radius=0.08,
+        crm_mixed_moment_constraint=False,
         rbf_neighbors=24,
         max_abs_force_component=None,
         edge_eval_xi_eps=1.0e-6,
@@ -46,6 +47,12 @@ class CouplingTransfer:
         self.crm_moment_conservative = (
             self.force_transfer_mode == "crm" and bool(crm_moment_conservative)
         )
+        # Opt-in 4th MC-CRM equality (zero mixed moment about the force point,
+        # THEORY.md Theorem 2 / A3). Default off: production MC-CRM unchanged.
+        self.crm_mixed_moment_constraint = bool(crm_mixed_moment_constraint)
+        if self.crm_mixed_moment_constraint and not self.crm_moment_conservative:
+            raise ValueError("crm_mixed_moment_constraint requires force_transfer_mode=crm "
+                             "and crm_moment_conservative=true")
         self.eta_span_comm = np.asarray(eta_span_comm, dtype=float).reshape(-1)
         self.eta_cp = float(eta_cp)
         self.eta_cp_comm = np.array([self.eta_cp], dtype=float)
@@ -55,8 +62,15 @@ class CouplingTransfer:
         # enforced (audit F4). None keeps the legacy control-point location.
         self.eta_force = self.eta_cp if eta_force is None else float(eta_force)
         self.eta_force_comm = np.array([self.eta_force], dtype=float)
+        # Requested RBF support radius; ``self.rbf_radius`` becomes the radius
+        # actually used once an RBF operator is built (it is enlarged to at
+        # least 3x the structural node spacing, see RBFInterpolation).
+        self.rbf_radius_requested = float(rbf_radius)
         self.rbf_radius = float(rbf_radius)
+        # Unused since the F15 fix (the RBF is a true interpolant over all
+        # interface nodes within the support radius); kept for config compatibility.
         self.rbf_neighbors = int(rbf_neighbors)
+        self._rbf_interp = None
         self.max_abs_force_component = (
             None if max_abs_force_component is None else float(max_abs_force_component)
         )
@@ -85,10 +99,13 @@ class CouplingTransfer:
         self.le_targets = self.domain.build_spanwise_targets(self.eta_span_comm, 0.0, xi_eps=0.0)
         self.te_targets = self.domain.build_spanwise_targets(self.eta_span_comm, 1.0, xi_eps=0.0)
 
-        # Geometry transfer is intentionally separate from force transfer:
-        # structural field evaluation near the physical LE/TE forms the common
-        # displacement space, then an RBF map targets the aerodynamic LE/TE
-        # geometry space used by FLOWUnsteady.
+        # Geometry transfer is intentionally separate from force transfer (it is
+        # NOT the transpose of the load operator): the structural interface
+        # displacements are mapped to the aerodynamic LE/TE stations either by
+        # a 1-D common-refinement average along the edge lines (crm) or by RBF
+        # interpolation of the nodal values (rbf). Interface work conservation
+        # of this pairing is analysed in studies/work_conservation/THEORY.md.
+        # (geometry_common_*_targets are the legacy near-edge sampling points.)
         self.geometry_common_le_targets = self.domain.build_spanwise_targets(
             self.eta_span_comm, 0.0, xi_eps=self.edge_eval_xi_eps
         )
@@ -102,6 +119,7 @@ class CouplingTransfer:
         self.crm_backend = CommonRefinementMesh(self.domain, self.eta_span_comm)
         self.geometry_nbr_ids = None
         self.geometry_nbr_w = None
+        self.geometry_rbf_H = None
         self.geometry_crm_le = None
         self.geometry_crm_te = None
         self.geometry_crm_le_lengths = None
@@ -110,23 +128,26 @@ class CouplingTransfer:
         self.geometry_crm_setup_time = 0.0
         t_geometry_setup = perf_counter()
         if self.displacement_transfer_mode == "rbf":
-            self.geometry_nbr_ids, self.geometry_nbr_w = RBFTransfer.build_local_rbf_map(
-                self.geometry_aero_targets[:, :2],
-                self.geometry_common_targets[:, :2],
-                self.rbf_radius,
-                n_neighbors=self.rbf_neighbors,
+            # True RBF interpolation (Wendland C2 + linear polynomial) of the
+            # interface nodal displacements, evaluated at the aerodynamic LE/TE
+            # stations (audit F15: this used to be a Shepard filter between
+            # two nearly coincident LE/TE point sets).
+            self.geometry_rbf_H = self.rbf_interpolation().evaluation_matrix(
+                self.geometry_aero_targets[:, :2]
             )
             self.geometry_rbf_setup_time = perf_counter() - t_geometry_setup
         else:
+            # The 1-D CRM integrates the CG1 field along the physical LE/TE
+            # (the mesh boundary) exactly: no inward offset is needed for an
+            # integral (edge_eval_xi_eps only concerns point evaluation of the
+            # P2 field, the legacy geometry_common_* targets). The former
+            # offset of 1e-6 c showed up as a 1.6e-7 rigid-rotation work defect.
+            # Coverage of every segment is checked inside the builder.
             self.geometry_crm_le, self.geometry_crm_le_lengths = (
-                self.crm_backend.build_edge_common_refinement_operator(
-                    0.0, xi_eps=self.edge_eval_xi_eps
-                )
+                self.crm_backend.build_edge_common_refinement_operator(0.0, xi_eps=0.0)
             )
             self.geometry_crm_te, self.geometry_crm_te_lengths = (
-                self.crm_backend.build_edge_common_refinement_operator(
-                    1.0, xi_eps=self.edge_eval_xi_eps
-                )
+                self.crm_backend.build_edge_common_refinement_operator(1.0, xi_eps=0.0)
             )
             self.geometry_crm_setup_time = perf_counter() - t_geometry_setup
 
@@ -155,23 +176,37 @@ class CouplingTransfer:
                         self.crm_panel_areas,
                         self.force_targets[:, :2],
                         self.crm_backend.force_dof_coords,
+                        mixed_moment_constraint=self.crm_mixed_moment_constraint,
                     )
                 )
             self.crm_setup_time = perf_counter() - t_setup
         else:
             t_setup = perf_counter()
+            # Conservative RBF: nodal loads = H^T F with H the RBF interpolation
+            # from the interface nodes to the force points (audit F15).
             self.rbf_backend = RBFTransfer(
                 self.force_targets[:, :2],
                 self.interface_coords,
                 self.rbf_radius,
                 n_neighbors=self.rbf_neighbors,
                 A_diag=self.A_diag,
+                interpolation=self.rbf_interpolation(),
             )
             self.nbr_ids = self.rbf_backend.nbr_ids
             self.nbr_w = self.rbf_backend.nbr_w
             self.S_lumped = self.rbf_backend.S_lumped
             self.rbf_setup_time = perf_counter() - t_setup
         self._unsteady_transfer = None
+
+    def rbf_interpolation(self):
+        """Shared RBF interpolation over the interface nodes (one factorisation)."""
+        if self._rbf_interp is None:
+            self._rbf_interp = RBFInterpolation(self.interface_coords[:, :2], self.rbf_radius_requested)
+            self.rbf_radius = self._rbf_interp.radius
+            if self.rbf_radius > self.rbf_radius_requested:
+                print(f"RBF transfer: support radius enlarged from {self.rbf_radius_requested:.4g} m to "
+                      f"{self.rbf_radius:.4g} m (3x node spacing {self._rbf_interp.node_spacing:.4g} m)")
+        return self._rbf_interp
 
     def _build_interface_dofs(self):
         V = self.model.V
@@ -425,12 +460,14 @@ class CouplingTransfer:
                 if self.crm_moment_conservative:
                     C, _ = self.crm_backend.build_moment_constrained_operator(
                         C, self.crm_panel_areas, self.unsteady_force_targets[:, :2],
-                        self.crm_backend.force_dof_coords)
+                        self.crm_backend.force_dof_coords,
+                        mixed_moment_constraint=self.crm_mixed_moment_constraint)
                 self._unsteady_transfer = ("crm", C)
             else:
                 self._unsteady_transfer = ("rbf", RBFTransfer(
                     self.unsteady_force_targets[:, :2], self.interface_coords, self.rbf_radius,
-                    n_neighbors=self.rbf_neighbors, A_diag=self.A_diag))
+                    n_neighbors=self.rbf_neighbors, A_diag=self.A_diag,
+                    interpolation=self.rbf_interpolation()))
         kind, op = self._unsteady_transfer
         if kind == "crm":
             return self.crm_backend.panel_loads_to_solid_nodal_forces(forces, op, self.crm_panel_areas)
@@ -458,15 +495,11 @@ class CouplingTransfer:
             u_aero_geometry = np.vstack((u_le, u_te))
             return u_le, u_te, u_common, u_aero_geometry
 
-        u_common = self.sample_vector_field_at_targets(
-            u_fun,
-            self.geometry_common_targets,
-            fallback_tree=fallback_tree,
-            fallback_vals=fallback_vals,
-        )
-        u_aero_geometry = self.apply_rbf_interpolation(
-            u_common, self.geometry_nbr_ids, self.geometry_nbr_w
-        )
+        if fallback_vals is None:
+            u_common = self.sample_vector_field_at_targets(u_fun, self.interface_coords)
+        else:
+            u_common = np.asarray(fallback_vals, dtype=float).reshape(-1, 3)
+        u_aero_geometry = self.geometry_rbf_H @ u_common
         n_span = len(self.eta_span_comm)
         u_le = u_aero_geometry[:n_span, :]
         u_te = u_aero_geometry[n_span:, :]
@@ -485,7 +518,7 @@ class CouplingTransfer:
             return self.nodal_displacements_to_panel_average(
                 nodal_displacements, self.crm_transfer_matrix, self.crm_panel_areas
             )
-        return self.apply_rbf_interpolation(nodal_displacements, self.nbr_ids, self.nbr_w)
+        return self.rbf_backend.interpolate(nodal_displacements)
 
     def incremental_work_metrics(
         self, delta_nodal_displacements, aero_forces, nodal_forces, epsilon_reg=1.0e-16
@@ -707,19 +740,8 @@ class CouplingTransfer:
         return u_proj, seg_cur_len, seg_ref_len
 
     def build_local_rbf_map(self, fluid_points, solid_points, radius, n_neighbors=24):
-        return RBFTransfer.build_local_rbf_map(fluid_points, solid_points, radius, n_neighbors=n_neighbors)
-
-    @staticmethod
-    def map_forces_to_solid(f_fluid, n_solid_nodes, nbr_ids, nbr_w):
-        return RBFTransfer.map_forces_to_solid(f_fluid, n_solid_nodes, nbr_ids, nbr_w)
-
-    @staticmethod
-    def compute_S_lumped(n_solid_nodes, nbr_ids, nbr_w, A_diag):
-        return RBFTransfer.compute_S_lumped(n_solid_nodes, nbr_ids, nbr_w, A_diag)
-
-    @classmethod
-    def apply_Tf_operator(cls, Fa, n_solid_nodes, nbr_ids, nbr_w, A_diag, S_lumped):
-        return RBFTransfer.apply_Tf_operator(Fa, n_solid_nodes, nbr_ids, nbr_w, A_diag, S_lumped)
+        """Legacy (pre-F15) Shepard weights; not used by the transfer."""
+        return ShepardFilter.build_local_rbf_map(fluid_points, solid_points, radius, n_neighbors=n_neighbors)
 
     def add_nodal_forces_to_rhs_plate(self, rhs_vec, nodal_forces, *_legacy_dof_args):
         """Add interface nodal forces (n_iface x 3) to the global load vector.

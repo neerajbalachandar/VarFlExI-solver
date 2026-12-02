@@ -99,6 +99,10 @@ struct WakeConfig
 
     viscous_scheme::String
 
+    # CoreSpreading reset ratio sigma_max/sigma_0 (flat key core_spreading_beta;
+    # default the VARFLEXI_CORE_SPREADING_BETA environment variable, else 1.0).
+    core_spreading_beta::Float64
+
 end
 
 struct CouplingConfig

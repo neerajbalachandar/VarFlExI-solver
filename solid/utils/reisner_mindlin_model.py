@@ -1,7 +1,6 @@
 from dolfin import *
 import numpy as np
 
-# from FINAL.solid.elastodynamics_reisner_span_for_validation import left
 
 from .generalized_alpha import GeneralizedAlphaIntegrator
 
@@ -32,6 +31,8 @@ class ReissnerMindlinModel:
         geometric_nonlinearity=True,
         include_quadratic_inplane_strain=True,
         quadrature_degree=None,
+        added_mass_factor=0.0,
+        added_mass_fluid_density=0.0,
     ):
         self.domain = domain
         self.E = float(E)
@@ -56,6 +57,13 @@ class ReissnerMindlinModel:
         self.gamma = self.integrator.gamma
         self.beta = self.integrator.beta
         self.I2 = Identity(2)
+        # Implicit non-circulatory (added) mass of the surrounding fluid, see
+        # added_mass_form. 0 (the default) leaves the residual unchanged.
+        self.added_mass_factor = float(added_mass_factor)
+        self.added_mass_fluid_density = float(added_mass_fluid_density)
+        if self.added_mass_factor < 0.0 or self.added_mass_fluid_density < 0.0:
+            raise ValueError("added_mass_factor and added_mass_fluid_density must be nonnegative")
+        self.added_mass_enabled = self.added_mass_factor != 0.0 and self.added_mass_fluid_density != 0.0
 
         self._build_spaces()
         self._build_state()
@@ -194,6 +202,37 @@ class ReissnerMindlinModel:
             theta_t, theta_x
         ) * self.dx
 
+    def added_mass_density(self):
+        """Chordwise 2-D flat-plate heave added mass per unit area (kg/m^2).
+
+        mu(x, y) = factor * rho_f * c(y) * 2 sqrt(xi (1 - xi)),
+        xi = (x - x_le(y)) / c(y); its chordwise integral is
+        factor * rho_f * pi c^2 / 4, the non-circulatory heave mass of a flat
+        plate per unit span (strip theory). Its pitch inertia is twice the 2-D
+        value, which is acceptable for a spanwise-bending plate with small
+        twist (review/changes_validation.md sec. 6.4).
+        """
+        d = self.domain
+        xs = SpatialCoordinate(d.mesh)
+        c_y = Constant(d.root_chord) + Constant(d.tip_chord - d.root_chord) * xs[1] / Constant(d.span)
+        xle_y = Constant(d.leading_edge_sweep) * xs[1] / Constant(d.span)
+        xi = (xs[0] - xle_y) / c_y
+        xi_prod = xi * (1.0 - xi)
+        return (Constant(self.added_mass_factor * self.added_mass_fluid_density) * c_y * 2.0
+                * sqrt(conditional(gt(xi_prod, 0.0), xi_prod, 0.0)))
+
+    def added_mass_form(self, q_trial, q_test):
+        """Fluid added-mass form (transverse w only): int mu w_a w_t dA (degree-8 quadrature)."""
+        _, w_a, _ = q_trial if isinstance(q_trial, tuple) else split(q_trial)
+        _, w_t, _ = q_test if isinstance(q_test, tuple) else split(q_test)
+        dx_added = dx(domain=self.domain.mesh, metadata={"quadrature_degree": 8})
+        return self.added_mass_density() * w_a * w_t * dx_added
+
+    def added_mass_per_span(self):
+        """FE integral of the added-mass density divided by the span (kg/m)."""
+        dx_added = dx(domain=self.domain.mesh, metadata={"quadrature_degree": 8})
+        return float(assemble(self.added_mass_density() * dx_added)) / self.domain.span
+
     def stiffness_form(self, q_trial, q_test):
         """Linear elastic bilinear form and Rayleigh reference stiffness."""
         if isinstance(q_trial, tuple):
@@ -329,6 +368,13 @@ class ReissnerMindlinModel:
             # the existing generalized-alpha displacement interpolation.
             + self.internal_work(q_alpha, self.q_test)
         )
+        if self.added_mass_enabled:
+            # Implicit added mass at the same generalized-alpha acceleration
+            # stage a_(n+1-alpha_m) as the structural inertia; it is not part of
+            # damping_form, so Rayleigh damping stays on the structural mass.
+            # Carried implicitly because as an explicit fluid load it makes the
+            # staggered coupling unstable when m_added >> m_plate.
+            self.residual = self.residual + self.added_mass_form(a_alpha, self.q_test)
         # Differentiating the complete residual includes all material and
         # geometric tangent terms from both quadratic membrane contributions.
         self.jacobian = derivative(self.residual, self.q, self.dq_trial)
@@ -379,6 +425,12 @@ class ReissnerMindlinModel:
 
     def compute_kinetic_energy(self):
         return 0.5 * assemble(self.mass_form(self.v_old, self.v_old))
+
+    def compute_added_mass_kinetic_energy(self):
+        """Kinetic energy of the entrained fluid, 1/2 int mu w_dot^2 dA (0 when off)."""
+        if not self.added_mass_enabled:
+            return 0.0
+        return 0.5 * assemble(self.added_mass_form(self.v_old, self.v_old))
 
     def compute_damping_increment(self, dt_value):
         return float(dt_value) * assemble(self.damping_form(self.v_old, self.v_old))

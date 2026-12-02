@@ -284,7 +284,128 @@ class StructuralSolver:
                 am, af = cfg_am, cfg_af
         return am, af
 
+    def _read_validation_keys(self):
+        """Heathcote-type validation keys (all off by default; flat solid_params keys).
+
+        root_heave_amplitude (m, 0 = off), root_heave_frequency_hz,
+        root_heave_ramp_periods: prescribed root heave of paper Eq. (50),
+            w_root(t) = A sin^2(pi t / (2 T_r)) cos(omega t) for t < T_r, A cos(omega t) after,
+            T_r = root_heave_ramp_periods / f.
+        added_mass_factor (0 = off), added_mass_fluid_density (kg/m^3; default the
+            fluid rho): implicit 2-D strip added mass, see ReissnerMindlinModel.added_mass_form.
+        """
+        sc = self.solid_config
+        self.root_heave_amplitude = float(cfg_get(sc, "root_heave_amplitude", default=0.0) or 0.0)
+        self.root_heave_frequency_hz = float(cfg_get(sc, "root_heave_frequency_hz", default=0.0) or 0.0)
+        self.root_heave_ramp_periods = float(cfg_get(sc, "root_heave_ramp_periods", default=0.0) or 0.0)
+        self.root_heave_enabled = self.root_heave_amplitude != 0.0
+        if self.root_heave_enabled:
+            if not self.root_heave_frequency_hz > 0.0:
+                raise ValueError("root_heave_amplitude != 0 needs root_heave_frequency_hz > 0")
+            if not self.root_heave_ramp_periods > 0.0:
+                # Eq. (50) always ramps; without a ramp the root would start at
+                # w = A while the undeformed initial geometry is sent to the fluid.
+                raise ValueError("root_heave_ramp_periods must be > 0 when the root heave is on")
+        self.added_mass_factor = float(cfg_get(sc, "added_mass_factor", default=0.0) or 0.0)
+        rho_f = cfg_get(sc, "added_mass_fluid_density", default=None)
+        if rho_f is None:
+            rho_f = cfg_get(self.fluid_config, "rho", default=0.0)
+        self.added_mass_fluid_density = float(rho_f)
+        # Extra state-history columns (root probe, prescribed heave, added-mass
+        # energy) are written only when a validation feature is on, so the
+        # outputs of every other run are unchanged.
+        self.validation_outputs = self.root_heave_enabled or self.added_mass_factor != 0.0
+
+    def root_heave(self, t, order=0):
+        """Prescribed root heave of Eq. (50) and its first two time derivatives."""
+        A = self.root_heave_amplitude
+        w = 2.0 * math.pi * self.root_heave_frequency_hz
+        Tr = self.root_heave_ramp_periods / self.root_heave_frequency_hz
+        if t < Tr:
+            k = math.pi / Tr
+            s0 = 0.5 * (1.0 - math.cos(k * t))      # sin^2(pi t / (2 Tr))
+            s1 = 0.5 * k * math.sin(k * t)
+            s2 = 0.5 * k * k * math.cos(k * t)
+        else:
+            s0, s1, s2 = 1.0, 0.0, 0.0
+        c, sn = math.cos(w * t), math.sin(w * t)
+        if order == 0:
+            return A * s0 * c
+        if order == 1:
+            return A * (s1 * c - w * s0 * sn)
+        return A * (s2 * c - 2.0 * w * s1 * sn - w * w * s0 * c)
+
+    def _setup_root_heave(self):
+        """Time-dependent Dirichlet condition w = w_root(t) on the clamped root edge.
+
+        The other root DOFs stay clamped (model.bcs). The Newton increments use
+        the homogeneous model.bcs, so the prescribed value set in q before the
+        solve is kept. It is imposed at t_(n+1), the time level of the state the
+        step produces (audit F55). Velocity and acceleration of the prescribed
+        DOFs follow from the same Newmark update as every other DOF
+        (update_fields), i.e. the discrete scheme is generalized-alpha applied to
+        the constrained system; the initial v_0, a_0 of the root DOFs are the
+        exact derivatives of Eq. (50) at t = 0.
+        """
+        self.root_heave_bc = None
+        if not self.root_heave_enabled:
+            return
+        root = CompiledSubDomain("near(x[1], 0.0) && on_boundary")
+        self.root_heave_value = Constant(0.0)
+        self.root_heave_bc = DirichletBC(self.model.V.sub(1), self.root_heave_value, root)
+        for field, order in ((self.model.q_old, 0), (self.model.v_old, 1), (self.model.a_old, 2)):
+            self.root_heave_value.assign(self.root_heave(0.0, order))
+            self.root_heave_bc.apply(field.vector())
+        self.model.q.assign(self.model.q_old)
+        f = self.root_heave_frequency_hz
+        print(f"Root heave (Eq. 50): A={self.root_heave_amplitude:.6g} m, f={f:.6g} Hz, "
+              f"T_ramp={self.root_heave_ramp_periods:g} periods = {self.root_heave_ramp_periods / f:.6g} s, "
+              f"omega*dt={math.degrees(2.0 * math.pi * f * self.dt_value):.4g} deg")
+
+    def _impose_root_heave(self, t_new):
+        if self.root_heave_bc is None:
+            return
+        self.root_heave_value.assign(self.root_heave(float(t_new), 0))
+        self.root_heave_bc.apply(self.model.q.vector())
+
+    def _write_validation_setup(self):
+        """Added-mass check and beam frequency estimates (solid_validation_setup.json)."""
+        if not self.validation_outputs:
+            return
+        d = self.domain
+        h = float(d.plate_thickness)
+        E, nu, rho_s = float(self.model.E), float(self.model.nu), float(self.model.rho_s)
+        c = 0.5 * (d.root_chord + d.tip_chord)
+        D = E * h ** 3 / (12.0 * (1.0 - nu ** 2))
+        m_s = rho_s * h * c
+        m_a_exact = self.added_mass_factor * self.added_mass_fluid_density * math.pi * c ** 2 / 4.0
+        m_a_fe = self.model.added_mass_per_span() if self.model.added_mass_enabled else 0.0
+        beta1 = 1.8751040687
+        f_vac = beta1 ** 2 / (2.0 * math.pi) * math.sqrt(D * c / (m_s * d.span ** 4))
+        f_wet = f_vac / math.sqrt(1.0 + m_a_exact / m_s)
+        info = {
+            "plate_thickness_m": h, "E_Pa": E, "nu": nu, "rho_s": rho_s,
+            "bending_stiffness_EI_Nm2": D * c, "plate_mass_per_span_kg_m": m_s,
+            "added_mass_factor": self.added_mass_factor,
+            "added_mass_fluid_density": self.added_mass_fluid_density,
+            "added_mass_per_span_exact_kg_m": m_a_exact,
+            "added_mass_per_span_fe_kg_m": m_a_fe,
+            "added_mass_relative_error": (m_a_fe - m_a_exact) / m_a_exact if m_a_exact else float("nan"),
+            "f1_vacuo_beam_estimate_hz": f_vac, "f1_wet_beam_estimate_hz": f_wet,
+            "root_heave_amplitude_m": self.root_heave_amplitude,
+            "root_heave_frequency_hz": self.root_heave_frequency_hz,
+            "root_heave_ramp_periods": self.root_heave_ramp_periods,
+            "root_heave_time_level": "t_(n+1)",
+            "root_probe_xy": list(self.root_probe_xy), "tip_probe_xy": [self.tip_x, self.tip_y],
+            "dt": self.dt_value, "n_steps": self.Nsteps,
+        }
+        print(f"Added mass: FE {m_a_fe:.6g} kg/m vs factor*rho*pi*c^2/4 = {m_a_exact:.6g} kg/m; "
+              f"plate {m_s:.4g} kg/m; beam f1 vacuo {f_vac:.4g} Hz, wet {f_wet:.4g} Hz")
+        with open(os.path.join(self.out_dir, "solid_validation_setup.json"), "w", encoding="utf-8") as fp:
+            json.dump(info, fp, indent=2)
+
     def _setup_model(self):
+        self._read_validation_keys()
         self.model = ReissnerMindlinModel(
             domain=self.domain,
             E=cfg_get(self.solid_config, "E"),
@@ -302,8 +423,11 @@ class StructuralSolver:
             include_quadratic_inplane_strain=cfg_get(
                 self.solid_config, "include_quadratic_inplane_strain", default=True
             ),
+            added_mass_factor=self.added_mass_factor,
+            added_mass_fluid_density=self.added_mass_fluid_density,
         )
         self.model.build_residual_forms()
+        self._setup_root_heave()
 
         self.newton_atol = float(
             cfg_get(
@@ -405,6 +529,11 @@ class StructuralSolver:
             crm_moment_conservative=cfg_get(
                 self.coupling_config, "crm_moment_conservative", default=True
             ),
+            # Opt-in 4th MC-CRM constraint (zero mixed second moment about the
+            # force point): makes twist work conservation second order on
+            # non-matching meshes (studies/work_conservation/THEORY.md).
+            crm_mixed_moment_constraint=bool(cfg_get(
+                self.coupling_config, "crm_mixed_moment_constraint", default=False)),
             rbf_radius=cfg_get(self.coupling_config, "rbf_radius", default=0.08),
             rbf_neighbors=cfg_get(self.coupling_config, "rbf_neighbors", default=24),
             max_abs_force_component=cfg_get(
@@ -441,8 +570,6 @@ class StructuralSolver:
         self.interface_node_ids = self.transfer.interface_node_ids
         self.interface_coords = self.transfer.interface_coords
         self.interface_tree = self.transfer.interface_tree
-        self.nbr_ids = self.transfer.nbr_ids
-        self.nbr_w = self.transfer.nbr_w
         self.A_diag = self.transfer.A_diag
         self.S_lumped = self.transfer.S_lumped
 
@@ -488,6 +615,11 @@ class StructuralSolver:
         self.q_pvd = File(self.q_pvd_path)
         self.sig_pvd = File(self.sig_pvd_path)
         self.mesh_pvd << self.domain.mesh
+        # Stride of the XDMF/PVD field files (they cost ~5-20 MB per step on
+        # study meshes). 1 keeps the previous behaviour.
+        self.field_output_every = int(cfg_get(self.solid_config, "field_output_every", default=1))
+        if self.field_output_every < 0:
+            raise ValueError("field_output_every must be >= 0 (0 = final state only)")
         self.geometry_consistency_path = os.path.join(
             self.out_dir,
             cfg_get(self.solid_config, "geometry_consistency_filename", default="cp_geometry_consistency.txt"),
@@ -509,7 +641,22 @@ class StructuralSolver:
             for field in ("u", "v", "w", "theta_x", "theta_y"):
                 for deriv in ("displacement", "velocity", "acceleration"):
                     state_header.append(f"{loc}_{field}_{deriv}")
+        if self.validation_outputs:
+            # Appended (existing columns keep their positions): root probe at the
+            # same chord station as the tip probe (Heathcote / legacy validation:
+            # x = x_le + 0.75 c, y = 0), the prescribed Eq. (50) heave, and the
+            # kinetic energy of the implicit added mass.
+            for field in ("u", "v", "w", "theta_x", "theta_y"):
+                for deriv in ("displacement", "velocity", "acceleration"):
+                    state_header.append(f"root_{field}_{deriv}")
+            state_header += ["root_heave_prescribed_m", "root_heave_prescribed_velocity_m_s",
+                             "root_heave_prescribed_acceleration_m_s2", "E_kin_added_mass_J"]
         self.state_history_writer.writerow(state_header)
+
+    def _write_fields_this_step(self, i_step):
+        n = self.field_output_every
+        last = i_step == self.Nsteps - 1
+        return last if n == 0 else ((i_step + 1) % n == 0 or last)
 
     def _setup_socket(self):
         print("Connecting solid to coupling server...")
@@ -549,6 +696,10 @@ class StructuralSolver:
         self.moment_transfer_relative_errors = np.full((self.Nsteps,), np.nan, dtype=float)
         self.force_transfer_residual_norms = np.full((self.Nsteps,), np.nan, dtype=float)
         self.moment_transfer_residual_norms = np.full((self.Nsteps,), np.nan, dtype=float)
+        # F46: moment residual components about the global origin and the
+        # pitching residual about the root quarter chord, normalised by |sum Fz| c_root.
+        self.moment_transfer_residual_vectors = np.full((self.Nsteps, 3), np.nan, dtype=float)
+        self.pitching_moment_relative_errors = np.full((self.Nsteps,), np.nan, dtype=float)
         self.cp_geometry_rms_errors = np.full((self.Nsteps,), np.nan, dtype=float)
         self.cp_geometry_max_errors = np.full((self.Nsteps,), np.nan, dtype=float)
         self.cp_geometry_relative_rms_errors = np.full((self.Nsteps,), np.nan, dtype=float)
@@ -570,6 +721,8 @@ class StructuralSolver:
         self.ext_force_vec_template.zero()
         self.tip_x = self.domain.x_leading_edge_at(self.span) + self.eta_cp * self.domain.chord_at(self.span)
         self.tip_y = self.span - 1.0e-8
+        self.root_probe_xy = (self.domain.x_leading_edge_at(0.0) + self.eta_cp * self.domain.chord_at(0.0), 0.0)
+        self._write_validation_setup()
         self.zero_payload = [[0.0, 0.0, 0.0] for _ in range(self.transfer.cp_targets.shape[0])]
         self.cp_reference_payload = self.transfer.cp_targets.tolist()
         self.le_reference_payload = self.transfer.le_targets.tolist()
@@ -792,6 +945,8 @@ class StructuralSolver:
             "midspan": (self.domain.x_leading_edge_at(0.5 * self.span) + 0.5 * self.domain.chord_at(0.5 * self.span), 0.5 * self.span),
             "leading_edge_midspan": (self.domain.x_leading_edge_at(0.5 * self.span), 0.5 * self.span),
         }
+        if self.validation_outputs:
+            points["root"] = self.root_probe_xy
         row = [int(step), float(time_s), *map(float, energies), float(strain_rms),
                float(strain_max), float(stress_max), self._newton_step_stats.get("iterations", 0),
                self._newton_step_stats.get("residual_norm", float("nan")),
@@ -808,6 +963,12 @@ class StructuralSolver:
                     values.append(np.full(5, np.nan))
             for component in range(5):
                 row.extend([float(values[0][component]), float(values[1][component]), float(values[2][component])])
+        if self.validation_outputs:
+            if self.root_heave_enabled:
+                row += [self.root_heave(float(time_s), k) for k in range(3)]
+            else:
+                row += [0.0, 0.0, 0.0]
+            row.append(float(self.model.compute_added_mass_kinetic_energy()))
         self.state_history_writer.writerow(row)
         self.state_history_fp.flush()
 
@@ -887,6 +1048,8 @@ class StructuralSolver:
             self.ext_force_prev = ext_force_vec.copy()
 
             solid_solve_start = perf_counter()
+            # Prescribed root heave at t_(n+1) (Eq. 50; no-op when off).
+            self._impose_root_heave(self.time[i_step + 1])
             if self.mms_target is not None and self.mms_variant == "prescribed_structure":
                 self._newton_step_stats = {"iterations": 0, "residual_norm": 0.0,
                                            "relative_residual": 0.0, "load_stages": 0}
@@ -945,6 +1108,15 @@ class StructuralSolver:
                 self.moment_transfer_residual_norms[i_step] = np.linalg.norm(moment_residual)
                 self.force_transfer_relative_errors[i_step] = force_rel_error
                 self.moment_transfer_relative_errors[i_step] = moment_rel_error
+                c_root = float(self.domain.chord_at(0.0))
+                p_qc = np.array([self.domain.x_leading_edge_at(0.0) + 0.25 * c_root, 0.0, 0.0])
+                r_m = np.asarray(moment_residual, dtype=float).reshape(3)
+                r_f = np.asarray(force_residual, dtype=float).reshape(3)
+                r_m_qc = r_m - np.cross(p_qc - self.moment_origin_m, r_f)
+                fz_total = abs(float(np.asarray(_force_fluid, dtype=float).reshape(3)[2]))
+                self.moment_transfer_residual_vectors[i_step] = r_m
+                self.pitching_moment_relative_errors[i_step] = (
+                    r_m_qc[1] / max(fz_total * c_root, self.epsilon_reg))
                 if i_step == 0 or (i_step + 1) % 20 == 0:
                     print(
                         f"Transfer audit step {i_step + 1}: "
@@ -972,6 +1144,22 @@ class StructuralSolver:
                 "force_transfer_mode": self.force_transfer_mode,
                 "displacement_transfer_mode": self.displacement_transfer_mode,
                 "crm_moment_conservative": self.transfer.crm_moment_conservative,
+                "crm_mixed_moment_constraint": self.transfer.crm_mixed_moment_constraint,
+                "crm_mixed_moment_fallback_panels": (
+                    self.transfer.crm_moment_operator_stats.get("mixed_moment_fallback_panels")
+                    if self.transfer.crm_moment_operator_stats is not None else None),
+                "crm_max_abs_mixed_second_moment_m2": (
+                    self.transfer.crm_moment_operator_stats.get("max_abs_mixed_second_moment_m2")
+                    if self.transfer.crm_moment_operator_stats is not None else None),
+                # F48: the minimum over positive weights hides clamping; report the fractions.
+                "crm_clamped_weight_fraction": (
+                    self.transfer.crm_moment_operator_stats.get("clamped_weight_fraction")
+                    if self.transfer.crm_moment_operator_stats is not None else None),
+                "crm_unloaded_node_fraction": (
+                    self.transfer.crm_moment_operator_stats.get("unloaded_node_fraction")
+                    if self.transfer.crm_moment_operator_stats is not None else None),
+                "moment_transfer_residual_vector": [float(v) for v in self.moment_transfer_residual_vectors[i_step]],
+                "pitching_moment_relative_error": float(self.pitching_moment_relative_errors[i_step]),
                 "eta_force": self.eta_force,
                 "crm_minimum_active_force_weight": (
                     self.transfer.crm_moment_operator_stats["minimum_active_weight"]
@@ -1019,13 +1207,17 @@ class StructuralSolver:
             # displacement, and rotations). Export only physical displacement
             # as a three-component vector so XDMF/ParaView cannot interpret
             # the mixed state as a displacement field.
-            plate_displacement = project(
-                self.model.displacement_3d(self.model.q), self.model.Vt
-            )
-            plate_displacement.rename("PlateDisplacement", "")
-            self.xdmf_file.write(plate_displacement, t)
-            self.q_pvd << (plate_displacement, t)
-            self.sig_pvd << (self.model.sig, t)
+            # field_output_every (flat solid key): 1 = every step (default),
+            # N = every N-th step and the last one, 0 = the final state only.
+            # The CSV diagnostics below are written every step regardless.
+            if self._write_fields_this_step(i_step):
+                plate_displacement = project(
+                    self.model.displacement_3d(self.model.q), self.model.Vt
+                )
+                plate_displacement.rename("PlateDisplacement", "")
+                self.xdmf_file.write(plate_displacement, t)
+                self.q_pvd << (plate_displacement, t)
+                self.sig_pvd << (self.model.sig, t)
             solid_io_time = perf_counter() - solid_io_start
             self.solid_io_times[i_step] = solid_io_time
 

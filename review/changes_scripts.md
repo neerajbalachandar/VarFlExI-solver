@@ -1,3 +1,5 @@
+> **Superseded in part (Nov 2026):** see `review/CORRECTIONS_REPORT.md`. Files referred to here under `scripts/`, `notebooks/`, `coupling.py`, `fluid/fluid_validation_span_heave_viscous.jl` and `solid/elastodynamics_reisner_span*.py` were moved into `studies/` or removed.
+
 # Changes to sweep, benchmark and analysis scripts
 
 Scope: `scripts/run_case.py`, `scripts/solver/*.py`, `scripts/validation/{stiffness,Re,Sr,ramp}.py`, `scripts/plot_coupling_diagnostics.py`, `notebooks/{convergence,fluidfid_analysis,discretization_analysis,nonlinear_analysis}.py`, `notebooks/time_complexity_analysis.ipynb`. Nothing was committed. No full solver run was launched.

@@ -20,6 +20,7 @@ force_transfer_mode: crm
 # Correct CRM panel weights so each panel force keeps its moment about its
 # point of application (the bound vortex, fluid eta_force = 1/4 chord).
 crm_moment_conservative: true
+crm_mixed_moment_constraint: false   # opt-in 4th MC-CRM constraint (zero mixed second moment); second-order twist work conservation on non-matching meshes, see studies/work_conservation/THEORY.md
 # Geometry/displacement transfer to aerodynamic LE/TE stations.
 displacement_transfer_mode: crm
 rbf_radius: 0.03

@@ -1,0 +1,155 @@
+# Time-complexity benchmark (paper Sec. 4.2 / 5.1, Table 6).
+# Run with benchmark.py (NOT run_study.py): it adds repeats, fixed threads,
+# memory sampling and the per-component aggregation.  Each case = baseline
+# (../common/baseline, paper Table 3) + `common` + the set's `common` + the case updates.
+#
+# Run lengths.  The scaling sets are short (60-100 steps) on purpose: the
+# quantity of interest is the cost of ONE coupled step at a known problem size
+# (n_span, structural DOF, particle count), not the physical response.  After
+# the warm-up (Julia JIT compilation of the first steps) the solid, transfer and
+# VLM costs per step are stationary, so a few hundred steps give the per-step
+# mean with a small standard error; the only cost that drifts is the rVPM/FMM
+# advance, which depends on the instantaneous particle count N_p (about
+# m (p+1) + p particles are shed per step, m = n_span, p = particles_per_step).
+# That dependence is measured directly, per step, in `particle_growth` (one long
+# run) and with the pooled per-step data of every set.  The full 5 s published
+# runs would only repeat the same steps at larger N_p.
+study: time_complexity
+baseline: ../common/baseline
+default_sets: [smoke]
+repeats: 3
+warmup_steps: 10
+
+# Applied to every case of every set.
+common:
+  fluid:
+    # No VTK particle/wing output during the timed steps (FLOWUnsteady writes it
+    # inside the fluid advance every nsteps_save steps; I/O would contaminate the
+    # FMM scaling).  The callback still records the wake probes at the first and last step.
+    nsteps_save: 1000000
+
+sets:
+  smoke:
+    description: >-
+      Pipeline check (minutes): two fluid sizes and two structural meshes on tiny
+      problems, 30 steps, 3 repeats. Ports 9401-9403.
+    repeats: 3
+    warmup_steps: 5
+    common:
+      coupling: {total_time: 0.03, n_steps: 30}
+    cases:
+      - name: smoke_nspan20_mesh10x30
+        fluid: {n_span: 20}
+        solid: {nx: 10, ny: 30}
+        coupling: {port: 9401}
+      - name: smoke_nspan40_mesh10x30
+        fluid: {n_span: 40}
+        solid: {nx: 10, ny: 30}
+        coupling: {port: 9402}
+      - name: smoke_nspan20_mesh14x42
+        fluid: {n_span: 20}
+        solid: {nx: 14, ny: 42}
+        coupling: {port: 9403}
+
+  paper_table6:
+    description: >-
+      The published Table 6 values on the full Table 3 baseline (50x150 mesh,
+      152,005 DOF; n_span 80; pps 1; dt 0.001), one parameter at a time:
+      dt {0.001, 0.010, 0.050}, N_span {20, 110, 200}, particles/step {1, 2, 3}.
+      100 steps each (the dt cases therefore cover 0.1, 1.0 and 5.0 s), 20 warm-up steps.
+    repeats: 3
+    warmup_steps: 20
+    common:
+      coupling: {port: 9411}
+    cases:
+      - name: baseline
+        coupling: {total_time: 0.1, n_steps: 100}
+      - name: dt_0.010
+        coupling: {total_time: 1.0, n_steps: 100}
+      - name: dt_0.050
+        coupling: {total_time: 5.0, n_steps: 100}
+      - name: nspan_20
+        fluid: {n_span: 20}
+        coupling: {total_time: 0.1, n_steps: 100}
+      - name: nspan_110
+        fluid: {n_span: 110}
+        coupling: {total_time: 0.1, n_steps: 100}
+      - name: nspan_200
+        fluid: {n_span: 200}
+        coupling: {total_time: 0.1, n_steps: 100}
+      - name: pps_2
+        fluid: {particles_per_step: 2}
+        coupling: {total_time: 0.1, n_steps: 100}
+      - name: pps_3
+        fluid: {particles_per_step: 3}
+        coupling: {total_time: 0.1, n_steps: 100}
+
+  scaling_nspan:
+    description: >-
+      VLM span panels n_span = 20, 40, 80, 160, 320 (r = 2, comm_nspan = n_span),
+      solid fixed at 20x60 (24,805 DOF) so that the fluid share is visible;
+      100 steps (N_p at the last step ~ 2 n_span x 100), 20 warm-up steps.
+    repeats: 3
+    warmup_steps: 20
+    common:
+      solid: {nx: 20, ny: 60}
+      coupling: {total_time: 0.1, n_steps: 100, port: 9412}
+    cases:
+      - {name: nspan_20, fluid: {n_span: 20}}
+      - {name: nspan_40, fluid: {n_span: 40}}
+      - {name: nspan_80, fluid: {n_span: 80}}
+      - {name: nspan_160, fluid: {n_span: 160}}
+      - {name: nspan_320, fluid: {n_span: 320}}
+
+  scaling_solid_mesh:
+    description: >-
+      Structural mesh at constant aspect ratio ny = 3 nx, nx = 10 ... 100
+      (DOF = 5(2nx+1)(2ny+1) = 6,405 ... 604,005, about x2 per level); fluid at
+      the baseline (n_span 80, pps 1). 60 steps, 10 warm-up steps: the solid
+      cost per step is stationary after the start-up transient (Newton
+      iterations are reported per run).
+    repeats: 3
+    warmup_steps: 10
+    common:
+      coupling: {total_time: 0.06, n_steps: 60, port: 9413}
+    cases:
+      - {name: mesh_10x30, solid: {nx: 10, ny: 30}}
+      - {name: mesh_14x42, solid: {nx: 14, ny: 42}}
+      - {name: mesh_20x60, solid: {nx: 20, ny: 60}}
+      - {name: mesh_28x84, solid: {nx: 28, ny: 84}}
+      - {name: mesh_40x120, solid: {nx: 40, ny: 120}}
+      - {name: mesh_56x168, solid: {nx: 56, ny: 168}}
+      - {name: mesh_80x240, solid: {nx: 80, ny: 240}}
+      - {name: mesh_100x300, solid: {nx: 100, ny: 300}}
+
+  scaling_pps:
+    description: >-
+      Particles shed per step p = 1, 2, 4, 8 at n_span 80, solid 20x60. The VPM
+      core size follows sigma = lambda U dt / p (fixed lambda), so the particle
+      count grows as m (p+1) + p per step and the cores shrink.
+      100 steps, 20 warm-up steps.
+    repeats: 3
+    warmup_steps: 20
+    common:
+      solid: {nx: 20, ny: 60}
+      coupling: {total_time: 0.1, n_steps: 100, port: 9414}
+    cases:
+      - {name: pps_1, fluid: {particles_per_step: 1}}
+      - {name: pps_2, fluid: {particles_per_step: 2}}
+      - {name: pps_4, fluid: {particles_per_step: 4}}
+      - {name: pps_8, fluid: {particles_per_step: 8}}
+
+  particle_growth:
+    description: >-
+      One long run (n_span 80, pps 1, solid 20x60, 600 steps = 0.6 s): the wake
+      grows to ~1e5 particles (161 per step); the per-step fluid cost against the
+      instantaneous particle count gives the empirical exponent, compared with
+      N log N and N^2 reference lines. No particle is removed (the wake stays
+      inside sphere_factor x span).
+    repeats: 1
+    warmup_steps: 20
+    common:
+      solid: {nx: 20, ny: 60}
+      coupling: {total_time: 0.6, n_steps: 600, port: 9415}
+    cases:
+      - {name: growth_nspan80_pps1}

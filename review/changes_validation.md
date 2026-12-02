@@ -1,3 +1,5 @@
+> **Superseded in part (Nov 2026):** see `review/CORRECTIONS_REPORT.md`. Files referred to here under `scripts/`, `notebooks/`, `coupling.py`, `fluid/fluid_validation_span_heave_viscous.jl` and `solid/elastodynamics_reisner_span*.py` were moved into `studies/` or removed.
+
 # Heathcote heave validation path: changes, evidence and verification
 
 Scope: the Heathcote, Wang & Gursul (2008) heave validation path only.

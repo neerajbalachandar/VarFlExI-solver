@@ -99,6 +99,22 @@ function choose_viscous_scheme(raw)
     return "CoreSpreading"
 end
 
+# CoreSpreading beta: the flat key `core_spreading_beta` (used by the Heathcote
+# validation, beta = 1.5 as in the former validation driver); without the key the
+# previous behaviour is kept (VARFLEXI_CORE_SPREADING_BETA, default 1.0). A key
+# that disagrees with the environment variable is an error, not a silent choice.
+function core_spreading_beta_from(fluid)
+    env_raw = strip(get(ENV, "VARFLEXI_CORE_SPREADING_BETA", ""))
+    env_beta = isempty(env_raw) ? nothing : parse(Float64, env_raw)
+    key_beta = cfg_get(fluid, "core_spreading_beta", nothing)
+    beta = key_beta === nothing ? something(env_beta, 1.0) : Float64(key_beta)
+    if key_beta !== nothing && env_beta !== nothing && env_beta != beta
+        error("core_spreading_beta=$(beta) in the fluid config disagrees with VARFLEXI_CORE_SPREADING_BETA=$(env_beta)")
+    end
+    isfinite(beta) && beta > 0 || error("core_spreading_beta must be finite and positive, got $(beta)")
+    return beta
+end
+
 function load_configs(fluid_path::AbstractString, solid_path::AbstractString, coupling_path::AbstractString)
     fluid = load_simple_yaml(fluid_path)
     solid = load_simple_yaml(solid_path)
@@ -203,6 +219,7 @@ function load_configs(fluid_path::AbstractString, solid_path::AbstractString, co
         as_float(fluid, "default_rho_over_sigma", 1.0),
         as_int(fluid, "minimum_ncrit", 3),
         choose_viscous_scheme(cfg_get(fluid, "viscous_scheme", "CoreSpreading")),
+        core_spreading_beta_from(fluid),
     )
 
     # FLOWUnsteady's VLM2VPM sheds TRAILING vorticity when the criterion is <= 0

@@ -162,6 +162,10 @@ class CommonRefinementMesh:
         C = np.zeros((ndofs, n_panels), dtype=float)
 
         bary_rule, bary_weights = self.triangle_quadrature_rule()
+        # Panel bounding boxes, computed once (the per-cell candidate test below
+        # is the same bounding-box rejection as before, vectorised over panels).
+        panel_mins = np.array([np.min(p, axis=0) for p in panel_polys])
+        panel_maxs = np.array([np.max(p, axis=0) for p in panel_polys])
         for cell in cells(self.domain.mesh):
             cell_index = cell.index()
             vert_ids = cell.entities(0)
@@ -169,14 +173,13 @@ class CommonRefinementMesh:
             tri_min = np.min(tri, axis=0)
             tri_max = np.max(tri, axis=0)
             local_dofs = dofmap.cell_dofs(cell_index)
+            candidates = np.flatnonzero(
+                (tri_max[0] >= panel_mins[:, 0] - 1.0e-14) & (tri_min[0] <= panel_maxs[:, 0] + 1.0e-14)
+                & (tri_max[1] >= panel_mins[:, 1] - 1.0e-14) & (tri_min[1] <= panel_maxs[:, 1] + 1.0e-14)
+            )
 
-            for j_idx, panel_poly in enumerate(panel_polys):
-                panel_min = np.min(panel_poly, axis=0)
-                panel_max = np.max(panel_poly, axis=0)
-                if tri_max[0] < panel_min[0] - 1.0e-14 or tri_min[0] > panel_max[0] + 1.0e-14:
-                    continue
-                if tri_max[1] < panel_min[1] - 1.0e-14 or tri_min[1] > panel_max[1] + 1.0e-14:
-                    continue
+            for j_idx in candidates:
+                panel_poly = panel_polys[j_idx]
 
                 clipped = self.clip_polygon_to_convex(tri, panel_poly)
                 if len(clipped) < 3:
@@ -221,6 +224,11 @@ class CommonRefinementMesh:
         ndofs = trial_space.dim()
         C = np.zeros((ndofs, len(self.eta_span_comm)), dtype=float)
         lengths = np.zeros((len(self.eta_span_comm),), dtype=float)
+        mesh = self.domain.mesh
+        cell_list = [(cell.index(), cell.entities(0).copy()) for cell in cells(mesh)]
+        cell_tris = np.array([mesh.coordinates()[v, :2] for _, v in cell_list])
+        cell_mins = cell_tris.min(axis=1)
+        cell_maxs = cell_tris.max(axis=1)
 
         for j_idx in range(len(self.eta_span_comm)):
             y0 = span_edges[j_idx] * self.domain.span
@@ -236,10 +244,14 @@ class CommonRefinementMesh:
             direction = p1 - p0
             lengths[j_idx] = max(float(np.linalg.norm(direction)), 1.0e-14)
 
-            for cell in cells(self.domain.mesh):
-                cell_index = cell.index()
-                vert_ids = cell.entities(0)
-                tri = self.domain.mesh.coordinates()[vert_ids, :2]
+            # Only cells whose bounding box meets the segment's can contain a
+            # piece of it of positive length.
+            lo = np.minimum(p0, p1) - 1.0e-12
+            hi = np.maximum(p0, p1) + 1.0e-12
+            candidates = np.flatnonzero(np.all((cell_maxs >= lo) & (cell_mins <= hi), axis=1))
+            for c_pos in candidates:
+                cell_index = cell_list[c_pos][0]
+                tri = cell_tris[c_pos]
                 bary0 = self.barycentric_coords_triangle(p0, tri)
                 bary1 = self.barycentric_coords_triangle(p1, tri)
                 if bary0 is None or bary1 is None:
@@ -265,6 +277,15 @@ class CommonRefinementMesh:
                 )
                 C[dofmap.cell_dofs(cell_index), j_idx] += basis_integral
 
+        # Partition of unity: the CG1 basis sums to one, so every column must
+        # integrate to the segment length. A segment piece lost (or counted
+        # twice) by the cell search would show up here; on the mesh boundary
+        # (xi = 0 or 1, xi_eps = 0) each piece lies on exactly one cell edge.
+        coverage = np.abs(C.sum(axis=0) - lengths) / lengths
+        if float(np.max(coverage)) > 1.0e-10:
+            raise RuntimeError(
+                f"edge CRM operator at xi={xi_eval}: segment coverage error {np.max(coverage):.3e} "
+                f"(stations {np.flatnonzero(coverage > 1.0e-10).tolist()[:10]})")
         return C, lengths
 
     @staticmethod
@@ -279,8 +300,69 @@ class CommonRefinementMesh:
         return (C.T @ nodal_disp) / np.asarray(panel_areas, dtype=float).reshape(-1, 1)
 
     @staticmethod
+    def _solve_panel_weights(Aeq, beq, w0, feasibility_tol=1.0e-9):
+        """Closest nonnegative weights to w0 with Aeq w = beq (SLSQP, then one
+        active-set projection onto the equalities). Raises RuntimeError if the
+        constraint set is infeasible or loses rank."""
+        m = Aeq.shape[0]
+
+        def objective(weights):
+            delta = weights - w0
+            return 0.5 * float(np.dot(delta, delta))
+
+        def objective_jac(weights):
+            return weights - w0
+
+        result = minimize(
+            objective,
+            w0,
+            jac=objective_jac,
+            method="SLSQP",
+            bounds=[(0.0, None)] * w0.size,
+            constraints={
+                "type": "eq",
+                "fun": lambda weights: Aeq @ weights - beq,
+                "jac": lambda weights: Aeq,
+            },
+            options={"ftol": 1.0e-13, "maxiter": 500, "disp": False},
+        )
+        corrected = np.asarray(result.x, dtype=float)
+        residual = Aeq @ corrected - beq
+        if (
+            not result.success
+            or not np.all(np.isfinite(corrected))
+            or float(np.min(corrected)) < -feasibility_tol
+            or float(np.linalg.norm(residual, ord=np.inf)) > feasibility_tol
+        ):
+            raise RuntimeError(
+                f"success={result.success}, min_weight={np.min(corrected):.3e}, "
+                f"constraint_residual={np.linalg.norm(residual, ord=np.inf):.3e}, "
+                f"message={result.message}"
+            )
+        # Remove tiny optimizer-bound violations, then project once onto
+        # the equalities using the strictly positive active set. This
+        # tightens the constraints close to floating precision.
+        corrected[corrected < 0.0] = 0.0
+        active = corrected > 1.0e-12
+        if np.count_nonzero(active) < m or np.linalg.matrix_rank(Aeq[:, active]) < m:
+            raise RuntimeError("lost equality rank on the active set")
+        delta = Aeq[:, active].T @ np.linalg.solve(
+            Aeq[:, active] @ Aeq[:, active].T,
+            beq - Aeq[:, active] @ corrected[active],
+        )
+        corrected[active] += delta
+        if float(np.min(corrected)) < -1.0e-12:
+            raise RuntimeError(f"negative corrected weight={np.min(corrected):.3e}")
+        corrected[corrected < 0.0] = 0.0
+        residual = Aeq @ corrected - beq
+        if float(np.linalg.norm(residual, ord=np.inf)) > 1.0e-11:
+            raise RuntimeError(f"constraint_residual={np.linalg.norm(residual, ord=np.inf):.3e}")
+        return corrected, residual
+
+    @staticmethod
     def build_moment_constrained_operator(
-        C, panel_areas, panel_targets, dof_coords, feasibility_tol=1.0e-9
+        C, panel_areas, panel_targets, dof_coords, feasibility_tol=1.0e-9,
+        mixed_moment_constraint=False,
     ):
         """Correct CRM overlap weights to preserve each panel's force and moment.
 
@@ -290,6 +372,15 @@ class CommonRefinementMesh:
         moments at the aerodynamic panel target.  The returned matrix has the
         same area-integrated units as C, so the existing force and adjoint
         displacement routines remain applicable.
+
+        With ``mixed_moment_constraint`` a fourth equality
+        sum_i w_i (x_i - x_a)(y_i - y_a) = 0 is imposed (hypothesis A3 of
+        studies/work_conservation/THEORY.md, Theorem 2): it makes the transpose
+        of the load operator exact for the bilinear field x*y about x_a, so the
+        work defect for a spanwise-varying twist is O(h^2) also on meshes whose
+        cells are cut by the panel edges. If the four constraints have no
+        nonnegative solution for a panel, that panel falls back to the
+        three-constraint weights and is counted in ``mixed_moment_fallback_panels``.
 
         The equality constraints are solved independently per panel.  If a
         target is outside the convex hull of the structural nodes touched by
@@ -307,7 +398,13 @@ class CommonRefinementMesh:
 
         C_moment = np.zeros_like(C)
         min_weight = np.inf
+        n_support_total = 0
+        n_clamped_total = 0
+        n_zero_nodes_mask = np.zeros(coords.shape[0], dtype=bool)
+        n_used_nodes_mask = np.zeros(coords.shape[0], dtype=bool)
+        max_mixed_moment = 0.0
         max_constraint_residual = 0.0
+        fallback_panels = []
         for panel_idx, (area, target) in enumerate(zip(areas, targets)):
             if not np.isfinite(area) or area <= 0.0:
                 raise ValueError(f"CRM panel {panel_idx} has invalid area {area}")
@@ -334,77 +431,54 @@ class CommonRefinementMesh:
                 )
 
             w0 = weights_all[support]
-
-            def objective(weights):
-                delta = weights - w0
-                return 0.5 * float(np.dot(delta, delta))
-
-            def objective_jac(weights):
-                return weights - w0
-
-            result = minimize(
-                objective,
-                w0,
-                jac=objective_jac,
-                method="SLSQP",
-                bounds=[(0.0, None)] * support.size,
-                constraints={
-                    "type": "eq",
-                    "fun": lambda weights: Aeq @ weights - beq,
-                    "jac": lambda weights: Aeq,
-                },
-                options={"ftol": 1.0e-13, "maxiter": 500, "disp": False},
-            )
-            corrected = np.asarray(result.x, dtype=float)
-            residual = Aeq @ corrected - beq
-            if (
-                not result.success
-                or not np.all(np.isfinite(corrected))
-                or float(np.min(corrected)) < -feasibility_tol
-                or float(np.linalg.norm(residual, ord=np.inf)) > feasibility_tol
-            ):
-                raise RuntimeError(
-                    f"Moment-constrained CRM failed for panel {panel_idx}: "
-                    f"success={result.success}, min_weight={np.min(corrected):.3e}, "
-                    f"constraint_residual={np.linalg.norm(residual, ord=np.inf):.3e}, "
-                    f"message={result.message}"
-                )
-
-            # Remove tiny optimizer-bound violations, then project once onto
-            # the equalities using the strictly positive active set. This
-            # tightens force/moment conservation close to floating precision.
-            corrected[corrected < 0.0] = 0.0
-            active = corrected > 1.0e-12
-            if np.count_nonzero(active) < 3 or np.linalg.matrix_rank(Aeq[:, active]) < 3:
-                raise RuntimeError(f"Moment-constrained CRM panel {panel_idx} lost equality rank")
-            delta = Aeq[:, active].T @ np.linalg.solve(
-                Aeq[:, active] @ Aeq[:, active].T,
-                beq - Aeq[:, active] @ corrected[active],
-            )
-            corrected[active] += delta
-            residual = Aeq @ corrected - beq
-            if float(np.min(corrected)) < -1.0e-12:
-                raise RuntimeError(
-                    f"CRM equality refinement failed for panel {panel_idx}: "
-                    f"negative corrected weight={np.min(corrected):.3e}"
-                )
-            corrected[corrected < 0.0] = 0.0
-            residual = Aeq @ corrected - beq
-            if float(np.linalg.norm(residual, ord=np.inf)) > 1.0e-11:
-                raise RuntimeError(
-                    f"CRM equality refinement failed for panel {panel_idx}: "
-                    f"constraint_residual={np.linalg.norm(residual, ord=np.inf):.3e}"
-                )
+            corrected = None
+            if mixed_moment_constraint:
+                A4 = np.vstack((Aeq, normalized[:, 0] * normalized[:, 1]))
+                b4 = np.append(beq, 0.0)
+                if np.linalg.matrix_rank(A4, tol=1.0e-12) == 4:
+                    try:
+                        corrected, residual = CommonRefinementMesh._solve_panel_weights(
+                            A4, b4, w0, feasibility_tol)
+                    except RuntimeError:
+                        corrected = None
+                if corrected is None:
+                    fallback_panels.append(panel_idx)
+            if corrected is None:
+                try:
+                    corrected, residual = CommonRefinementMesh._solve_panel_weights(
+                        Aeq, beq, w0, feasibility_tol)
+                except RuntimeError as exc:
+                    raise RuntimeError(f"Moment-constrained CRM failed for panel {panel_idx}: {exc}") from exc
 
             C_moment[support, panel_idx] = area * corrected
-            min_weight = min(min_weight, float(np.min(corrected)))
+            positive = corrected[corrected > 1.0e-14]
+            min_weight = min(min_weight, float(np.min(positive)))
+            n_support_total += support.size
+            n_clamped_total += int(np.sum(corrected <= 1.0e-14))
+            n_zero_nodes_mask[support[corrected <= 1.0e-14]] = True
+            n_used_nodes_mask[support[corrected > 1.0e-14]] = True
+            # Mixed second moment sum_i w_i (x_i - x_a)(y_i - y_a): it sets the
+            # transpose map's error for a spanwise-varying twist (THEORY.md,
+            # Theorem 2, A3); zero by construction with mixed_moment_constraint.
+            dx = points - target[None, :]
+            max_mixed_moment = max(max_mixed_moment, abs(float(np.sum(corrected * dx[:, 0] * dx[:, 1]))))
             max_constraint_residual = max(
                 max_constraint_residual, float(np.linalg.norm(residual, ord=np.inf))
             )
 
+        # Audit F48: the minimum is over the strictly positive weights; the
+        # weights clamped to zero by the nonnegativity bound are reported as a
+        # fraction (with eta_force = 1/4 the closest feasible weights unload
+        # the aft part of each panel, see THEORY.md).
         return C_moment, {
             "minimum_active_weight": min_weight,
             "maximum_constraint_residual": max_constraint_residual,
+            "clamped_weight_fraction": n_clamped_total / max(n_support_total, 1),
+            "unloaded_node_fraction": float(np.mean(n_zero_nodes_mask & ~n_used_nodes_mask)),
+            "max_abs_mixed_second_moment_m2": max_mixed_moment,
+            "mixed_moment_constraint": bool(mixed_moment_constraint),
+            "mixed_moment_fallback_panels": len(fallback_panels),
+            "mixed_moment_fallback_panel_ids": fallback_panels,
         }
 
 
