@@ -1,0 +1,195 @@
+\subsection{Work Conservation}
+
+
+
+The consistency of the fluid structure interface transfer is evaluated using discrete work conservation, resultant force conservation, and  transfer accuracy. The following metrics are evaluated at each coupling update using the corresponding interface quantities.
+
+\paragraph{\textbf{Discrete Work Conservation:}} Work conservation is assessed by comparing the discrete work contributions on the fluid and structural sides of the interface. The fluid side and solid side work increments are given by 
+
+
+\begin{equation}
+\Delta W_f
+=
+\sum_{a=1}^{N_{cp}}
+\delta\mathbf{u}_{cp,a}^{\mathrm{load}}
+\cdot
+\mathbf{F}_{cp,a},\quad 
+\Delta W_s
+=
+\sum_{i=1}^{N_x \times N_y}
+\delta\mathbf{u}_{s,i}
+\cdot
+\mathbf{F}_{s,i},
+\end{equation}
+
+
+
+where $N_{cp}=N_{span}\times N_{chord}$ and $N_x \times N_y$ denote the number of fluid control points
+and structural interface nodes, respectively. Here,
+$\delta\mathbf{u}_{cp,a}^{\mathrm{load}}$ is the load-conjugate
+CP displacement increment associated with the force-transfer
+operator, while $\delta\mathbf{u}_{s,i}$ is the corresponding
+structural displacement increment. The relative work-conservation
+error is defined as
+
+\begin{equation}
+e_W =
+\frac{|\Delta W_f-\Delta W_s|}
+{\max(|\Delta W_f|,|\Delta W_s|,\varepsilon)}.
+\end{equation}
+
+\paragraph{\textbf{Resultant-Force and Moment:}} The resultant-force residual and its relative error are defined as $
+\mathbf{R}_F =
+\sum_{i=1}^{N_x \times N_y}\mathbf{F}_{s,i}
+-
+\sum_{a=1}^{N_{cp}}\mathbf{F}_{cp,a},
+$, giving the metric
+
+\begin{equation}
+e_F =
+\frac{\|\mathbf{R}_F\|_2}
+{\max\left(
+\left\|\displaystyle\sum_{a=1}^{N_{cp}}
+\mathbf{F}_{cp,a}\right\|_2,\varepsilon
+\right)}.
+\end{equation}
+
+The corresponding moments are defined as
+\begin{equation}
+\mathbf{M}_f
+=
+\sum_{a=1}^{N_{cp}}
+\mathbf{x}_{cp,a}\times\mathbf{F}_{f,a},
+\qquad
+\mathbf{M}_s
+=
+\sum_{i=1}^{N_s}
+\mathbf{x}_{s,i}\times\mathbf{F}_{s,i}.
+\end{equation}
+The moment residual quantifies the discrepancy between the resultant moments of the aerodynamic forces on both domains
+\begin{equation}
+\mathbf{r}_M
+=
+\mathbf{M}_s-\mathbf{M}_f,
+\qquad
+e_M
+=
+\frac{\|\mathbf{r}_M\|_2}
+{\max\left(\|\mathbf{M}_f\|_2,\varepsilon_{\mathrm{reg}}\right)}.
+\end{equation}
+
+
+\begin{table}[t]
+\centering
+\caption{Core interface-transfer metrics for Shepard (legacy), Wendland C2 Kernel RBF, CRM  and MC-CRM. $e_F$ is the relative
+resultant-force residual, and $e_M$ is the relative vector moment residual
+about the global origin.}
+\label{tab:transfer_core}
+\small
+\begin{tabular}{llrrrr}
+\toprule
+Loads & Geometry & $e_F$ & $e_M$
+& $e_W^{\mathrm{bend}}$ & $e_W^{\mathrm{twist}}$ \\
+\midrule
+Local interpolant (\cite{shepherd_rbf}) & CRM
+& $2.0\times10^{-16}$ & $8.7\times10^{-6}$
+& $\mathbf{1.9\times10^{-4}}$ & $4.6\times10^{-5}$ \\
+
+Wendland C2 RBF (\cite{aeroelasticmdo}) & RBF
+& $7.2\times10^{-16}$ & $4.8\times10^{-15}$
+& $2.5\times10^{-4}$ & $\mathbf{9.4\times10^{-6}}$ \\
+
+CRM & CRM
+& $8.5\times10^{-15}$ & $8.8\times10^{-2}$
+& $2.3\times10^{-4}$ & $5.0\times10^{-1}$ \\
+
+MC-CRM (Ours) & CRM
+& $\mathbf{1.6\times10^{-15}}$ & $\mathbf{1.7\times10^{-15}}$
+& $\mathbf{1.9\times10^{-4}}$ & $3.8\times10^{-5}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+For comparison, we employ a compactly supported Radial Basis Function (RBF), which is a Wendland C2 Kernel \cite{aeroelasticmdo} yielding a sparse transfer, and a conventional Common Refinement Mesh (CRM) formulation \cite{crm_initial}. 
+
+The results from Table \ref{table:work_conservation_results} demonstrate that all three transfer configurations preserve discrete work and resultant force near machine precision for the coupling framework. However conventional CRM exhibits a noticeable moment error of $1.17 \times 10^{-1}$, while RBF substantially reduces this to $3.15 \times 10^{-14}$. Meanwhile our proposed method, MC-CRM, achieves moment preservation also to machine precision without compromising work or force conservation, particularly dedicated to the optimization step after the CRM weights are evaluated.
+\textcolor{red}{LEFT TO BE DONE: CG-2}
+
+% LaTeX-ready claim and proof for the paper.  Requires no theorem package.
+\subsection{Interface work without a transpose geometry map}
+\label{sec:interface_work_without_transpose}
+
+Let $F$ be the stacked aerodynamic forces at the physical force-application
+points, $q$ the stacked structural interface displacements, and
+$f=T_FF$ the transferred structural load.  The fluid does not move its force
+points with $T_F^Tq$.  Instead it requires leading-edge, trailing-edge and
+control-point geometry, reconstructed by a separate map $G$: edge transfer to
+the aerodynamic stations, station-to-node interpolation, chordwise placement,
+and bound-vortex midpoint evaluation.  Hence the physically relevant virtual
+works are
+\begin{equation}
+  \delta W_f=F^TG\,\delta q,\qquad
+  \delta W_s=(T_FF)^T\delta q,
+\end{equation}
+and their exact difference is
+\begin{equation}
+  D( F,\delta q )=\delta W_f-\delta W_s
+       =F^T\left(G-T_F^T\right)\delta q .
+  \label{eq:actual_interface_work_defect}
+\end{equation}
+Equation~\eqref{eq:actual_interface_work_defect}, rather than the identity
+$(T_F^T\delta q)^T F=\delta q^T T_FF$, is the interface-work quantity reported
+in this work.
+
+\paragraph{Why a transpose geometry map is not used.}
+The transpose $T_F^T$ supplies one displacement at each load point only.  A
+lifting surface requires a one-to-many reconstruction: leading and trailing
+edges, control points, and bound-vortex nodes.  The chord orientation and thus
+the no-penetration condition cannot be recovered from one force-point
+displacement.  Using $T_F^T$ would therefore make $D=0$ by construction while
+leaving the required aerodynamic geometry undefined, or would require an
+additional reconstruction that is no longer the transpose.  We instead use the
+consistent physical geometry map $G$ and measure its work defect directly.
+
+\paragraph{Proposition 1 (exact rigid-motion work).}
+Assume that $T_F$ preserves total force and moment about the aerodynamic
+force-application points, and that $G$ reproduces every infinitesimal rigid
+motion at those points.  Then $D(F,\delta q)=0$ for every aerodynamic load $F$
+and every rigid displacement
+$\delta u(x)=c+\theta\times x$.
+
+\paragraph{Proof.}
+For a rigid displacement,
+\begin{align}
+ \delta W_s
+ &=\sum_i f_i\mathbin{\cdot}(c+\theta\times x_i) \\
+ &=c\mathbin{\cdot}\sum_i f_i+
+   \theta\mathbin{\cdot}\sum_i x_i\times f_i \\
+ &=c\mathbin{\cdot}\sum_a F_a+
+   \theta\mathbin{\cdot}\sum_a x_a\times F_a \\
+ &=\sum_aF_a\mathbin{\cdot}\delta u(x_a)=\delta W_f.
+\end{align}
+The middle equality is force and moment conservation, and the last is rigid
+motion reproduction by $G$.  Thus $D=0$. \hfill $\square$
+
+\paragraph{Proposition 2 (smooth deformation statement).}
+If both $G$ and $T_F^T$ reproduce affine fields at the force points, their
+stencils are uniformly bounded with spanwise extent $O(h)$, and the load
+stencils satisfy
+\begin{equation}
+ \sum_i w_{ai}(x_i-x_a)(y_i-y_a)=O(h^2),
+ \label{eq:mixed_moment_condition}
+\end{equation}
+then $D=O(h^2)$ for smooth fields affine in the chordwise coordinate, including
+spanwise bending and twist.  MC-CRM+$\mu$ imposes the left side of
+Eq.~\eqref{eq:mixed_moment_condition} as zero panel by panel.  This statement
+does not apply to chordwise camber with one aerodynamic chordwise panel.
+
+\paragraph{Scope of the claim.}
+The result is exact for rigid modes and conditional for smooth bending and
+twist; it is not a claim of universal work conservation.  The accompanying
+operator study verifies the hypotheses and measures $D$, while coupled runs
+write the time-discrete values
+$W_f^k=F^k\mathbin{\cdot}(X^{k+1}-X^k)$ and
+$W_s^k=f^k\mathbin{\cdot}(q^k-q^{k-1})$.

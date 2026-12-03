@@ -3,7 +3,7 @@
 This file is an implementation and verification checklist.  A completed item
 means the code, automated checks, and the stated reruns are complete; it does
 not mean that a result from an earlier working tree can be reused.
-
+THE CURRENT TODO is focused on improving MC-CRM (our proposal) over other force transfer methods. also present a proper comparison numerically with metrics in work conservation. also show analytically that without adjoint we still hold good transfer. I want proper metrics and analytical numbers so the work conservation section is locked once the improvement in MC-CRM is done. also what about geometry transfer? 
 ## 1. Make the CRM-family transfer consistent
 
 ### Decision for the current work-conservation path
@@ -82,7 +82,8 @@ shape functions.
 - [ ] Run `cd studies/work_conservation && ./run.sh operator`.
 - [ ] Run the coupled work-conservation smoke set, then the Table-3
   `operators` set after smoke passes.
-- [ ] Compare against CRM, MC-CRM+\(\mu\), Wendland-C2 RBF, and legacy Shepard.
+- [ ] Compare against CRM, MC-CRM+\(\mu\), and Wendland-C2 RBF.  Exclude the
+  retired Shepard-type filter from new runs, figures, tables, and paper claims.
 - [ ] Require all of the following before claiming the new CRM-family method is
   better than Wendland-C2 RBF:
   - force and moment residuals at round-off;
@@ -96,6 +97,85 @@ shape functions.
 - [ ] Regenerate the work-conservation LaTeX tables only after the gate passes.
   Until then, use `table4_transfer_core.tex` as a conservation comparison and
   state that Wendland-C2 has the stronger demonstrated force consistency.
+
+### 1.4 Rewrite the manuscript work-conservation section from definitions and measurements
+
+`studies/work_conservation/tables/work_conservation_todo.tex` is currently not
+publication-ready.  It mixes the obsolete adjoint identity with the actual
+fluid geometry, omits the definitions of the bending/twist tests, calls a
+numerical table a proof, and does not distinguish conservation from
+consistency.  Replace it; do not patch individual sentences.
+
+- [ ] Begin from the two actual operators in the code: load transfer
+  \(f=T_FF\), and fluid geometry \(\delta x=G\delta q\).  Define the measured
+  defect \(D=F^T(G-T_F^T)\delta q\).  State explicitly that the former
+  expression \((T_F^T\delta q)^TF=\delta q^TT_FF\) is an identity and is not
+  reported as work conservation.
+- [ ] Define every reported metric beside its normalisation: \(e_F\), full
+  \(e_M\), pitching \(e_{M_y}\), static \(e_W\), geometry RMS at force points,
+  and coupled per-step/cumulative defects.  State that static
+  \(e_W=|D|/\sum_a\|F_a\|U_a\), while the coupled per-step diagnostic uses
+  \(|W_f-W_s|/\max(|W_f|,|W_s|)\); they are not interchangeable.
+- [ ] Define the actual prescribed fields used by the operator study:
+  \(w_{\rm bend}(y)=0.05[(y/b)^2-(y/b)^3/3]\) and
+  \(w_{\rm twist}(x,y)=-(x-c/2)0.05\sin(\pi y/(2b))\), together with the
+  elliptic force used in those rows.  Say that they are static operator tests,
+  not finite-rotation structural solutions.
+- [ ] Replace the current single comparison table with three tables:
+  1. **Conservation and actual work on the Table-3 mesh:** load/geometry,
+     \(e_F\), \(e_M\), \(e_{M_y}\), \(e_W^{\rm rigid}\),
+     \(e_W^{\rm bend}\), \(e_W^{\rm twist}\), and force-point geometry RMS.
+  2. **Refinement evidence:** matched and non-matching values and observed
+     orders for bending and twist, plus the mixed moment
+     \(\mu/(ch)\).  This is where MC-CRM versus MC-CRM+\(\mu\) is decided.
+  3. **Coupled evidence:** number of intervals, median/max interval defect,
+     final cumulative defect, mean force/moment residuals, and CP geometry
+     error.  Generate it only from completed coupled runs.
+- [ ] Put force-transfer MMS response error and observed order in a fourth,
+  separate **consistency** table.  A method may conserve resultant force and
+  moment but still be inconsistent; do not call MC-CRM better than RBF while
+  its MMS plateau remains.
+- [ ] Do not bold the numerically smallest value without stating its meaning.
+  In particular, a small bend defect does not establish twist behaviour, and
+  a small identity residual establishes nothing about the actual geometry.
+- [ ] Replace the present short ``proof'' with a complete appendix derivation,
+  or cite it only as a proposition until that derivation is independently
+  reviewed.  The derivation must: (i) state every assumption; (ii) derive the
+  rigid-motion result from force and moment conservation line by line;
+  (iii) derive the smooth-field statement using a Taylor expansion and bound
+  its remainder; (iv) identify the mixed moment \(\mu\) term; and (v) state
+  the excluded chordwise-camber case.  Numerical tables verify assumptions and
+  predictions; they never prove the theorem.
+- [ ] Remove the retired Shepard-type filter from future comparisons, captions,
+  figures, and manuscript discussion.  It is not a candidate production method.
+- [ ] Regenerate all numbers and write the exact git revision/configuration in
+  each caption.  Do not retain current illustrative numbers after changing an
+  operator.
+
+### 1.5 CG2/P2 support for CRM load transfer
+
+CG2 support is feasible and is required for a genuinely P2-consistent load
+path, but replacing `CG1` by `CG2` in one line is not sufficient.  The plate
+unknowns are already CG2 (`solid/utils/reisner_mindlin_model.py`), whereas the
+current CRM load operator deliberately uses a separate CG1 force space and
+inserts loads only at vertex-associated interface DOFs.
+
+- [ ] Decide between (a) a quadratic-area CRM projection
+  \(C_{ia}=|P_a|^{-1}\int_{P_a}N_i^{\rm CG2}\,dA\), and (b) the preferred
+  physical quarter-chord line integral in Sec. 1.2.  Option (a) improves the
+  pressure representation but does not by itself represent a line load at
+  quarter chord.
+- [ ] Build a CG2 interface DOF coordinate map, including edge-midpoint DOFs,
+  and match it to each mixed-space component DOF by coordinate.  Never reuse
+  the CG1 node IDs to index CG2 vectors.
+- [ ] Generalise common-refinement integration to evaluate CG2 basis functions
+  over each overlap polygon (or implement the line quadrature directly), with
+  quadrature sufficient for the degree used.
+- [ ] Generalise force insertion, displacement extraction, force/moment audits,
+  RBF source points, and all MMS references to the same declared trace space.
+- [ ] Add CG1-versus-CG2 regression tests: partition of unity, affine
+  reproduction, resultant/moment conservation, correct midpoint-DOF loading,
+  and the force-transfer MMS convergence gate.
 
 ## 2. Finite rotations for the Reissner--Mindlin plate
 
