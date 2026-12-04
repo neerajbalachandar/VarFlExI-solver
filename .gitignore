@@ -18,11 +18,9 @@ fluid-rvpm/fluid-result
 airfoil_output
 
 output
-results
 .codex
 .vscode/
 
 /figures/
 VarFlExI_arXiv_submission.zip
 # Study run outputs (large; regenerate with studies/*/run.sh)
-studies/*/results/

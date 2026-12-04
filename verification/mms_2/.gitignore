@@ -1,5 +1,4 @@
 # Runtime outputs and verification artifacts
-results/
 __pycache__/
 *.py[cod]
 *.log
@@ -8,3 +7,5 @@ __pycache__/
 *.vtu
 *.png
 *.pdf
+# Keep generated MMS results eligible for version control.
+!results/**

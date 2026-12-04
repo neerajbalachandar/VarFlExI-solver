@@ -58,7 +58,10 @@ def selftest(cfg, out: Path) -> dict:
     for j in range(3):
         e = np.zeros(3); e[j] = 1e-6
         Jbfd[:, :, j] = (T.wing_static_field(Xs + e, t)[0] - T.wing_static_field(Xs - e, t)[0]) / 2e-6
-    y0 = np.array([0.03, 0.3, 0.71, 0.93])
+    # _pv_legs and the QUADPACK reference integrate over physical spanwise
+    # coordinates [0, T.span], while these representative locations are
+    # specified as fractions of the span.
+    y0 = T.span * np.array([0.03, 0.3, 0.71, 0.93])
     P = T.cp_point(y0, t)
     pv = T._pv_legs(P, y0, t)
 
