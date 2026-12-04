@@ -8,11 +8,15 @@ Reads ``results/operator/`` (operator_verification.py) and the coupled cases in
 * figures/deformation_convergence.pdf (b) e_W vs n_span, deformation modes, slope-2 triangles
 * figures/accuracy_vs_conservation.pdf (c) geometry error vs work defect: separate G vs transpose
 * figures/coupled_energy_defect.pdf  (d) coupled runs: per-interval and cumulative interface defect
-* tables/table4_transfer.tex/.csv    replacement for paper Table 4 (identity column labelled)
-* tables/observed_orders.tex/.csv    observed orders of e_W (deformation modes)
-* tables/stencil_moments.csv         MC-CRM / RBF transpose-stencil moments (Theorem 2, A3)
-* tables/coupled_<set>.tex/.csv      coupled-run summary per operator pair
-* tables/summary.json                key numbers quoted in README.md / the report
+* figures/force_consistency.pdf     (e) force-transfer MMS response error, aligned and cut meshes
+* tables/wc_table1_conservation.tex  Table 1: conservation and actual work, Table 3 mesh
+* tables/wc_table2_refinement.tex    Table 2: refinement evidence (matched / non-matching), mu/(ch)
+* tables/wc_table3_coupled.tex       Table 3: coupled evidence (completed runs only)
+* tables/wc_table4_consistency.tex   Table 4: force-transfer consistency (MMS), separate from conservation
+* tables/observed_orders.csv, stencil_moments.csv, coupled_<set>.csv, summary.json (data behind the tables)
+
+Every caption carries the git revision of the working tree and the baseline
+configuration used. The retired Shepard filter is not evaluated.
 
 Metric definitions (operator_verification.py): D = F.(G dq) - (T_F F).dq;
 e_W = |D| / sum_a |F_a| U_a (U_a: panel displacement scale), e_W_paper =
@@ -49,13 +53,28 @@ FIG = STUDY / "figures"
 TAB = STUDY / "tables"
 FLOOR = 1e-17          # plotting floor for exact zeros / round-off
 
-FORCE_LABEL = {"crm": "CRM", "mc_crm": "MC-CRM", "mc_crm_mixed": r"MC-CRM+$\mu$", "rbf": "RBF",
-               "rbf_shepard": "Shepard (pre-F15)"}
-GEOM_LABEL = {"crm": "CRM", "rbf": "RBF", "transpose": r"$T_F^{T}$"}
-PAIRS = [("crm", "crm"), ("mc_crm", "crm"), ("mc_crm_mixed", "crm"), ("mc_crm", "rbf"), ("rbf", "rbf"),
-         ("rbf", "crm"), ("rbf_shepard", "crm"), ("crm", "transpose"), ("mc_crm", "transpose"),
-         ("mc_crm_mixed", "transpose"), ("rbf", "transpose")]
-N_SEPARATE = 7   # pairs before the transpose ones
+FORCE_LABEL = {"crm": "CRM", "mc_crm": "MC-CRM", "mc_crm_mixed": r"MC-CRM+$\mu$", "rbf": "Wendland-C2 RBF",
+               "line_mccrm": r"MC-CRM$_\ell$", "line_mccrm_p1": r"MC-CRM$_\ell$ (P1 vertex)"}
+GEOM_LABEL = {"crm": "CRM", "rbf": "RBF", "trace": "P2 trace", "transpose": r"$T_F^{T}$"}
+PAIRS = [("crm", "crm"), ("mc_crm", "crm"), ("mc_crm_mixed", "crm"), ("line_mccrm", "crm"), ("rbf", "rbf"),
+         ("rbf", "crm"), ("crm", "transpose"), ("mc_crm", "transpose"),
+         ("mc_crm_mixed", "transpose"), ("line_mccrm", "transpose"), ("rbf", "transpose")]
+N_SEPARATE = 6   # pairs before the transpose ones
+# Pairs compared in the paper tables (separate geometry map, as used by the solver).
+TABLE_PAIRS = [("crm", "crm"), ("mc_crm", "crm"), ("mc_crm_mixed", "crm"), ("line_mccrm", "crm"), ("rbf", "crm"),
+               ("line_mccrm", "rbf"), ("rbf", "rbf"), ("line_mccrm", "trace"), ("rbf", "trace")]
+MMS = STUDY.parent / "mms" / "results"
+
+
+def provenance():
+    """Git revision (+dirty flag) and baseline config, for the captions."""
+    import subprocess
+    root = STUDY.parents[1]
+    def git(*a):
+        return subprocess.run(["git", *a], cwd=root, capture_output=True, text=True).stdout.strip()
+    rev = git("rev-parse", "--short", "HEAD") or "unknown"
+    dirty = bool(git("status", "--porcelain", "--untracked-files=no"))
+    return rf"git {rev}{'+' if dirty else ''}, baseline \texttt{{studies/common/baseline}}"
 RIGID = ["tx", "ty", "tz", "rx", "ry", "rz"]
 RIGID_LABEL = {"tx": "$t_x$", "ty": "$t_y$", "tz": "$t_z$", "rx": r"$\theta_x$", "ry": r"$\theta_y$", "rz": r"$\theta_z$"}
 DEFORM = ["bending", "twist_mid", "mms_target", "camber"]
@@ -118,7 +137,7 @@ def slope_triangle(ax, x0, y0, slope=2.0, factor=2.0, label="2"):
 
 def fig_convergence(m, family="matched"):
     d = m[(m.force == "elliptic") & (m.family == family)]
-    pairs = [("crm", "crm"), ("mc_crm", "crm"), ("mc_crm_mixed", "crm"), ("rbf", "rbf"), ("rbf", "crm"), ("mc_crm", "rbf")]
+    pairs = [("crm", "crm"), ("mc_crm", "crm"), ("mc_crm_mixed", "crm"), ("line_mccrm", "crm"), ("rbf", "rbf"), ("rbf", "crm")]
     fig, axes = plt.subplots(1, len(DEFORM), figsize=(vp.DOUBLE_COLUMN, 0.33 * vp.DOUBLE_COLUMN), sharey=True)
     for ax, mode in zip(axes, DEFORM):
         for k, (f, g) in enumerate(pairs):
@@ -142,16 +161,16 @@ def fig_convergence(m, family="matched"):
 def fig_tradeoff(m):
     d = m[(m.force == "elliptic") & (m.family == "matched") & m["mode"].isin(["bending", "twist_mid", "mms_target"])]
     fig, ax = plt.subplots(figsize=(vp.SINGLE_COLUMN, 0.85 * vp.SINGLE_COLUMN))
-    combos = [("mc_crm", "crm", "o"), ("mc_crm_mixed", "crm", "D"), ("rbf", "rbf", "s"), ("crm", "crm", "^"),
-              ("crm", "transpose", "^"), ("mc_crm", "transpose", "o"), ("mc_crm_mixed", "transpose", "D"),
-              ("rbf", "transpose", "s")]
+    combos = [("mc_crm", "crm", "o"), ("mc_crm_mixed", "crm", "D"), ("line_mccrm", "crm", "v"), ("rbf", "rbf", "s"),
+              ("crm", "crm", "^"), ("crm", "transpose", "^"), ("mc_crm", "transpose", "o"),
+              ("mc_crm_mixed", "transpose", "D"), ("line_mccrm", "transpose", "v"), ("rbf", "transpose", "s")]
     for k, (f, g, mk) in enumerate(combos):
         s = d[(d.force_op == f) & (d.geom_op == g)]
         transpose = g == "transpose"
         x = s.transpose_geom_err_rel if transpose else s.geom_err_rel
         y = np.maximum(s.e_W, FLOOR)
         sizes = 4 + 10 * np.log2(s.n_span / 10.0)
-        col = vp.PALETTE[{"mc_crm": 0, "rbf": 2, "crm": 1, "mc_crm_mixed": 3}[f]]
+        col = vp.PALETTE[{"mc_crm": 0, "rbf": 2, "crm": 1, "mc_crm_mixed": 3, "line_mccrm": 4}[f]]
         ax.scatter(np.maximum(x, FLOOR), y, s=sizes, marker=mk, facecolors="none" if transpose else col,
                    edgecolors=col, lw=0.7, label=pair_label(f, g))
     ax.set_xscale("log")
@@ -183,7 +202,7 @@ def observed_orders(m):
     rows = []
     for fam in ("matched", "nonmatching"):
         d = m[(m.force == "elliptic") & (m.family == fam)]
-        for (f, g) in PAIRS:
+        for (f, g) in list(dict.fromkeys(PAIRS + TABLE_PAIRS)):
             for mode in ["bending", "twist_mid", "twist_bv", "mms_target", "camber"]:
                 s = d[(d.force_op == f) & (d.geom_op == g) & (d["mode"] == mode)].sort_values("n_span")
                 if len(s) < 2:
@@ -198,61 +217,185 @@ def observed_orders(m):
     return pd.DataFrame(rows)
 
 
-def table4(m, w, fam="baseline", n=80):
-    """Replacement for paper Table 4 on the Table 3 discretisation (n_span 80, 50x150 plate)."""
+def _tex_table(path, caption, label, colspec, header, body, note=None):
+    lines = [r"\begin{table}[t]", r"\centering", rf"\caption{{{caption}}}", rf"\label{{{label}}}", r"\small",
+             r"\resizebox{\textwidth}{!}{%",
+             rf"\begin{{tabular}}{{{colspec}}}", r"\toprule", header + r" \\", r"\midrule", *body,
+             r"\bottomrule", r"\end{tabular}}"]
+    if note:
+        lines += [r"\par\smallskip", r"\footnotesize", note]
+    lines += [r"\end{table}", ""]
+    path.write_text("\n".join(lines))
+
+
+def table1_conservation(m, w, fam="baseline", n=80):
+    """Table 1: conservation and actual work on the Table 3 mesh (separate geometry map)."""
     d = m[(m.family == fam) & (m.n_span == n)]
     rows = []
-    for (f, g) in PAIRS:
+    for (f, g) in TABLE_PAIRS:
         s = d[(d.force_op == f) & (d.geom_op == g)]
+        if s.empty:
+            continue
         we = w[(w.family == fam) & (w.n_span == n) & (w.force_op == f) & (w.force == "elliptic")]
-        el = s[s.force == "elliptic"]
-        rnd = s[s.force == "random"]
+        el, rnd = s[s.force == "elliptic"], s[s.force == "random"]
+        tw = el[el["mode"] == "twist_mid"]
         rows.append({
             "force_op": f, "geom_op": g,
-            "e_F": float(we.e_F.iloc[0]), "e_M": float(we.e_M.iloc[0]), "e_My_chord": float(we.e_My_chord.iloc[0]),
-            "e_W_rigid_max": float(rnd[rnd.mode_class == "rigid"].e_W.max()),
-            "e_W_bending": float(el[el["mode"] == "bending"].e_W.iloc[0]),
-            "e_W_twist": float(el[el["mode"] == "twist_mid"].e_W.iloc[0]),
-            "e_W_mms": float(el[el["mode"] == "mms_target"].e_W.iloc[0]),
-            "e_W_camber": float(el[el["mode"] == "camber"].e_W.iloc[0]),
-            "geom_rms_twist": float((el[el["mode"] == "twist_mid"].transpose_geom_err_rel if g == "transpose"
-                                     else el[el["mode"] == "twist_mid"].geom_err_rel).iloc[0]),
+            "e_F": float(we.e_F.iloc[0]), "e_M": float(we.e_M.iloc[0]), "e_My": float(we.e_My_chord.iloc[0]),
+            "e_W_rigid": float(rnd[rnd.mode_class == "rigid"].e_W.max()),
+            "e_W_bend": float(el[el["mode"] == "bending"].e_W.iloc[0]),
+            "e_W_twist": float(tw.e_W.iloc[0]),
+            "geom_rms_twist_m": float(tw.geom_err_rms_m.iloc[0]) if "geom_err_rms_m" in tw else np.nan,
+            "transpose_geom_rms_twist_m": float(tw.transpose_geom_err_rms_m.iloc[0]) if "transpose_geom_err_rms_m" in tw else np.nan,
             "identity_metric_max": float(s.e_W_identity_adjoint.max()),
         })
     t = pd.DataFrame(rows)
-    t.to_csv(TAB / "table4_transfer.csv", index=False)
-    lines = [r"\begin{table}[t]", r"\centering",
-             r"\caption{Interface transfer on the Table~3 discretisation ($n_\mathrm{span}=80$, $50\times150$ plate). "
-             r"$e_F$, $e_M$: force and moment residuals, Eqs.~(47)--(49) (moment about the global origin); "
-             r"$e_{M_y}$: pitching residual about the root quarter chord over $|\sum F_z|\,c$. "
-             r"$e_W=|D|/\sum_a|\mathbf F_a|U_a$ with $D=\mathbf F\cdot(\mathsf G\,\delta\mathbf q)-(T_F\mathbf F)\cdot\delta\mathbf q$ "
-             r"the interface work defect of the fluid geometry the solver actually uses (rigid: max over 3 translations and 3 rotations, random loads; "
-             r"deformations: elliptic load). MC-CRM+$\mu$: MC-CRM with the opt-in zero mixed-moment constraint (\texttt{crm\_mixed\_moment\_constraint}). Geometry: RMS error of the force-point displacement, twist mode. "
-             r"The last column is the former ``work conservation'' metric, an adjoint identity that is round-off for any operator "
-             r"and is not a conservation measure.}",
-             r"\label{tab:transfer}", r"\small", r"\begin{tabular}{llccccccccc}", r"\toprule",
-             r"Loads & Geometry & $e_F$ & $e_M$ & $e_{M_y}$ & $e_W^\mathrm{rigid}$ & $e_W^\mathrm{bend}$ & $e_W^\mathrm{twist}$ & $e_W^\mathrm{camber}$ & geom.\ err. & identity (not cons.) \\",
-             r"\midrule"]
-    for r in t.itertuples():
-        lines.append(" & ".join([FORCE_LABEL[r.force_op], GEOM_LABEL[r.geom_op], fmt(r.e_F), fmt(r.e_M), fmt(r.e_My_chord),
-                                 fmt(r.e_W_rigid_max), fmt(r.e_W_bending), fmt(r.e_W_twist), fmt(r.e_W_camber),
-                                 fmt(r.geom_rms_twist), fmt(r.identity_metric_max)]) + r" \\")
-    lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}", ""]
-    (TAB / "table4_transfer.tex").write_text("\n".join(lines))
+    t.to_csv(TAB / "wc_table1_conservation.csv", index=False)
+    body = [" & ".join([FORCE_LABEL[r.force_op], GEOM_LABEL[r.geom_op], fmt(r.e_F), fmt(r.e_M), fmt(r.e_My),
+                        fmt(r.e_W_rigid), fmt(r.e_W_bend), fmt(r.e_W_twist), fmt(r.geom_rms_twist_m),
+                        fmt(r.transpose_geom_rms_twist_m)]) + r" \\" for r in t.itertuples()]
+    _tex_table(
+        TAB / "wc_table1_conservation.tex",
+        r"Conservation and actual interface work on the Table~3 discretisation ($n_\mathrm{span}=80$, $50\times150$ plate). "
+        r"$e_F=\|\sum_i\mathbf f_i-\sum_a\mathbf F_a\|/\|\sum_a\mathbf F_a\|$; $e_M$: the same for the moment about the global origin; "
+        r"$e_{M_y}$: pitching-moment residual about the root quarter chord over $|\sum_a F_{z,a}|\,c$ (elliptic load). "
+        r"$e_W=|D|/\sum_a\|\mathbf F_a\|U_a$ with $D=\mathbf F^{T}(\mathsf G-T_F^{T})\delta\mathbf q$ the work defect of the geometry map the solver uses and "
+        r"$U_a$ the largest displacement of panel $a$ (LE, TE, $x_a$); rigid: maximum over three translations and three infinitesimal rotations with random loads; "
+        r"bending $w=0.05[(y/b)^2-(y/b)^3/3]$ and twist $w=-(x-c/2)\,0.05\sin(\pi y/2b)$ with the elliptic load (static operator tests, not structural solutions). "
+        r"Geometry: RMS force-point displacement error [m] for the twist field, of $\mathsf G$ and of the transpose $T_F^{T}$. "
+        r"MC-CRM$_\ell$: consistent line load on the quarter-chord segment, P2 trace. " + provenance() + ".",
+        "tab:wc_conservation", "llcccccccc",
+        r"Loads & Geometry & $e_F$ & $e_M$ & $e_{M_y}$ & $e_W^{\mathrm{rigid}}$ & $e_W^{\mathrm{bend}}$ & $e_W^{\mathrm{twist}}$ & RMS $\mathsf G$ [m] & RMS $T_F^{T}$ [m]",
+        body,
+        note=r"The former metric $(T_F^{T}\delta\mathbf q)^{T}\mathbf F-\delta\mathbf q^{T}T_F\mathbf F$ is omitted: it is an identity for every $T_F$. "
+             r"Chordwise camber is omitted: with one aerodynamic chordwise panel it measures a geometry-model limit, not the operators.")
     return t
 
 
-def orders_table(orders):
-    orders.to_csv(TAB / "observed_orders.csv", index=False)
-    sel = orders[orders["mode"].isin(["bending", "twist_mid", "mms_target"]) & (orders.geom_op != "transpose")
-                 & orders.force_op.isin(["crm", "mc_crm", "mc_crm_mixed", "rbf"])]
-    lines = [r"\begin{tabular}{lllcc}", r"\toprule",
-             r"Mesh & Loads / geometry & Mode & $e_W(n_\mathrm{span}=160)$ & observed order (80$\to$160) \\", r"\midrule"]
-    for r in sel.itertuples():
-        lines.append(f"{r.family} & {pair_label(r.force_op, r.geom_op)} & {DEFORM_LABEL[r.mode]} & "
-                     f"{fmt(getattr(r, 'e_W_n160', np.nan))} & {r.order_finest:.2f} \\\\")
-    lines += [r"\bottomrule", r"\end{tabular}", ""]
-    (TAB / "observed_orders.tex").write_text("\n".join(lines))
+def table2_refinement(orders, stencils):
+    """Table 2: refinement evidence, matched and non-matching meshes."""
+    rows = []
+    for fam in ("matched", "nonmatching"):
+        for (f, g) in TABLE_PAIRS:
+            rec = {"family": fam, "force_op": f, "geom_op": g}
+            for mode in ("bending", "twist_mid"):
+                o = orders[(orders.family == fam) & (orders.force_op == f) & (orders.geom_op == g) & (orders["mode"] == mode)]
+                if o.empty:
+                    continue
+                o = o.iloc[0]
+                rec[f"{mode}_e160"] = float(o.get("e_W_n160", np.nan))
+                rec[f"{mode}_order"] = float(o.order_finest)
+            st = stencils[(stencils.family == fam) & (stencils.force_op == f)] if stencils is not None else pd.DataFrame()
+            if not st.empty:
+                last = st[st.n_span == st.n_span.max()].iloc[0]
+                rec["mixed_moment_over_ch"] = float(last.max_mixed_moment_over_ch)
+                rec["second_moment_x_over_c2"] = float(last.max_second_moment_x_over_c2)
+            rows.append(rec)
+    t = pd.DataFrame(rows)
+    t.to_csv(TAB / "wc_table2_refinement.csv", index=False)
+    body = []
+    for r in t.itertuples():
+        body.append(" & ".join([r.family.replace("nonmatching", "non-matching"), FORCE_LABEL[r.force_op], GEOM_LABEL[r.geom_op],
+                                fmt(getattr(r, "bending_e160", np.nan)), f"{getattr(r, 'bending_order', np.nan):.2f}",
+                                fmt(getattr(r, "twist_mid_e160", np.nan)), f"{getattr(r, 'twist_mid_order', np.nan):.2f}",
+                                fmt(getattr(r, "mixed_moment_over_ch", np.nan)),
+                                fmt(getattr(r, "second_moment_x_over_c2", np.nan))]) + r" \\")
+    _tex_table(
+        TAB / "wc_table2_refinement.tex",
+        r"Refinement evidence for the work defect $e_W$ (elliptic load) at $n_\mathrm{span}=160$ and observed order between "
+        r"$n_\mathrm{span}=80$ and $160$. Matched: $n_y=2n_\mathrm{span}$, $n_x=n_\mathrm{span}/4$; non-matching: "
+        r"$n_y=\mathrm{round}(2.37\,n_\mathrm{span})$, $n_x=n_\mathrm{span}/4+1$. $\mu/(ch)=\max_a|\sum_i w_{ia}(x_i-x_a)(y_i-y_a)|/(c\,h)$ "
+        r"(Proposition~2, hypothesis H4); $\sigma_x^2/c^2=\max_a\sum_i|w_{ia}|(x_i-x_a)^2/c^2$, the chordwise spread of the load stencil. " + provenance() + ".",
+        "tab:wc_refinement", "lllcccccc",
+        r"Mesh & Loads & Geometry & $e_W^{\mathrm{bend}}$ & order & $e_W^{\mathrm{twist}}$ & order & $\mu/(ch)$ & $\sigma_x^2/c^2$",
+        body)
+    return t
+
+
+def _mms_rows(path, key="e_response_w"):
+    if not path.exists():
+        return None
+    d = pd.read_csv(path)
+    hcol = "h_panel" if "h_panel" in d else "h"
+    d = d.sort_values(hcol, ascending=False)
+    e, h = d[key].to_numpy(float), d[hcol].to_numpy(float)
+    p = vp.observed_order(h, e)
+    return {"e_fine": float(e[-1]), "order_last": float(p[-1]) if len(p) else np.nan,
+            "order_prev": float(p[-2]) if len(p) > 1 else np.nan, "n_levels": len(e)}
+
+
+def table4_consistency():
+    """Table 4: force-transfer consistency (MMS plate response), separate from conservation."""
+    diag = MMS / "transfer_diagnostics" / "diag_force.csv"
+    dd = pd.read_csv(diag) if diag.exists() else None
+    ops = ["mc_crm", "mc_crm_mixed", "line_mccrm", "line_mccrm_p1", "rbf"]
+    rows = []
+    for op in ops:
+        rec = {"force_op": op}
+        std = _mms_rows(MMS / "transfer" / f"transfer_force_{op}.csv")
+        if std:
+            rec.update({f"std_{k}": v for k, v in std.items()})
+        if dd is not None:
+            for align in ("aligned", "cut"):
+                s = dd[(dd["mode"] == op) & (dd.alignment == align)].sort_values("h", ascending=False)
+                if len(s) >= 2:
+                    for key in ("e_w", "e_theta"):
+                        p = vp.observed_order(s.h.to_numpy(), s[key].to_numpy())
+                        rec[f"{align}_{key}_fine"] = float(s[key].iloc[-1])
+                        rec[f"{align}_{key}_order"] = float(p[-1])
+                    rec[f"{align}_s2x"] = float(s.max_second_moment_x_over_c2.iloc[-1])
+                    rec[f"{align}_n_fine"] = int(s.n_span.iloc[-1])
+        rows.append(rec)
+    t = pd.DataFrame(rows)
+    t.to_csv(TAB / "wc_table4_consistency.csv", index=False)
+    body = []
+    for r in t.itertuples():
+        g = lambda k: getattr(r, k, np.nan)
+        body.append(" & ".join([FORCE_LABEL[r.force_op],
+                                fmt(g("aligned_e_w_fine")), f"{g('aligned_e_w_order'):.2f}",
+                                fmt(g("cut_e_w_fine")), f"{g('cut_e_w_order'):.2f}",
+                                fmt(g("cut_e_theta_fine")), f"{g('cut_e_theta_order'):.2f}",
+                                fmt(g("cut_s2x"))]) + r" \\")
+    nfine = int(np.nanmax(t.filter(like="_n_fine").to_numpy(float))) if t.filter(like="_n_fine").size else 0
+    _tex_table(
+        TAB / "wc_table4_consistency.tex",
+        r"Force-transfer consistency (method of manufactured solutions): relative $L^2$ error of the linear plate response to the "
+        r"transferred panel resultants against the response to the continuum line load on $x=c/4$, at $n_\mathrm{span}="
+        + str(nfine) + r"$, and observed order on the finest pair ($n_\mathrm{span}=8\to" + str(nfine) + r"$, plate $n_x=n_\mathrm{span}/2$, $n_y=2n_\mathrm{span}$ aligned; "
+        r"$n_x=n_\mathrm{span}/2+1$, $n_y=\mathrm{round}(2.37\,n_\mathrm{span})$ cut, where $x=c/4$ and the panel edges cut cells). "
+        r"Conservation of force and moment (Table~\ref{tab:wc_conservation}) does not imply consistency. "
+        r"$\sigma_x^2/c^2$: chordwise spread of the load stencil at the finest level. " + provenance() + ".",
+        "tab:wc_consistency", "lccccccc",
+        r"Loads & $e_w$ aligned & order & $e_w$ cut & order & $e_\theta$ cut & order & $\sigma_x^2/c^2$",
+        body)
+    return t
+
+
+def fig_consistency():
+    diag = MMS / "transfer_diagnostics" / "diag_force.csv"
+    if not diag.exists():
+        return None
+    dd = pd.read_csv(diag)
+    fig, axes = plt.subplots(1, 2, figsize=(vp.DOUBLE_COLUMN, 0.36 * vp.DOUBLE_COLUMN), sharey=True)
+    for ax, align in zip(axes, ("aligned", "cut")):
+        for k, op in enumerate(["mc_crm", "mc_crm_mixed", "line_mccrm", "line_mccrm_p1", "rbf"]):
+            s = dd[(dd["mode"] == op) & (dd.alignment == align)].sort_values("h")
+            if s.empty:
+                continue
+            ax.loglog(s.n_span, s.e_w, marker=vp.MARKERS[k], color=vp.PALETTE[k], ms=3, label=FORCE_LABEL[op])
+        n0 = float(dd.n_span.min())
+        e0 = float(dd[(dd.alignment == align)].e_w.max())
+        ax.loglog([n0, 8 * n0], [e0, e0 / 64.0], color="0.4", lw=0.6, ls="--", label="order 2")
+        ax.set_title({"aligned": r"aligned: $x=c/4$ and panel edges are mesh lines",
+                      "cut": r"cut: $x=c/4$ and panel edges cut cells"}[align], fontsize=7)
+        ax.set_xlabel(r"$n_\mathrm{span}$")
+        ns = sorted(dd.n_span.unique())
+        ax.set_xticks(ns)
+        ax.set_xticklabels([str(int(v)) for v in ns])
+        ax.minorticks_off()
+    axes[0].set_ylabel(r"plate-response error $\|w_h-w_c\|_{L^2}/\|w_c\|_{L^2}$")
+    axes[0].legend(fontsize=6)
+    return vp.savefig(fig, FIG / "force_consistency")
 
 
 # --------------------------------------------------------------------------- (d) coupled
@@ -263,7 +406,8 @@ def coupled(sets):
         sd = STUDY / "results" / set_name
         if not sd.exists():
             continue
-        cases = vp.load_set(sd, require_completed=False)
+        # Table 3 of the section is generated only from completed coupled runs.
+        cases = vp.load_set(sd, require_completed=True)
         cases = [c for c in cases if c.energy is not None and len(c.energy) > 0]
         if cases:
             cases_all.append((set_name, cases))
@@ -318,6 +462,26 @@ def coupled(sets):
         lines += [r"\bottomrule", r"\end{tabular}", ""]
         (TAB / f"coupled_{set_name}.tex").write_text("\n".join(lines))
         out[set_name] = tab.to_dict(orient="records")
+    # Section Table 3: the Table 3 discretisation ('operators') when complete, else the smoke set (stated).
+    chosen = "operators" if "operators" in out else ("smoke" if "smoke" in out else None)
+    if chosen is not None:
+        tab = pd.DataFrame(out[chosen])
+        body = [" & ".join([r.label.replace("mu", r"$\mu$").replace("line MC-CRM", r"MC-CRM$_\ell$"), str(r.intervals),
+                            fmt(r.median_interval_rel_defect), fmt(r.max_interval_rel_defect),
+                            fmt(r.final_cum_relative_defect), fmt(r.mean_e_F), fmt(r.mean_e_M),
+                            fmt(r.mean_cp_geometry_rel_rms)]) + r" \\" for r in tab.itertuples()]
+        what = (r"Table~3 discretisation, 1500 intervals of $10^{-3}$\,s" if chosen == "operators" else
+                r"SMOKE SET ONLY ($n_\mathrm{span}=16$, $8\times32$ plate, 40 intervals): replace by the \texttt{operators} set before publication")
+        _tex_table(
+            TAB / "wc_table3_coupled.tex",
+            r"Coupled interface energy balance (" + what + r"). Per interval $k$: $W_f^k=\mathbf F^k\cdot(\mathbf X^{k+1}-\mathbf X^k)$ "
+            r"(fluid force times the motion of its own force points), $W_s^k=\mathbf f^k\cdot(\mathbf q^k-\mathbf q^{k-1})$; "
+            r"$e_W^k=|W_f^k-W_s^k|/\max(|W_f^k|,|W_s^k|)$ (not interchangeable with the static $e_W$ of Table~\ref{tab:wc_conservation}); "
+            r"cumulative: $|\sum_k(W_f^k-W_s^k)|/\sum_k\sum_a|\mathbf F_a^k||\Delta\mathbf X_a^k|$; mean $e_F$, $e_M$ over the run; "
+            r"CP geometry: relative RMS control-point displacement error. " + provenance() + ".",
+            "tab:wc_coupled", "lccccccc",
+            r"Loads / geometry & intervals & median $e_W^k$ & max $e_W^k$ & cumulative & mean $e_F$ & mean $e_M$ & CP geom.",
+            body)
     fig.suptitle("Coupled runs: interface energy defect per interval (left), cumulative (centre), cumulative relative (right)",
                  fontsize=7, y=1.01)
     fig.tight_layout()
@@ -335,8 +499,13 @@ def main(argv=None):
     m, w, s, o, rep = load_operator()
     figs = [fig_rigid(m), fig_convergence(m, "matched"), fig_convergence(m, "nonmatching"), fig_tradeoff(m)]
     orders = observed_orders(m)
-    orders_table(orders)
-    t4 = table4(m, w)
+    orders.to_csv(TAB / "observed_orders.csv", index=False)
+    t1 = table1_conservation(m, w)
+    t2 = table2_refinement(orders, s)
+    t4 = table4_consistency()
+    fc = fig_consistency()
+    if fc is not None:
+        figs.append(fc)
     if s is not None:
         s.to_csv(TAB / "stencil_moments.csv", index=False)
     rig = m[(m.mode_class == "rigid") & (m.force == "random")]
@@ -352,7 +521,10 @@ def main(argv=None):
         "mc_crm_mixed": o[["n_span", "family"] + [c for c in o.columns if c.startswith("mcmix_")]].to_dict(orient="records"),
         "orders": orders[orders["mode"].isin(["bending", "twist_mid", "mms_target", "camber"])
                          & (orders.geom_op != "transpose")].to_dict(orient="records"),
-        "table4": t4.to_dict(orient="records"),
+        "table1_conservation": t1.to_dict(orient="records"),
+        "table2_refinement": t2.to_dict(orient="records"),
+        "table4_consistency": t4.to_dict(orient="records"),
+        "line_mccrm": o[["n_span", "family"] + [c for c in o.columns if c.startswith("line_")]].to_dict(orient="records"),
         "coupled": coupled([x for x in a.sets.split(",") if x]),
     }
     (TAB / "summary.json").write_text(json.dumps(summary, indent=2, default=float))

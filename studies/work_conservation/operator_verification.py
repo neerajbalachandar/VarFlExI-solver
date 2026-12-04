@@ -22,8 +22,12 @@ reproduce affine fields at x_a and the weights have vanishing mixed moment
 * force maps  : crm (plain), mc_crm (moment-constrained, production default),
                 mc_crm_mixed (MC-CRM + zero mixed moment, opt-in key
                 crm_mixed_moment_constraint),
-                rbf (F15: conservative transpose of the RBF interpolant),
-                rbf_shepard (pre-F15 row-normalised filter, for comparison);
+                rbf (F15: conservative transpose of the Wendland-C2 interpolant),
+                line_mccrm (consistent line load on the bound-vortex segment,
+                P2 trace DOFs; coupling/utils/line_transfer.py),
+                line_mccrm_p1 (the same line integral of the CG1 basis,
+                vertex DOFs only: diagnostic);
+                the retired Shepard filter is no longer evaluated;
 * geometry    : crm, rbf (separate operators, production), transpose (T_F^T,
                 the van Schie et al. 2023 construction);
 * modes       : 3 translations, 3 infinitesimal rotations, affine, bending,
@@ -76,12 +80,18 @@ FAMILIES = {
     "baseline": lambda n: (50, 150),
 }
 FAMILY_LEVELS = {"baseline": [80]}
-FORCE_OPS = ["crm", "mc_crm", "mc_crm_mixed", "rbf", "rbf_shepard"]
-GEOM_OPS = ["crm", "rbf", "transpose"]
+FORCE_OPS = ["crm", "mc_crm", "mc_crm_mixed", "rbf", "line_mccrm", "line_mccrm_p1"]
+GEOM_OPS = ["crm", "rbf", "trace", "transpose"]
 RIGID_MODES = ["tx", "ty", "tz", "rx", "ry", "rz"]
 DEFORM_MODES = ["affine", "bending", "twist_mid", "twist_bv", "camber", "mms_target", "random_smooth"]
-MODES = RIGID_MODES + DEFORM_MODES
+# Finite-rotation displacement fields (studies/TODO.md Sec. 2.3): rigid rotations of
+# 0.5 rad (u = (Q - I) X, affine, so Proposition 1 applies verbatim) and a spanwise
+# roll into a circular arc with a 1 rad tip rotation (u = phi(X) - X).
+FINITE_MODES = ["frot_x", "frot_y", "frot_z", "f_roll"]
+FINITE_ANGLE = 0.5
+MODES = RIGID_MODES + DEFORM_MODES + FINITE_MODES
 FORCES = ["elliptic", "random"]
+TWIST_BETA_PRIME = {}  # filled by make_modes
 TRANSLATION = 1.0e-2   # m
 ROTATION = 1.0e-2      # rad (infinitesimal: linearised rotation field)
 
@@ -133,7 +143,6 @@ class Level:
         from dolfin import Constant
         from utils import ReissnerMindlinModel, SolidDomain
         from coupling.utils.coupling_transfer import CouplingTransfer
-        from coupling.utils.rbf_transfer import ShepardFilter
 
         s, fl, cp = base["solid"], base["fluid"], base["coupling"]
         self.n = n_span
@@ -165,8 +174,16 @@ class Level:
         tr_rbf = CouplingTransfer(force_transfer_mode="rbf", displacement_transfer_mode="rbf",
                                   crm_moment_conservative=False, **common)
         timings["rbf_operators_s"] = time.perf_counter() - t0
-        self.tr_crm, self.tr_rbf = tr_crm, tr_rbf
+        t0 = time.perf_counter()
+        tr_line = CouplingTransfer(force_transfer_mode="line_mccrm", displacement_transfer_mode="trace",
+                                   crm_moment_conservative=False, line_trace_degree=2, **common)
+        timings["line_mccrm_operator_s"] = tr_line.line_setup_time
+        tr_line1 = CouplingTransfer(force_transfer_mode="line_mccrm", displacement_transfer_mode="crm",
+                                    crm_moment_conservative=False, line_trace_degree=1, **common)
+        timings["line_mccrm_p1_operator_s"] = tr_line1.line_setup_time
+        self.tr_crm, self.tr_rbf, self.tr_line, self.tr_line1 = tr_crm, tr_rbf, tr_line, tr_line1
         self.timings = timings
+        self.line_stats = tr_line.line_operator.stats
 
         X = tr_crm.interface_coords[:, :2]
         if not np.array_equal(X, tr_crm.crm_backend.force_dof_coords):
@@ -187,9 +204,15 @@ class Level:
             "mc_crm": tr_crm.crm_transfer_matrix / A[None, :],
             "mc_crm_mixed": C_mix / A[None, :],
             "rbf": tr_rbf.rbf_backend.H.T.copy(),
-            "rbf_shepard": ShepardFilter(self.xa[:, :2], X, float(cp["rbf_radius"]),
-                                         int(cp["rbf_neighbors"])).matrix().T,
+            "line_mccrm": tr_line.line_operator.W.toarray(),
+            "line_mccrm_p1": tr_line1.line_operator.W.toarray(),
         }
+        # Solid points of each load map: CG1 vertices, or the P2 trace (vertices +
+        # edge midpoints) for line_mccrm. Modes are sampled at these points, i.e.
+        # dq is the nodal vector of the P2 interpolant restricted to the trace.
+        X2 = tr_line.load_coords
+        self.P = {k: self.X for k in self.T}
+        self.P["line_mccrm"] = np.column_stack((X2, np.zeros(len(X2))))
         self.mc_stats = tr_crm.crm_moment_operator_stats
         # Station maps (n x N) for the LE/TE geometry.
         n = n_span
@@ -197,10 +220,16 @@ class Level:
             "crm": ((tr_crm.geometry_crm_le / tr_crm.geometry_crm_le_lengths[None, :]).T,
                     (tr_crm.geometry_crm_te / tr_crm.geometry_crm_te_lengths[None, :]).T),
             "rbf": (tr_rbf.geometry_rbf_H[:n, :], tr_rbf.geometry_rbf_H[n:, :]),
+            # exact P2 evaluation at the stations, acting on the P2 trace values
+            "trace": (tr_line.geometry_trace.E[:n, :].toarray(), tr_line.geometry_trace.E[n:, :].toarray()),
         }
+        if not np.allclose(tr_line.geometry_trace.coords, tr_line.load_coords):
+            raise RuntimeError("trace geometry and line-load trace orderings differ")
         B_le, B_te, self.y_st, self.y_nodes = fluid_force_point_map(n, self.span, self.eta_bv)
         self.B_le, self.B_te = B_le, B_te
         self.G = {k: B_le @ le + B_te @ te for k, (le, te) in self.Gst.items()}
+        # source points of each geometry map (CG1 vertices, or the P2 trace)
+        self.Gsrc = {"crm": self.X, "rbf": self.X, "trace": self.P["line_mccrm"]}
         self.rbf_radius_used = tr_rbf.rbf_radius
         self.selfcheck = self._selfcheck()
 
@@ -214,12 +243,18 @@ class Level:
         out["force_mc_crm"] = float(np.max(np.abs(f1 - self.T["mc_crm"] @ F)))
         _, f2 = self.tr_rbf.apply_force_transfer(F)
         out["force_rbf"] = float(np.max(np.abs(f2 - self.T["rbf"] @ F)))
+        _, f3 = self.tr_line.apply_force_transfer(F)
+        out["force_line_mccrm"] = float(np.max(np.abs(f3 - self.T["line_mccrm"] @ F)))
         le, te, _, _ = self.tr_crm.apply_geometry_transfer(None, fallback_tree=None, fallback_vals=dq)
         out["geometry_crm"] = float(max(np.abs(le - self.Gst["crm"][0] @ dq).max(),
                                         np.abs(te - self.Gst["crm"][1] @ dq).max()))
         le, te, _, _ = self.tr_rbf.apply_geometry_transfer(None, fallback_tree=None, fallback_vals=dq)
         out["geometry_rbf"] = float(max(np.abs(le - self.Gst["rbf"][0] @ dq).max(),
                                         np.abs(te - self.Gst["rbf"][1] @ dq).max()))
+        dq2 = rng.standard_normal((self.P["line_mccrm"].shape[0], 3))
+        le, te, _, _ = self.tr_line.apply_geometry_transfer(None, fallback_tree=None, fallback_vals=dq2)
+        out["geometry_trace"] = float(max(np.abs(le - self.Gst["trace"][0] @ dq2).max(),
+                                          np.abs(te - self.Gst["trace"][1] @ dq2).max()))
         # The old per-step metric (adjoint identity), for the record.
         out["operator_adjointness_mc_crm"] = float(self._adjoint(self.tr_crm, rng))
         out["operator_adjointness_rbf"] = float(self._adjoint(self.tr_rbf, rng))
@@ -272,6 +307,9 @@ def make_modes(span, chord, eta_force, seed=11):
     modes["bending"] = (lambda P: z3(0.05 * ((P[:, 1] / span) ** 2 - (P[:, 1] / span) ** 3 / 3.0)), None)
     modes["twist_mid"] = (lambda P: z3(-(P[:, 0] - 0.5 * chord) * 0.05 * np.sin(0.5 * np.pi * P[:, 1] / span)), None)
     modes["twist_bv"] = (lambda P: z3(-(P[:, 0] - eta_force * chord) * 0.05 * np.sin(0.5 * np.pi * P[:, 1] / span)), None)
+    # beta'(y) of the twist fields w = alpha(y) + beta(y)(x - x0), beta = -0.05 sin(pi y / 2b)
+    TWIST_BETA_PRIME["twist_mid"] = TWIST_BETA_PRIME["twist_bv"] = (
+        lambda y: -0.05 * (0.5 * np.pi / span) * np.cos(0.5 * np.pi * y / span))
     modes["camber"] = (lambda P: z3(0.004 * 4.0 * (P[:, 0] / chord) * (1.0 - P[:, 0] / chord) * (P[:, 1] / span) ** 2), None)
 
     def mms(P):
@@ -286,6 +324,18 @@ def make_modes(span, chord, eta_force, seed=11):
             out += amp[None, :] * (np.sin(np.pi * ks * s + ps) * np.cos(np.pi * kx * xi + px))[:, None]
         return out
     modes["random_smooth"] = (rnd, None)
+
+    sys.path.insert(0, str(ROOT / "solid"))
+    from utils.finite_rotation import expm_so3
+    for k, ax in (("frot_x", [1.0, 0, 0]), ("frot_y", [0, 1.0, 0]), ("frot_z", [0, 0, 1.0])):
+        A = expm_so3(FINITE_ANGLE * np.asarray(ax)) - np.eye(3)
+        modes[k] = ((lambda P, A=A: (P - x0[None, :]) @ A.T), None)
+    Rr = span / 1.0      # arc radius: tip rotation span / R = 1 rad
+
+    def roll(P):
+        y = P[:, 1]
+        return np.column_stack((0.0 * y, Rr * np.sin(y / Rr) - y, Rr * (1.0 - np.cos(y / Rr))))
+    modes["f_roll"] = (roll, None)
     return modes, x0
 
 
@@ -320,9 +370,9 @@ def stencil_moments(level: Level):
     and second moments, normalised by the panel width h and chord c."""
     out = []
     h, c = level.span / level.n, level.chord
-    dx = level.X[:, 0:1] - level.xa[None, :, 0]
-    dy = level.X[:, 1:2] - level.xa[None, :, 1]
     for top, T in level.T.items():
+        dx = level.P[top][:, 0:1] - level.xa[None, :, 0]
+        dy = level.P[top][:, 1:2] - level.xa[None, :, 1]
         out.append({
             "n_span": level.n, "family": level.family, "force_op": top,
             "max_partition_of_unity_error": float(np.max(np.abs(T.sum(axis=0) - 1.0))),
@@ -333,8 +383,26 @@ def stencil_moments(level: Level):
             "max_second_moment_y_over_h2": float(np.max((np.abs(T) * dy ** 2).sum(axis=0))) / h ** 2,
             "max_second_moment_x_over_c2": float(np.max((np.abs(T) * dx ** 2).sum(axis=0))) / c ** 2,
             "min_weight": float(T.min()),
+            "negative_weight_fraction": float(np.mean(T[np.abs(T) > 1e-14] < 0.0)),
+            "median_support_size": float(np.median((np.abs(T) > 1e-14).sum(axis=0))),
         })
     return out
+
+
+def mixed_moments(level: Level, top, T, gop):
+    """mu_a = sum w (x - x_a)(y - y_a) of the load stencil and of the geometry stencil."""
+    Xs = level.P[top]
+    xi = Xs[:, 0:1] - level.xa[None, :, 0]
+    et = Xs[:, 1:2] - level.xa[None, :, 1]
+    mu_w = (T * xi * et).sum(axis=0)
+    if gop == "transpose":
+        mu_g = mu_w
+    else:
+        Gm = level.G[gop]
+        xg = level.Gsrc[gop][:, 0][None, :] - level.xa[:, 0:1]
+        yg = level.Gsrc[gop][:, 1][None, :] - level.xa[:, 1:2]
+        mu_g = (Gm * xg * yg).sum(axis=1)
+    return mu_w, mu_g
 
 
 def evaluate(level: Level, modes, x0, forces):
@@ -342,11 +410,12 @@ def evaluate(level: Level, modes, x0, forces):
     for fname, F in forces.items():
         for top, T in level.T.items():
             f = T @ F
+            Xs = level.P[top]
             Ff, Mf = wrench(level.xa, F, x0)
-            Fs, Ms = wrench(level.X, f, x0)
+            Fs, Ms = wrench(Xs, f, x0)
             rM = Ms - Mf
             Mf0 = np.cross(level.xa, F).sum(axis=0)
-            Ms0 = np.cross(level.X, f).sum(axis=0)
+            Ms0 = np.cross(Xs, f).sum(axis=0)
             Fz = abs(Ff[2]) if abs(Ff[2]) > 0 else np.linalg.norm(Ff)
             wrows.append({
                 "n_span": level.n, "family": level.family, "force_op": top, "force": fname,
@@ -359,10 +428,11 @@ def evaluate(level: Level, modes, x0, forces):
             })
             for gop in GEOM_OPS:
                 for mname, (mf, theta) in modes.items():
-                    dq = mf(level.X)
+                    dq = mf(Xs)                    # displacement on the load trace
                     du_a = mf(level.xa)
                     Tt_dq = T.T @ dq
-                    dx = Tt_dq if gop == "transpose" else level.G[gop] @ dq
+                    # G acts on the CG1 vertex values (production geometry path).
+                    dx = Tt_dq if gop == "transpose" else level.G[gop] @ mf(level.Gsrc[gop])
                     Wf = float(np.sum(F * dx))
                     Ws = float(np.sum(f * dq))
                     D = Wf - Ws
@@ -375,7 +445,8 @@ def evaluate(level: Level, modes, x0, forces):
                     row = {
                         "n_span": level.n, "family": level.family, "nx": level.nx, "ny": level.ny,
                         "h_panel_m": level.span / level.n, "force_op": top, "geom_op": gop,
-                        "mode": mname, "mode_class": "rigid" if mname in RIGID_MODES else "deformation",
+                        "mode": mname, "mode_class": ("rigid" if mname in RIGID_MODES else
+                                                      "finite" if mname in FINITE_MODES else "deformation"),
                         "force": fname, "W_fluid_J": Wf, "W_solid_J": Ws, "D_J": D,
                         # e_W: defect relative to the reference work sum_a |F_a| U_a (well
                         # defined for every mode); e_W_paper: |D| / max(|dW_f|, |dW_s|)
@@ -388,6 +459,8 @@ def evaluate(level: Level, modes, x0, forces):
                         "op_defect_rel": rms_norm(op_def) / ref if ref > 0 else float("nan"),
                         "geom_err_rel": rms_norm(dx - du_a) / ref if ref > 0 else float("nan"),
                         "geom_err_max_m": float(np.max(np.linalg.norm(dx - du_a, axis=1))),
+                        "geom_err_rms_m": rms_norm(dx - du_a),
+                        "transpose_geom_err_rms_m": rms_norm(Tt_dq - du_a),
                         "transpose_geom_err_rel": rms_norm(Tt_dq - du_a) / ref if ref > 0 else float("nan"),
                         "theorem2_bound_ratio": abs(D) / max(float(np.sum(np.linalg.norm(F, axis=1)))
                                                               * float(np.max(np.linalg.norm(op_def, axis=1))), 1e-300),
@@ -395,6 +468,19 @@ def evaluate(level: Level, modes, x0, forces):
                         # (round-off for any T_F; audit F14), same normalisation as e_W.
                         "e_W_identity_adjoint": abs(W_id_f - Ws) / W_ref if W_ref > 1e-300 else float("nan"),
                     }
+                    if mname in FINITE_MODES:
+                        # moment balance about the origin in the DEFORMED configuration
+                        Mf_def = np.cross(level.xa + du_a, F).sum(axis=0)
+                        Ms_def = np.cross(Xs + dq, f).sum(axis=0)
+                        row["e_M_deformed"] = float(np.linalg.norm(Ms_def - Mf_def) / np.linalg.norm(Mf_def))
+                    if mname in TWIST_BETA_PRIME:
+                        # Proposition 2: e_a = beta'(y_a)(mu^G_a - mu^W_a) + r_a, |r_a| = O(h^2).
+                        mu_w, mu_g = mixed_moments(level, top, T, gop)
+                        bp = TWIST_BETA_PRIME[mname](level.xa[:, 1])
+                        D_mu = float(np.sum(F[:, 2] * bp * (mu_g - mu_w)))
+                        row["D_mu_pred_J"] = D_mu
+                        row["e_W_mu_pred"] = abs(D_mu) / W_ref if W_ref > 1e-300 else float("nan")
+                        row["e_W_remainder"] = abs(D - D_mu) / W_ref if W_ref > 1e-300 else float("nan")
                     if theta is not None and np.any(theta != 0):
                         # Corollary: for a rigid rotation and a G exact on rigid motions,
                         # D = -theta . r_M (r_M = M_solid - M_fluid about the rotation centre).
@@ -469,6 +555,7 @@ def main(argv=None):
                            **{f"selfcheck_{k}": v for k, v in lev.selfcheck.items()},
                            **{f"mc_crm_{k}": v for k, v in lev.mc_stats.items() if not k.endswith("_ids")},
                            **{f"mcmix_{k}": v for k, v in lev.mix_stats.items() if not k.endswith("_ids")},
+                           **{f"line_{k}": v for k, v in lev.line_stats.items()},
                            **lev.timings, "level_wall_s": time.perf_counter() - t0})
             print(f"[{fam}] n_span={n}: N={lev.N}, {time.perf_counter() - t0:.1f}s, "
                   f"selfcheck max={max(v for k, v in lev.selfcheck.items() if not k.startswith('operator')):.1e}",

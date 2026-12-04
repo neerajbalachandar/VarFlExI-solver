@@ -43,6 +43,7 @@ solid_integrator:
 structural:
   spatial:                     # static nonlinear MMS (no time error)
     meshes: [[4, 16], [8, 32], [16, 64], [32, 128]]
+    target_shape: twist_cosine
     load_time: 0.03            # S(load_time) scales the static state
     expected_order_l2: 3.0
     expected_order_h1: 2.0
@@ -68,9 +69,10 @@ vpm:                           # standalone free-space rVPM field MMS
   final_time: 0.006
   spatial:
     h: [0.03, 0.0212, 0.015, 0.0106, 0.0075]
-    lambda: 1.3                # sigma = lambda h
+    lambda: 1.3                # sigma/h at the coarsest spatial level
+    sigma_exponent: 0.75       # sigma ~ h^q; overlap increases under refinement
     dt: 0.0005
-    expected_order: 2.0
+    expected_order: 1.5        # O(sigma^2), sigma ~ h^0.75; measured against h
   temporal:
     h: 0.015
     dts: [0.003, 0.0015, 0.00075, 0.000375]

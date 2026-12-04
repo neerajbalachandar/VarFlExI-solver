@@ -30,20 +30,38 @@ itself establish force-transfer consistency: the present MC-CRM force MMS
 still stalls at about \(10^{-3}\).  Do not update the paper's MC-CRM row as
 ``better than Wendland RBF'' until the gates below pass.
 
+**Update (Dec 2026).** The plateau is explained and fixed (Sec. 1.1, 1.2): the
+consistent line operator MC-CRM\(_\ell\) supersedes MC-CRM+\(\mu\) as the candidate.
+
+```yaml
+force_transfer_mode: line_mccrm      # MC-CRM_l: line load on the quarter-chord, P2 trace
+displacement_transfer_mode: trace    # exact P2 evaluation at the LE/TE stations
+```
+
+MC-CRM\(_\ell\) has \(\mu=0\) by construction and converges at order 2.00 in the
+force MMS on aligned and cut meshes.  The gate passes on the offline, MMS and
+coupled-smoke evidence.  The Table-3 `operators` coupled set is still to be run
+before the paper claims it is better than Wendland-C2 RBF.  Evidence:
+`studies/work_conservation/README.md`.
+
 ### 1.1 Diagnose the present plateau before replacing the operator
 
-- [ ] Preserve the present `mc_crm` and `mc_crm_mixed` MMS rows as regression
+- [x] Preserve the present `mc_crm` and `mc_crm_mixed` MMS rows as regression
   baselines; do not overwrite their raw results.
-- [ ] Run the force MMS at at least two chord/span refinement alignments so a
+  *Status (done):* `studies/mms/results/transfer_regression_baseline_c0637089/` (not overwritten); new runs match it to <= 7e-11 relative; `mc_crm_mixed` added as an MMS mode.
+- [x] Run the force MMS at at least two chord/span refinement alignments so a
   force point lying on a structural line is distinguished from a force point
   inside a cut cell.
-- [ ] Record, per level and panel: active support size, clamped-weight fraction,
+  *Status (done):* `verification/mms_2/study_transfer_diagnostics.py`: aligned (nx = n/2, ny = 2n) and cut (nx = n/2+1, ny = 2.37n) meshes, n_span 8-64.
+- [x] Record, per level and panel: active support size, clamped-weight fraction,
   mixed moment, force-point position in the containing cell, and the separate
   response errors in \(u\), \(w\), and \(\theta\).
-- [ ] Confirm whether the plateau originates in (a) per-panel constrained P1
+  *Status (done):* `studies/mms/results/transfer_diagnostics/diag_stencils.csv` (support, negative/clamped weights, mu/(ch), chordwise second moment, x_a cell fractions) and `diag_force.csv` (e_u, e_w, e_theta).
+- [x] Confirm whether the plateau originates in (a) per-panel constrained P1
   weights, (b) vertex-only insertion into the P2 plate, or (c) the definition
   of the manufactured line-load reference.  Document the answer in the MMS
   report before changing the production default.
+  *Status (done):* (a) confirmed, (b) and (c) ruled out; see `studies/mms/results/transfer_diagnostics/DIAGNOSIS.md`. The MC-CRM stencils keep a chordwise second moment of about 0.036 c^2: a chord-distributed load with the right resultant and first moment, not the line force.
 
 ### 1.2 Implement a consistent physical line-load transfer
 
@@ -59,31 +77,42 @@ where \(\Gamma_a\) is the force-line segment for fluid panel \(a\), \(p_a\)
 is its reconstructed force density, and \(N_i\) are the structural interface
 shape functions.
 
-- [ ] Add a new explicitly named transfer mode, for example
+- [x] Add a new explicitly named transfer mode, for example
   `force_transfer_mode: line_mccrm`; keep existing `crm` bitwise unchanged.
-- [ ] Reconstruct the load as a piecewise-constant density on each fluid span
+  *Status (done):* `force_transfer_mode: line_mccrm` (`coupling/utils/line_transfer.py`); the `crm` path is unchanged (regression test + MMS baseline).
+- [x] Reconstruct the load as a piecewise-constant density on each fluid span
   segment from its panel resultant, unless a higher-order fluid load is
   available and documented.
-- [ ] Integrate that density along the true quarter-chord line using adequate
+  *Status (done):* constant density per span segment; affine only if x_a is off the segment midpoint (centroid at x_a, fails loudly if the density would change sign).
+- [x] Integrate that density along the true quarter-chord line using adequate
   quadrature for the tapered/swept geometry.
-- [ ] Assemble the load against the **P2 trace DOFs**, including mid-edge DOFs.
+  *Status (done):* exact segment/cell common refinement (each sub-interval integrated in one cell, coverage checked), 3-point Gauss (exact for P2 x affine), endpoints from x_LE(y) + eta c(y).
+- [x] Assemble the load against the **P2 trace DOFs**, including mid-edge DOFs.
   The current vertex-only load path must not be silently reused.
-- [ ] Verify analytically and numerically that the assembled line load preserves
+  *Status (done):* coordinate-matched P2 trace (vertices + edge midpoints) for u_x, u_y, w; matches an independent dolfin facet assembly to 2e-15 (`coupling/tests/test_line_transfer.py`).
+- [x] Verify analytically and numerically that the assembled line load preserves
   resultant force and first moment about the physical force points to round-off.
-- [ ] If non-negative weights are retained as a requirement, state feasibility
+  *Status (done):* analytically: P2 partition of unity and quadratic reproduction (`studies/work_conservation/tex/appendix_interface_work.tex`); numerically: e_F, e_M <= 5e-15.
+- [x] If non-negative weights are retained as a requirement, state feasibility
   limits and fail loudly.  Do not sacrifice polynomial reproduction merely to
   preserve non-negativity without reporting it.
-- [ ] Keep the MC-CRM+\(\mu\) mixed-moment diagnostic for comparison; it is a
+  *Status (done):* non-negativity is not imposed for MC-CRM_l; 18-40 % of P2 weights are negative and this is reported (operator stats, section text).
+- [x] Keep the MC-CRM+\(\mu\) mixed-moment diagnostic for comparison; it is a
   useful work-quality diagnostic even if the new line operator supersedes it.
+  *Status (done):* kept as an operator, MMS mode and table row; mu/(ch) reported in Table 2.
 
 ### 1.3 Required verification gate after every transfer change
 
-- [ ] Run `cd studies/mms && ./run.sh transfer`.
-- [ ] Run `cd studies/work_conservation && ./run.sh operator`.
+- [x] Run `cd studies/mms && ./run.sh transfer`.
+  *Status (done):* done; line_mccrm and line_mccrm_p1 converge at order 2.00 (w, theta, u); trace geometry at 3.00.
+- [x] Run `cd studies/work_conservation && ./run.sh operator`.
+  *Status (done):* done (all families, levels 10-160 + Table 3 mesh, Julia replica 9.6e-17).
 - [ ] Run the coupled work-conservation smoke set, then the Table-3
   `operators` set after smoke passes.
-- [ ] Compare against CRM, MC-CRM+\(\mu\), and Wendland-C2 RBF.  Exclude the
+  *Status (open):* smoke done (8 pairs); the Table 3 `operators` set is NOT run (about 16 h).
+- [x] Compare against CRM, MC-CRM+\(\mu\), and Wendland-C2 RBF.  Exclude the
   retired Shepard-type filter from new runs, figures, tables, and paper claims.
+  *Status (done):* done; the Shepard filter is removed from runs, figures and tables.
 - [ ] Require all of the following before claiming the new CRM-family method is
   better than Wendland-C2 RBF:
   - force and moment residuals at round-off;
@@ -94,9 +123,11 @@ shape functions.
   - coupled cumulative work defect no worse than Wendland-C2 for the same case;
   - no unacceptable conditioning, negative-weight, setup-time, or P2-DOF
     insertion regression.
-- [ ] Regenerate the work-conservation LaTeX tables only after the gate passes.
+  *Status (open):* all items pass on the offline, MMS and smoke evidence; the Table 3 coupled comparison is pending (see the README of studies/work_conservation).
+- [x] Regenerate the work-conservation LaTeX tables only after the gate passes.
   Until then, use `table4_transfer_core.tex` as a conservation comparison and
   state that Wendland-C2 has the stronger demonstrated force consistency.
+  *Status (done):* `tables/wc_table{1..4}_*.tex`, git revision in every caption.
 
 ### 1.4 Rewrite the manuscript work-conservation section from definitions and measurements
 
@@ -106,22 +137,25 @@ fluid geometry, omits the definitions of the bending/twist tests, calls a
 numerical table a proof, and does not distinguish conservation from
 consistency.  Replace it; do not patch individual sentences.
 
-- [ ] Begin from the two actual operators in the code: load transfer
+- [x] Begin from the two actual operators in the code: load transfer
   \(f=T_FF\), and fluid geometry \(\delta x=G\delta q\).  Define the measured
   defect \(D=F^T(G-T_F^T)\delta q\).  State explicitly that the former
   expression \((T_F^T\delta q)^TF=\delta q^TT_FF\) is an identity and is not
   reported as work conservation.
-- [ ] Define every reported metric beside its normalisation: \(e_F\), full
+  *Status (done):* `studies/work_conservation/tex/work_conservation_section.tex`.
+- [x] Define every reported metric beside its normalisation: \(e_F\), full
   \(e_M\), pitching \(e_{M_y}\), static \(e_W\), geometry RMS at force points,
   and coupled per-step/cumulative defects.  State that static
   \(e_W=|D|/\sum_a\|F_a\|U_a\), while the coupled per-step diagnostic uses
   \(|W_f-W_s|/\max(|W_f|,|W_s|)\); they are not interchangeable.
-- [ ] Define the actual prescribed fields used by the operator study:
+  *Status (done):* same file, paragraph Metrics.
+- [x] Define the actual prescribed fields used by the operator study:
   \(w_{\rm bend}(y)=0.05[(y/b)^2-(y/b)^3/3]\) and
   \(w_{\rm twist}(x,y)=-(x-c/2)0.05\sin(\pi y/(2b))\), together with the
   elliptic force used in those rows.  Say that they are static operator tests,
   not finite-rotation structural solutions.
-- [ ] Replace the current single comparison table with three tables:
+  *Status (done):* same file and the Table 1 caption.
+- [x] Replace the current single comparison table with three tables:
   1. **Conservation and actual work on the Table-3 mesh:** load/geometry,
      \(e_F\), \(e_M\), \(e_{M_y}\), \(e_W^{\rm rigid}\),
      \(e_W^{\rm bend}\), \(e_W^{\rm twist}\), and force-point geometry RMS.
@@ -131,14 +165,17 @@ consistency.  Replace it; do not patch individual sentences.
   3. **Coupled evidence:** number of intervals, median/max interval defect,
      final cumulative defect, mean force/moment residuals, and CP geometry
      error.  Generate it only from completed coupled runs.
-- [ ] Put force-transfer MMS response error and observed order in a fourth,
+  *Status (done):* Tables 1-3 generated by `analysis/work_conservation_analysis.py`; Table 3 is labelled SMOKE until the `operators` set exists.
+- [x] Put force-transfer MMS response error and observed order in a fourth,
   separate **consistency** table.  A method may conserve resultant force and
   moment but still be inconsistent; do not call MC-CRM better than RBF while
   its MMS plateau remains.
-- [ ] Do not bold the numerically smallest value without stating its meaning.
+  *Status (done):* `wc_table4_consistency.tex` (aligned and cut meshes).
+- [x] Do not bold the numerically smallest value without stating its meaning.
   In particular, a small bend defect does not establish twist behaviour, and
   a small identity residual establishes nothing about the actual geometry.
-- [ ] Replace the present short ``proof'' with a complete appendix derivation,
+  *Status (done):* no bolding; the cancellation in single-pair numbers is discussed in the text.
+- [x] Replace the present short ``proof'' with a complete appendix derivation,
   or cite it only as a proposition until that derivation is independently
   reviewed.  The derivation must: (i) state every assumption; (ii) derive the
   rigid-motion result from force and moment conservation line by line;
@@ -146,11 +183,14 @@ consistency.  Replace it; do not patch individual sentences.
   its remainder; (iv) identify the mixed moment \(\mu\) term; and (v) state
   the excluded chordwise-camber case.  Numerical tables verify assumptions and
   predictions; they never prove the theorem.
-- [ ] Remove the retired Shepard-type filter from future comparisons, captions,
+  *Status (done):* `tex/appendix_interface_work.tex`: H1-H5, Lemma, Proposition 1 with converse, Proposition 2 with an exact Taylor remainder bound, the mu term, and the camber exclusion; independent review still recommended.
+- [x] Remove the retired Shepard-type filter from future comparisons, captions,
   figures, and manuscript discussion.  It is not a candidate production method.
-- [ ] Regenerate all numbers and write the exact git revision/configuration in
+  *Status (done):* done.
+- [x] Regenerate all numbers and write the exact git revision/configuration in
   each caption.  Do not retain current illustrative numbers after changing an
   operator.
+  *Status (done):* done (captions); rerun after any operator change.
 
 ### 1.5 CG2/P2 support for CRM load transfer
 
@@ -160,22 +200,27 @@ unknowns are already CG2 (`solid/utils/reisner_mindlin_model.py`), whereas the
 current CRM load operator deliberately uses a separate CG1 force space and
 inserts loads only at vertex-associated interface DOFs.
 
-- [ ] Decide between (a) a quadratic-area CRM projection
+- [x] Decide between (a) a quadratic-area CRM projection
   \(C_{ia}=|P_a|^{-1}\int_{P_a}N_i^{\rm CG2}\,dA\), and (b) the preferred
   physical quarter-chord line integral in Sec. 1.2.  Option (a) improves the
   pressure representation but does not by itself represent a line load at
   quarter chord.
-- [ ] Build a CG2 interface DOF coordinate map, including edge-midpoint DOFs,
+  *Status (done):* (b) chosen: the physical quarter-chord line integral.
+- [x] Build a CG2 interface DOF coordinate map, including edge-midpoint DOFs,
   and match it to each mixed-space component DOF by coordinate.  Never reuse
   the CG1 node IDs to index CG2 vectors.
-- [ ] Generalise common-refinement integration to evaluate CG2 basis functions
+  *Status (done):* `line_transfer.p2_trace`.
+- [x] Generalise common-refinement integration to evaluate CG2 basis functions
   over each overlap polygon (or implement the line quadrature directly), with
   quadrature sufficient for the degree used.
+  *Status (done):* line quadrature implemented directly.
 - [ ] Generalise force insertion, displacement extraction, force/moment audits,
   RBF source points, and all MMS references to the same declared trace space.
-- [ ] Add CG1-versus-CG2 regression tests: partition of unity, affine
+  *Status (open):* force insertion, audits and geometry (`displacement_transfer_mode: trace`) use the declared trace; RBF source points and the plain CRM/MC-CRM path stay on CG1 by design (the `crm` path must stay bitwise unchanged).
+- [x] Add CG1-versus-CG2 regression tests: partition of unity, affine
   reproduction, resultant/moment conservation, correct midpoint-DOF loading,
   and the force-transfer MMS convergence gate.
+  *Status (done):* `coupling/tests/test_line_transfer.py` (4 tests, all pass) + MMS gate.
 
 ## 2. Finite rotations for the Reissner--Mindlin plate
 
@@ -183,53 +228,75 @@ The current plate formulation must be audited as a small-rotation/slope
 formulation before making any finite-rotation claim.  This is a separate
 feature from the transfer work and must not be mixed into its verification.
 
+**Status (2026-12-05).** All 2.1–2.3 items are implemented and verified. Design and
+results: `studies/finite_rotations/DESIGN.md` (§6); gate table
+`studies/finite_rotations/tables/finite_rotation_gate.md` (11/11 pass).
+* 2.1: `DESIGN.md` §1–§3. Simo–Fox director plate, exponential map of an in-plane
+  rotation vector, total-Lagrangian P2 rotation field, exact UFL tangent.
+* 2.2: `solid/utils/finite_rotation.py` (7 unit tests in `solid/tests/test_finite_rotation.py`);
+  `rotation_model: small | finite` and `rotary_inertia` in `solid_params.yaml`, recorded in
+  `coupling_run_metadata.json`. Fluid geometry comes from the mid-surface displacement
+  (CRM/RBF/P2 trace), and there is no director reconstruction. There is no restart path in the solver.
+* 2.3:
+  * Patch: strains ≤ 1.2e-13.
+  * Objectivity: energy change 2.6e-9 at n = 32, order 4. Body-frame difference 4.5e-9 at ny = 64.
+  * Roll-up to a full circle: error/L 1.8e-3, order ~4.
+  * Sze et al. end-shear cantilever: w 6.6991 vs 6.6996.
+  * Spatial MMS: L2 order ~3.1, H1 order 2.00. Temporal MMS: order 2.0.
+  * Taylor slopes 2.000; Newton is quadratic.
+  * Transfer at finite rigid rotations: e_W ≤ 7e-15 for the conserving operators (CRM up to 0.25).
+  * Coupled smoke and flexible: small and finite both complete and agree to 0.06 %.
+* Open:
+  * The coupled cases reach only 0.13 rad. A coupled run in the finite-rotation range (> 0.5 rad) has not been made.
+  * The production default stays `small` until you decide (last item).
+
 ### 2.1 Formulation decision and design document
 
-- [ ] Write a short design note identifying the present kinematic variables,
+- [x] Write a short design note identifying the present kinematic variables,
   rotation convention, shear strain, curvature strain, and current tangent in
   `solid/utils/reisner_mindlin_model.py` and the nonlinear solve in
   `solid/structural_solver.py`.
-- [ ] Choose and document one finite-rotation formulation before coding:
+- [x] Choose and document one finite-rotation formulation before coding:
   director-based Reissner--Mindlin kinematics with a rotation vector and
   exponential map, or an equivalent objectively updated orthonormal director
   triad.  Define the sign convention and reference-to-current map.
-- [ ] Specify how rotations are interpolated and updated at finite elements;
+- [x] Specify how rotations are interpolated and updated at finite elements;
   do not linearly average rotation matrices or directors without re-normalising.
-- [ ] Derive the residual and a consistent Newton tangent.  If an approximate
+- [x] Derive the residual and a consistent Newton tangent.  If an approximate
   tangent is intentionally used first, state it and use line search/load
   continuation until the consistent tangent is implemented.
 
 ### 2.2 Implementation
 
-- [ ] Add finite-rotation utilities (exponential map, logarithm map, skew
+- [x] Add finite-rotation utilities (exponential map, logarithm map, skew
   operator, safe small-angle series) with unit tests near zero and near large
   angles.
-- [ ] Replace the small-angle director update in the Reissner--Mindlin model
+- [x] Replace the small-angle director update in the Reissner--Mindlin model
   with the chosen objective update.  Preserve the current small-deflection path
   behind an explicit configuration switch until verification is complete.
-- [ ] Update all strain, curvature, internal-force, mass/inertia, boundary
+- [x] Update all strain, curvature, internal-force, mass/inertia, boundary
   condition, output, restart, and coupling-geometry paths that assume three
   infinitesimal rotation components.
-- [ ] Ensure the fluid geometry is derived from the updated plate configuration
+- [x] Ensure the fluid geometry is derived from the updated plate configuration
   and not from a duplicated small-rotation reconstruction.
-- [ ] Add configuration metadata recording the finite-rotation formulation and
+- [x] Add configuration metadata recording the finite-rotation formulation and
   switch used by every run.
 
 ### 2.3 Verification gate
 
-- [ ] Rigid-body rotation patch tests: zero strain/internal force and invariant
+- [x] Rigid-body rotation patch tests: zero strain/internal force and invariant
   energy for large rotations about all axes.
-- [ ] Objectivity test: superpose a rigid finite rotation on a deformed plate;
+- [x] Objectivity test: superpose a rigid finite rotation on a deformed plate;
   strain energy and body-frame response must be unchanged.
-- [ ] Constant-curvature/cylindrical-bending benchmark with an analytic or
+- [x] Constant-curvature/cylindrical-bending benchmark with an analytic or
   independently verified reference.
-- [ ] Large-rotation cantilever benchmark from the literature, comparing tip
+- [x] Large-rotation cantilever benchmark from the literature, comparing tip
   displacement, tip orientation, and load--deflection curve.
-- [ ] Temporal and spatial MMS or equivalent convergence tests for the new
+- [x] Temporal and spatial MMS or equivalent convergence tests for the new
   nonlinear residual/tangent.
-- [ ] Newton verification: residual reduction, tangent directional-derivative
+- [x] Newton verification: residual reduction, tangent directional-derivative
   check, and mesh/time refinement under finite rotations.
-- [ ] Rerun transfer/work tests with a deformation large enough to exercise
+- [x] Rerun transfer/work tests with a deformation large enough to exercise
   finite rotations; confirm force-point geometry and interface work metrics use
   the updated configuration.
 - [ ] Do not replace the production small-rotation default or revise paper

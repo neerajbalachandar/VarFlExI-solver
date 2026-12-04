@@ -144,9 +144,10 @@ force point, at every resolution.
 | MC-CRM loads | yes | yes (constraint, residual $\le10^{-11}$, measured $10^{-16}$) | — |
 | MC-CRM+$\mu$ loads | yes | yes | — (also (A3) of Theorem 2, exactly) |
 | RBF loads (F15) | yes | yes (exact, linear tail) | — |
-| RBF loads, pre-F15 Shepard filter | yes | **no** (weighted node centroid $\ne\mathbf x_a$) | — |
+| MC-CRM$_\ell$ loads (line, P2 trace) | yes | yes (exact: P2 reproduces affine fields; density centroid at $\mathbf x_a$) | — (also $\mu_a=0$ exactly, unswept) |
 | CRM geometry $G$ | — | — | yes (exact). The edge average is now taken on the physical LE/TE line. The former $10^{-6}c$ inward offset left a $1.6\times10^{-7}$ rigid-rotation defect. |
 | RBF geometry $G$ (F15) | — | — | yes (exact) |
+| P2-trace geometry $G$ | — | — | yes (exact for quadratics) |
 
 $S$ reproduces affine functions of $y$ including the end extrapolation, the
 chordwise placement is exact for fields affine in $x$, and $A$ averages two
@@ -267,29 +268,47 @@ contains the relaxation lag.
 
 ## 6. Numerical confirmation (summary)
 
-`results/operator/`, `tables/`; n_span = 10…160, matched and non-matching meshes:
+`results/operator/` and `tables/wc_table*.{csv,tex}` (regenerated with the line operator and the P2-trace geometry; the retired Shepard filter is no longer evaluated). The levels are n_span = 10…160, on matched and non-matching meshes and on the Table 3 plate:
 
-* Rigid modes: $e_W\le9.2\times10^{-16}$ for MC-CRM, MC-CRM+$\mu$ and RBF loads
-  with either separate geometry operator. Plain CRM loads give $7.9\times10^{-2}$
-  (pitch) and the pre-F15 Shepard filter $1.1\times10^{-2}$. Eq. (3) holds to
-  $7\times10^{-16}$ relative.
-* Chord-affine deformations (bending, twist, MMS plate target), MC-CRM/CRM:
-  order $\approx2$ on matched meshes, where the measured $\mu_a/(ch)$ falls from
-  $3.9\times10^{-3}$ to $3.4\times10^{-4}$, i.e. (A3) holds. On non-matching
-  meshes $\mu_a/(ch)\approx0.8\,\%$ stays constant, (A3) fails, and the twist
-  defect tends to first order (observed 1.31 at 80→160).
-* MC-CRM+$\mu$/CRM: $\mu_a = 0$ to round-off, and the twist order on non-matching
-  meshes is 2.03 (MMS target 1.95). No panel needed the three-constraint fallback.
-* RBF/RBF reaches order 2 or more once the support radius is fixed
-  (n_span ≥ 80). On coarser meshes the radius is $3h$ and the error saturates
-  (Remark 2).
-* Camber: $e_W\approx0.8$–$1$ at every resolution (Remark 3).
-* Transpose map: $e_W\le10^{-16}$. The geometry error at $\mathbf x_a$ (twist) is
-  100 % for CRM, $4\times10^{-3}\to2\times10^{-5}$ for MC-CRM (matched),
-  $4\times10^{-3}\to1.4\times10^{-4}$ for MC-CRM (non-matching) and
-  $2.4\times10^{-3}\to9.9\times10^{-6}$ for MC-CRM+$\mu$ (non-matching).
-* Coupled smoke runs (n_span 16): per-interval relative defect about $10^{-3}$,
-  cumulative $2$–$3\times10^{-4}$, consistent with the offline bending defect at
-  that resolution.
+* **Rigid modes.** $e_W\le2\times10^{-16}$ for MC-CRM, MC-CRM+$\mu$, MC-CRM$_\ell$ and the Wendland-C2 RBF, with every geometry map (CRM, RBF, P2 trace). Plain CRM gives $1.6\times10^{-2}$, with $e_{M_y}=0.250$ exactly. Eq. (3) holds to $7\times10^{-16}$ relative.
+* **Twist on non-matching meshes** (order 80→160):
+
+  | operator pair | order | note |
+  |---|---|---|
+  | MC-CRM | 1.31 | $\mu/(ch)=7\times10^{-3}$ |
+  | MC-CRM+$\mu$ | 2.03 | |
+  | MC-CRM$_\ell$ / CRM | 2.00 | |
+  | MC-CRM$_\ell$ / P2 trace | 2.00 | |
+  | RBF / RBF | 2.67 | |
+  | MC-CRM$_\ell$ / RBF | 0.16 | non-monotone through the RBF geometry |
+
+* **The mixed-moment term (Theorem 2).** MC-CRM defect minus the predicted $D_\mu$ equals the MC-CRM+$\mu$ defect ($9.81$ against $9.85\times10^{-6}$ at n_span = 160).
+* **Bending.** Order ≈ 2 for every pair.
+* **Camber.** $e_W=O(1)$: model limit, excluded.
+* **Transpose map.** $e_W\le10^{-16}$ (an identity). The force-point geometry error of $T_F^{T}$ for twist on the Table 3 mesh:
+
+  | operator | error |
+  |---|---|
+  | MC-CRM$_\ell$ | $1.7\times10^{-8}$ m |
+  | MC-CRM | $4.0\times10^{-7}$ m |
+  | RBF | $2.7\times10^{-7}$ m |
+  | CRM | $1.1\times10^{-3}$ m |
+
+## 7. The line operator MC-CRM$_\ell$ and the P2-trace geometry
+
+* **Operator.** `force_transfer_mode: line_mccrm` (`coupling/utils/line_transfer.py`): $w_{ia}=\int_{\Gamma_a}N_i\rho_a\,ds$ on the quarter-chord segment of each panel, with the P2 basis and the loads on all P2 trace DOFs. Quadratic reproduction gives (H1), (H2) and $\mu_a=0$ (unswept), and $O(h^2)$ when swept, without any constraint or optimisation. The proof is in `tex/appendix_interface_work.tex`, section "Consequences for the operators".
+* **Consistency (MMS, `studies/mms/results/transfer_diagnostics/DIAGNOSIS.md`).** MC-CRM$_\ell$ converges at order 2.00 on aligned and cut meshes. MC-CRM / MC-CRM+$\mu$ diverge at the finest pair: their stencils keep a chordwise second moment $\approx0.036\,c^2$, a chord-distributed load rather than the line force. The Wendland-C2 RBF converges at 2.00 on aligned meshes and is non-monotone on cut meshes.
+* **Geometry.** `displacement_transfer_mode: trace` evaluates the P2 field exactly at the LE/TE stations (`TraceEvaluation`). It reproduces quadratics, has zero mixed moment by the LE/TE blend argument, and converges at order 3.00 at the stations (MMS). At the force points it is second order, limited by the aerodynamic station-to-node interpolation, and has the smallest force-point error of the three maps.
+* **Coupled smoke.** Cumulative relative defect:
+
+  | loads / geometry | defect |
+  |---|---|
+  | MC-CRM$_\ell$ / P2 trace | $3.7\times10^{-5}$ |
+  | RBF / RBF | $1.6\times10^{-4}$ |
+  | MC-CRM$_\ell$ / CRM | $2.2\times10^{-4}$ |
+  | RBF / CRM | $3.4\times10^{-4}$ |
+
+  The Table 3 `operators` set is still to be run.
+* **Manuscript.** The text is `tex/work_conservation_section.tex` and `tex/appendix_interface_work.tex`; the tables come from `analysis/work_conservation_analysis.py`.
 
 Reference: H. Wendland, *Scattered Data Approximation*, Cambridge Univ. Press, 2005.

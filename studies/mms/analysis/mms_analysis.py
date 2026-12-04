@@ -17,8 +17,7 @@
 # Reads the outputs of `verification/mms_2/run_mms.py --config studies/mms/mms_config.yaml`
 # under `studies/mms/results/` and writes
 #
-# * `figures/fig5_mms.pdf` (2x2) and `figures/fig5{a,b,c,d}_*.pdf`: (a) plate,
-#   (b) interface transfer, (c) free-space rVPM, (d) coupled FSI;
+# * `figures/fig5_mms.pdf` (2x3) and six descriptive single-panel files;
 # * `tables/table7_mms_parameters.tex` (manufactured solution and geometry),
 #   `table8_refinement.tex` (refinement paths, expected orders),
 #   `table9_structural.tex`, `table10_transfer.tex`, `table11_vpm.tex`,
@@ -145,6 +144,7 @@ rows7 = [
     ("", "$\\sigma_{surf} = 0.0025\\,b$", f"{T.sigma_surface * 1e3:.2f} mm"),
     ("$q^*$", "$S(t) = 1-\\cos\\Omega t$, $\\Omega$", f"{float(st['omega']):g} rad/s"),
     ("", "$\\theta_0$, $a_u$, $\\varepsilon_s$", f"{float(st['theta0']):g} rad, {float(st['a_u']):g}, {float(st['eps_shear']):g} rad"),
+    ("plate spatial", "$\\Theta(y)$", "$\\theta_0[1-\\cos(\\pi y/(2b))]$"),
     ("", "max $|w^*|$ (TE tip)", f"{2 * float(st['theta0']) * 0.75 * T.chord * 1e3:.2f} mm"),
     ("$\\Gamma^*$", "$G_0$, $a$, $\\Omega_g$, $\\phi$, $\\beta$",
      f"{ci['G0']:g} m$^2$/s, {ci['a']:g}, {ci['omega']:g} rad/s, {ci['phase']:g}, {ci['beta']:g}"),
@@ -166,19 +166,23 @@ pd.DataFrame(rows7, columns=["group", "quantity", "value"])
 
 # %%
 c = CFG["coupled"]
-lv = [int(r) for r in c["levels"]]
+lv = [int(r) for r in c.get("variant_levels", {}).get("two_way", c["levels"])]
+lv_other = [int(r) for r in c["levels"]]
 rows8 = [
     ("scalar gen.-$\\alpha$", "$\\Delta t$ = " + ", ".join(f"{d:g}" for d in CFG["structural"]["scalar_check"]["dts"]), "rel. error", "2"),
-    ("plate, spatial", "mesh " + ", ".join(f"{a}$\\times${b}" for a, b in CFG["structural"]["spatial"]["meshes"]),
+    ("plate, spatial", "mesh " + ", ".join(f"{a}$\\times${b}" for a, b in CFG["structural"]["spatial"]["meshes"])
+     + f"; target {CFG['structural']['spatial'].get('target_shape', 'twist')}",
      "$L^2$ / $H^1$", "3 / 2"),
     ("plate, temporal", f"mesh {CFG['structural']['temporal']['mesh'][0]}$\\times${CFG['structural']['temporal']['mesh'][1]}, "
      "$\\Delta t$ = " + ", ".join(f"{d:g}" for d in CFG["structural"]["temporal"]["dts"]), "$L^2$", "2"),
     ("transfer", "$N_{span}$ = " + ", ".join(str(n) for n in CFG["transfer"]["levels"]) + "; mesh $N/2\\times 2N$",
      "plate response / LE-TE", "2"),
-    ("rVPM, spatial", "$h$ = " + ", ".join(f"{h:g}" for h in CFG["vpm"]["spatial"]["h"]) + f", $\\sigma = {CFG['vpm']['spatial']['lambda']:g}h$",
-     "Eulerian $u$, $\\omega$", "2"),
+    ("rVPM, spatial", "$h$ = " + ", ".join(f"{h:g}" for h in CFG["vpm"]["spatial"]["h"])
+     + f", $\\sigma \\propto h^{{{CFG['vpm']['spatial'].get('sigma_exponent', 1.0):g}}}$",
+     "Eulerian $u$, $\\omega$", f"{CFG['vpm']['spatial']['expected_order']:g}"),
     ("rVPM, temporal", "$\\Delta t$ = " + ", ".join(f"{d:g}" for d in CFG["vpm"]["temporal"]["dts"]), "successive differences", "3"),
-    ("coupled", f"$r$ = {', '.join(map(str, lv))}: $N_{{span}} = {c['base']['n_span']}r$, mesh ${c['base']['nx']}r\\times{c['base']['ny']}r$, "
+    ("coupled", f"two-way $r$ = {', '.join(map(str, lv))}; diagnostics $r$ = {', '.join(map(str, lv_other))}: "
+     f"$N_{{span}} = {c['base']['n_span']}r$, mesh ${c['base']['nx']}r\\times{c['base']['ny']}r$, "
      f"$\\Delta t = {c['base']['dt']:g}/r$, $h = {c['base']['h']:g}\\,r^{{-1/2}}$", "all fields", "1 ($t=0$: 2)"),
 ]
 vp.latex_table(pd.DataFrame(rows8, columns=["study", "refinement", "measured", "expected order"]),
@@ -242,11 +246,17 @@ t9 = [
           [("$u$ ($L^2$)", "e_u"), ("$w$ ($L^2$)", "e_w"), ("$\\theta_x$ ($L^2$)", "e_theta_x"),
            ("$\\theta_y$ ($L^2$)", "e_theta_y"), ("$w$ ($H^1$)", "e_w_h1"), ("$\\theta$ ($H^1$)", "e_theta_h1")],
           "plate, spatial", 4),
+    block(sp, "h_span", [("$h = b/N_y$ [m]", "h_span")],
+          [("P2 projection $u$ ($L^2$)", "projection_e_u"),
+           ("P2 projection $\\theta_y$ ($L^2$)", "projection_e_theta_y"),
+           ("P2 projection $w$ ($H^1$)", "projection_e_w_h1")],
+          "target projection (spatial order check)", 4),
     block(tm, "dt", [("$\\Delta t$ [s]", "dt")], [("$u$ ($L^2$)", "e_u"), ("$w$ ($L^2$)", "e_w"),
                                                   ("$\\theta_y$ ($L^2$)", "e_theta_y")], "plate, temporal", 4),
 ]
 write_blocks(t9, TAB / "table9_structural.tex",
-             "Plate MMS (relative errors; observed order against the next-coarser level in parentheses).",
+             "Plate MMS (relative errors; observed order against the next-coarser level in parentheses). "
+             "P2 projection errors isolate the approximation-space rates from nonlinear solve superconvergence.",
              "tab:mms_structural")
 
 TR = RES / "transfer"
@@ -264,7 +274,7 @@ write_blocks(t10, TAB / "table10_transfer.tex",
 
 V = RES / "vpm"
 t11 = [
-    block(read(V / "vpm_spatial.csv"), "sigma", [("$\\sigma$ [m]", "sigma"), ("$h$ [m]", "h"), ("particles", "particles")],
+    block(read(V / "vpm_spatial.csv"), "h", [("$h$ [m]", "h"), ("$\\sigma$ [m]", "sigma"), ("particles", "particles")],
           [("$u$", "e_u"), ("$\\omega$", "e_omega"), ("$u$ (max)", "e_u_max"), ("$\\omega$ (max)", "e_omega_max")],
           "spatial", 5),
     block(read(V / "vpm_temporal_selfconvergence.csv"), "dt", [("$\\Delta t$ [s]", "dt")],
@@ -298,7 +308,7 @@ COUPLED_COLS = [("$\\Gamma$ ($t=0$)", "t0_e_gamma"), ("$\\Gamma$", "e_gamma"), (
 variants = list(CFG["coupled"]["variants"])
 coupled = {v: coupled_frame(v) for v in variants}
 t12 = [block(coupled[v], "1/r", [("$r$", "r"), ("$N_{span}$", "n_span"), ("$\\Delta t$ [s]", "dt")], COUPLED_COLS,
-             v.replace("_", " "), len(lv)) for v in variants]
+             v.replace("_", " "), len(c.get("variant_levels", {}).get(v, c["levels"]))) for v in variants]
 write_blocks(t12, TAB / "table12_coupled.tex",
              "Coupled FSI MMS at $t_c = t_f - \\Delta t_0$ (relative errors; observed order against the "
              "next-coarser level in parentheses; expected 1, and 2 at $t = 0$). "
@@ -317,125 +327,8 @@ for v, df in coupled.items():
 # dashed/dotted lines are reference slopes.
 
 # %%
-def add(ax, x, e, label, k, ls="-"):
-    x, e = np.asarray(x, float), np.asarray(e, float)
-    ok = np.isfinite(e) & (e > 0)
-    if ok.sum() == 0:
-        return
-    p = ls_order(x[ok], e[ok]) if ok.sum() >= 2 else np.nan
-    ax.loglog(x[ok] / x[ok].max(), e[ok], ls, marker=vp.MARKERS[k % 7], color=vp.PALETTE[k % 7], ms=3,
-              label=f"{label} ({p:.2f})" if np.isfinite(p) else label)
-
-
-def ref(ax, slopes, anchor=None):
-    """Reference slopes over the plotted x-range, anchored below the coarsest errors."""
-    xs_all = np.concatenate([np.asarray(l.get_xdata(), float) for l in ax.lines]) if ax.lines else np.array([1.0, 0.125])
-    y0 = [np.asarray(l.get_ydata(), float)[np.isclose(np.asarray(l.get_xdata(), float), 1.0)] for l in ax.lines]
-    y0 = np.concatenate([y for y in y0 if y.size]) if any(y.size for y in y0) else np.array([1e-2])
-    anchor = anchor if anchor is not None else 0.5 * float(np.exp(np.mean(np.log(y0[y0 > 0]))))
-    xs = np.array([1.0, xs_all[xs_all > 0].min()])
-    for p, ls in zip(slopes, ["k--", "k:", "k-."]):
-        ax.loglog(xs, anchor * xs ** p, ls, lw=0.7, label=f"slope {p}")
-
-
-def not_run(ax, what):
-    ax.text(0.5, 0.5, f"{what}\nnot run", ha="center", va="center", transform=ax.transAxes)
-    ax.set_xticks([])
-    ax.set_yticks([])
-
-
-def panel_a(ax):
-    k = 0
-    if sp is not None:
-        for col, lab in (("e_w", "$w$, $L^2$"), ("e_theta_y", "$\\theta_y$, $L^2$"), ("e_u", "$u$, $L^2$"),
-                         ("e_w_h1", "$w$, $H^1$")):
-            add(ax, sp["h_span"], sp[col], f"spatial {lab}", k); k += 1
-    if tm is not None:
-        for col, lab in (("e_w", "$w$"), ("e_u", "$u$")):
-            add(ax, tm["dt"], tm[col], f"temporal {lab}", k, "--"); k += 1
-    if sc is not None:
-        add(ax, sc["dt"], sc["rel_err"], "scalar gen.-$\\alpha$", k, ":")
-    if k == 0:
-        return not_run(ax, "plate MMS")
-    ref(ax, [3, 2])
-    ax.set_xlabel("$h/h_0$, $\\Delta t/\\Delta t_0$")
-    ax.set_title("(a) plate", loc="left")
-
-
-def panel_b(ax):
-    k = 0
-    for mode, lab in (("crm", "CRM"), ("mc_crm", "MC-CRM"), ("rbf", "RBF")):
-        d = read(TR / f"transfer_force_{mode}.csv")
-        if d is not None:
-            add(ax, d["h_panel"], d["e_response_w"], f"force {lab}", k); k += 1
-    for mode, lab in (("crm", "CRM"), ("rbf", "RBF")):
-        d = read(TR / f"transfer_displacement_{mode}.csv")
-        if d is not None:
-            add(ax, d["h_panel"], d["e_le"], f"displ. {lab} (LE)", k, "--"); k += 1
-    if k == 0:
-        return not_run(ax, "transfer MMS")
-    ref(ax, [2])
-    ax.set_xlabel("$h_{panel}/h_{panel,0}$")
-    ax.set_title("(b) interface transfer", loc="left")
-
-
-def panel_c(ax):
-    d, t = read(V / "vpm_spatial.csv"), read(V / "vpm_temporal_selfconvergence.csv")
-    if d is None and t is None:
-        return not_run(ax, "rVPM MMS")
-    if d is not None:
-        add(ax, d["sigma"], d["e_u"], "spatial $u$", 0)
-        add(ax, d["sigma"], d["e_omega"], "spatial $\\omega$", 1)
-    if t is not None:
-        add(ax, t["dt"], t["self_diff_u"], "temporal $u$", 2, "--")
-        add(ax, t["dt"], t["self_diff_omega"], "temporal $\\omega$", 3, "--")
-    ref(ax, [2, 3])
-    ax.set_xlabel("$\\sigma/\\sigma_0$, $\\Delta t/\\Delta t_0$")
-    ax.set_title("(c) free-space rVPM", loc="left")
-
-
-def panel_d(ax):
-    d = coupled.get("two_way")
-    if d is None or len(d) < 1:
-        return not_run(ax, "coupled MMS")
-    k = 0
-    for col, lab in (("e_gamma", "$\\Gamma$"), ("e_force", "$F$"), ("e_cp_geometry", "CP geometry"),
-                     ("solid_e_w", "plate $w$"), ("solid_e_u", "plate $u$"), ("e_vvpm_cp", "$u_\\omega$ at CP"),
-                     ("e_grid_u_ring", "grid $u_\\omega$")):
-        add(ax, d["1/r"], d[col], lab, k); k += 1
-    p = coupled.get("prescribed_structure")
-    if p is not None:
-        add(ax, p["1/r"], p["e_gamma"], "$\\Gamma$, prescribed structure", 0, "--")
-    n = coupled.get("bc_without_surface_velocity")
-    if n is not None:
-        add(ax, n["1/r"], n["e_gamma"], "$\\Gamma$, negative control", 0, ":")
-    ref(ax, [1, 2])
-    ax.set_xlabel("$1/r$")
-    ax.set_title("(d) coupled FSI (two-way)", loc="left")
-
-
-panels = [("a_plate", panel_a), ("b_transfer", panel_b), ("c_vpm", panel_c), ("d_coupled", panel_d)]
-fig, axes = plt.subplots(2, 2, figsize=(vp.DOUBLE_COLUMN, 0.8 * vp.DOUBLE_COLUMN))
-for ax, (_, fn) in zip(axes.ravel(), panels):
-    fn(ax)
-    if ax.get_legend_handles_labels()[0]:
-        ax.set_ylabel("relative error")
-        lo, hi = ax.get_ylim()
-        ax.set_ylim(lo, hi * (hi / lo) ** 0.3)   # head room for the legend above the data
-        ax.legend(fontsize=5, ncol=2, loc="upper left")
-fig.tight_layout()
-vp.savefig(fig, FIG / "fig5_mms")
-plt.close(fig)
-for tag, fn in panels:
-    fig, ax = plt.subplots(figsize=(vp.SINGLE_COLUMN, 0.8 * vp.SINGLE_COLUMN))
-    fn(ax)
-    if ax.get_legend_handles_labels()[0]:
-        ax.set_ylabel("relative error")
-        lo, hi = ax.get_ylim()
-        ax.set_ylim(lo, hi * (hi / lo) ** 0.35)
-        ax.legend(fontsize=4.5, ncol=2, loc="upper left")
-    vp.savefig(fig, FIG / f"fig5{tag}")
-    plt.close(fig)
+from fig5_plot import plot_fig5
+plot_fig5(RES, FIG)
 
 # %% [markdown]
 # ## Summary of observed orders (finest pair)
@@ -444,10 +337,11 @@ for tag, fn in panels:
 summary = []
 for name, df, scale, cols in [
     ("scalar", sc, "dt", ["rel_err"]), ("plate spatial", sp, "h_span", ["e_u", "e_w", "e_theta_x", "e_theta_y", "e_w_h1", "e_theta_h1"]),
+    ("plate target projection", sp, "h_span", ["projection_e_u", "projection_e_theta_y", "projection_e_w_h1"]),
     ("plate temporal", tm, "dt", ["e_u", "e_w", "e_theta_y"]),
     *[(f"force {m}", read(TR / f"transfer_force_{m}.csv"), "h_panel", ["e_response_w", "e_response_theta", "e_response_u"]) for m in ("crm", "mc_crm", "rbf")],
     *[(f"displacement {m}", read(TR / f"transfer_displacement_{m}.csv"), "h_panel", ["e_le", "e_te"]) for m in ("crm", "rbf")],
-    ("vpm spatial", read(V / "vpm_spatial.csv"), "sigma", ["e_u", "e_omega"]),
+    ("vpm spatial", read(V / "vpm_spatial.csv"), "h", ["e_u", "e_omega"]),
     ("vpm temporal", read(V / "vpm_temporal_selfconvergence.csv"), "dt", ["self_diff_u", "self_diff_omega"]),
     *[(f"coupled {v}", coupled[v], "1/r", [c for _, c in COUPLED_COLS]) for v in variants],
 ]:

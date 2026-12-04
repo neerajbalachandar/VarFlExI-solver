@@ -166,7 +166,7 @@ def report(cfg, results: Path) -> Path:
     if p.exists():
         d = json.loads(p.read_text())
         lines += ["", "## Fluid rVPM field (standalone, free space, Eulerian grid)"]
-        _orders_table(lines, "Spatial (sigma = lambda h)", d["spatial"]["verdicts"])
+        _orders_table(lines, "Spatial (sigma ~ h^0.75; order measured against h)", d["spatial"]["verdicts"])
         _orders_table(lines, "Temporal (successive-dt differences, RK3)", d["temporal"]["verdicts"])
     p = results / "coupled" / "coupled_summary.json"
     if p.exists():
@@ -174,14 +174,17 @@ def report(cfg, results: Path) -> Path:
         lines += ["", "## Coupled fluid-structure solver", "",
                   "Errors are evaluated at the common time t_c = t_f - dt_0 (a fluid callback at every level); "
                   "`max_t` rows use max_t ||e(t)|| / max_t ||exact(t)||. Expected order 1: explicit staggering "
-                  "and the backward-difference surface velocity Vkin = -(X^(n+1) - X^n)/dt are first order in dt "
+                  "and the backward-difference kinematic surface velocity u_kin = -(X^(n+1) - X^n)/dt are first order in dt "
                   "(the load is extrapolated to the generalized-alpha stage, the geometry is interpolated to the "
                   "VLM nodes, and VLM Gamma relaxation is off). `t0_*` rows (t = 0, no time step, zero surface "
-                  "velocity) isolate the lifting-line spatial operator, expected order 2.", "",
+                  "velocity) isolate the lifting-line spatial operator, expected order 2. On the dynamic levels, "
+                  "circulation, force, and edge geometry can converge faster than order 1 while spatial and particle "
+                  "errors dominate; the plate response to the lagged load is where the first-order staggering error "
+                  "is most visible.", "",
                   "Variants: `two_way` is the full problem; `prescribed_structure` imposes q*(t) exactly and "
                   "isolates fluid + transfer errors; `bc_without_surface_velocity` is a NEGATIVE CONTROL: its "
-                  "manufactured BC omits the surface velocity (the pre-F2 production behaviour, Vkin = 0) while "
-                  "the fluid now includes Vkin, so its circulation and force errors are expected to plateau. "
+                  "manufactured BC omits the kinematic surface velocity u_kin (the pre-F2 production behaviour) while "
+                  "the fluid now includes u_kin, so its circulation and force errors are expected to plateau near 1%. "
                   "A PLATEAU/FAIL verdict for that variant confirms that the fluid sees the plate velocity."]
         for var, v in d.items():
             if "verdicts" not in v:

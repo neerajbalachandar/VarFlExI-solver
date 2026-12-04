@@ -24,7 +24,7 @@ They check the full pipeline: configs → run.sh → outputs → analysis → fi
 Smoke figures are watermarked or written to `figures/smoke/` and are **not results**.
 ```bash
 cd studies/mms                  && ./run.sh selftest && ./run.sh scalar        && cd ../..
-cd studies/work_conservation    && ./run.sh all                                && cd ../..
+cd studies/work_conservation    && ./run.sh all                                && cd ../..   # operator + smoke + analysis
 cd studies/time_complexity      && ./run.sh                                    && cd ../..   # default = smoke
 cd studies/parameter_sweeps     && ./run.sh --set smoke && ./run.sh --analyse-only --sets smoke && cd ../..
 cd studies/heathcote_validation && ./run.sh --set smoke && ./run.sh --analyse-only && cd ../..
@@ -48,18 +48,44 @@ only CSV files.
 
 ---
 
-## 1. Paper Sec. 3.3–3.5 and 4.1: interface work conservation (Table 4)
+## 1. Paper Sec. 3.3–3.5 and 4.1: interface work and load-transfer consistency
+Order matters: the consistency table reads the MMS transfer results.
 ```bash
+cd studies/mms
+./run.sh transfer                                    # force/displacement transfer MMS incl. line_mccrm, mc_crm_mixed, trace (~5 min)
+cd ../..
+python verification/mms_2/study_transfer_diagnostics.py \
+       --config studies/mms/mms_config.yaml \
+       --out studies/mms/results/transfer_diagnostics   # MC-CRM plateau diagnosis, aligned + cut meshes (~15 min) -> DIAGNOSIS.md
+python coupling/tests/test_line_transfer.py         # regression tests of the line operator and trace geometry (~1 min)
 cd studies/work_conservation
-./run.sh operator                          # offline proof check, all operators and mesh families (~5 min)
-./run.sh coupled --set operators --resume  # 5 coupled runs at the Table 3 discretisation, 1.5 s each (~2 h each, ~10 h)
-./run.sh --analyse-only                    # figures/ (a)-(d), tables/table4_transfer.tex, observed orders
+./run.sh operator                          # offline verification, all operators x geometry maps x mesh families (~15 min)
+./run.sh coupled --set smoke --resume      # 8 operator pairs, small case (~25 min)
+./run.sh coupled --set operators --resume  # 8 coupled runs at the Table 3 discretisation, 1.5 s each (~2 h each, ~16 h; shard with --shard/--port)
+./run.sh --analyse-only                    # figures/ (a)-(e), tables/wc_table1..4_*.tex
 cd ../..
 ```
-Paper material: `THEORY.md` (theorems and proofs for Sec. 3.3 or an appendix),
-`figures/` (rigid-mode defects, e_W vs N_span, accuracy-vs-conservation plane,
-coupled cumulative defect), `tables/table4_transfer.tex` (replaces Table 4; the
-old e_W column is the adjoint identity and is labelled as such).
+Paper material:
+* `tex/work_conservation_section.tex`: the section (definitions, metrics, results, geometry transfer).
+* `tex/appendix_interface_work.tex`: the full derivation.
+* `tables/wc_table1_conservation.tex`, `wc_table2_refinement.tex`, `wc_table3_coupled.tex`, `wc_table4_consistency.tex`.
+* `figures/`.
+
+`wc_table3_coupled.tex` is labelled SMOKE until the `operators` set has completed.
+
+### 1b. Finite-rotation plate (TODO §2; feature switch, production default stays `rotation_model: small`)
+```bash
+cd studies/finite_rotations
+./run.sh tests                              # rotation utilities: exp/log maps, series branch, UFL derivatives (~10 s)
+./run.sh verify all                         # patch, objectivity, rollup, cantilever, mms_spatial, mms_temporal, newton (~10 min)
+./run.sh coupled --set coupled_smoke --resume      # small vs finite, line_mccrm + trace (~10 min)
+./run.sh coupled --set coupled_flexible --resume   # E = 3e7, larger deflection (~20 min)
+./run.sh --analyse-only                     # figures/finite_rotation_*.pdf, tables/finite_rotation_gate.{md,tex,csv}
+cd ../work_conservation && ./run.sh operator && ./run.sh --analyse-only   # finite modes frot_x/y/z, f_roll in Table 1 metrics
+cd ../..
+```
+The gate table reads `studies/work_conservation/results/operator/metrics.csv`, so run
+`operator` before the finite-rotation analysis to fill the transfer row. Design and results: `finite_rotations/DESIGN.md`.
 
 ## 2. Paper Sec. 4.2 / 5.1: computational time (Table 6)
 Run on an otherwise idle machine; pin cores.
@@ -107,8 +133,8 @@ decision) and the cost of each set.
 ## 4. Paper Sec. 6-7: method of manufactured solutions (Tables 7-12, Fig. 5)
 ```bash
 cd studies/mms
-./run.sh all                                        # selftest, scalar, structural, transfer, vpm, coupled r = 1, 2, 4 (~1 h)
-./run.sh coupled --levels 1,2,4,8 --variants two_way   # optional finest level r = 8 (~15-30 min per variant)
+./run.sh all                                        # selftest, scalar, structural, transfer, vpm, coupled (two_way r = 1,2,4,8; other variants r = 1,2,4)
+./run.sh coupled --levels 1,2,4,8 --variants two_way   # rerun only the two-way coupled levels
 ./run.sh --analyse-only                             # figures/fig5_mms.pdf (+ fig5a-d), tables/table7..12_*.tex
 cd ../..
 ```

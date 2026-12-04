@@ -19,6 +19,9 @@ Manufactured unknowns
   reconstruction keeps the bound vortex straight and fixed.  This avoids the
   logarithmically divergent self-induction of a curved line vortex, which has
   no convergent lifting-line limit.
+  The standalone spatial structural study may select `twist_cosine`, replacing
+  `(y/b)^2` in both spanwise fields by `1 - cos(pi*y/(2b))` to avoid an
+  accidentally P2-exact spatial target while preserving the straight bound line.
 * Bound circulation Gamma*(y,t), vanishing with its slope at both ends.
 * Free vorticity: an analytic compact vortex ring
       omega* = grad(rho) x m(t),  u_w* = curl(m x grad(phi)),  lap(phi) = rho,
@@ -204,12 +207,21 @@ class MMSTarget:
             w = th0 * b * eta ** 2
             return np.array([au * b * eta ** 2 + 0.0 * x, 0.0 * x, w + 0.0 * x,
                              0.0 * x, 2.0 * th0 * eta + 0.0 * x])
-        if st.get("shape", "twist") != "twist":
-            raise ValueError(f"unknown structure shape {st.get('shape')}")
-        w = -(x - xb) * th0 * eta ** 2
-        w_x = -th0 * eta ** 2
-        w_y = -(x - xb) * th0 * 2.0 * eta / b
-        u = au * (x - xb) * eta ** 2
+        shape = st.get("shape", "twist")
+        if shape not in ("twist", "twist_cosine"):
+            raise ValueError(f"unknown structure shape {shape}")
+        if shape == "twist_cosine":
+            span_shape = 1.0 - np.cos(0.5 * math.pi * eta)
+            span_shape_y = 0.5 * math.pi / b * np.sin(0.5 * math.pi * eta)
+        else:
+            span_shape = eta ** 2
+            span_shape_y = 2.0 * eta / b
+        theta = th0 * span_shape
+        theta_y = th0 * span_shape_y
+        w = -(x - xb) * theta
+        w_x = -theta
+        w_y = -(x - xb) * theta_y
+        u = au * (x - xb) * span_shape
         v = 0.0 * x
         psi_x = eta ** 2 * np.sin(math.pi * x / c)
         psi_y = eta ** 2 * np.cos(math.pi * x / c)

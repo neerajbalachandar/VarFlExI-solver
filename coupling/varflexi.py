@@ -624,7 +624,8 @@ class VarFlExICoupler:
                             "crm_minimum_active_force_weight", "crm_max_moment_constraint_residual",
                             "rbf_radius", "rbf_neighbors", "eta_force", "load_time_level",
                             "operator_adjointness_relative_error", "n_structural_dof",
-                            "crm_mixed_moment_constraint", "crm_mixed_moment_fallback_panels",
+                            "crm_mixed_moment_constraint", "crm_mixed_moment_fallback_panels", "line_transfer_stats",
+                            "rotation_model", "rotary_inertia",
                             "crm_max_abs_mixed_second_moment_m2")
                     }
                     run_metadata.update({

@@ -46,6 +46,7 @@ solid_integrator:
 structural:
   spatial:                     # static nonlinear MMS (no time error)
     meshes: [[4, 16], [8, 32], [16, 64], [32, 128]]
+    target_shape: twist_cosine  # curved spanwise profile; not exactly represented by P2
     load_time: 0.03            # S(load_time) scales the static state
     expected_order_l2: 3.0
     expected_order_h1: 2.0
@@ -64,16 +65,17 @@ structural:
 transfer:
   levels: [8, 16, 32, 64]      # n_span; solid mesh nx = n/2, ny = 2n
   load_time: 0.02
-  modes: [crm, mc_crm, rbf]
-  displacement_modes: [crm, rbf]
+  modes: [crm, mc_crm, mc_crm_mixed, rbf, line_mccrm, line_mccrm_p1]   # line_mccrm_p1 = vertex-only diagnostic
+  displacement_modes: [crm, rbf, trace]   # trace = exact P2 evaluation at the stations
 
 vpm:                           # standalone free-space rVPM field MMS
   final_time: 0.006
   spatial:
     h: [0.03, 0.0212, 0.015, 0.0106, 0.0075]
-    lambda: 1.3                # sigma = lambda h
+    lambda: 1.3                # sigma/h at the coarsest spatial level
+    sigma_exponent: 0.75       # sigma ~ h^q; overlap increases under refinement
     dt: 0.0005
-    expected_order: 2.0
+    expected_order: 1.5        # O(sigma^2), sigma ~ h^0.75; measured against h
   temporal:
     h: 0.015
     dts: [0.003, 0.0015, 0.00075, 0.000375]
@@ -86,9 +88,10 @@ coupled:
   final_time: 0.03
   base: {n_span: 8, nx: 4, ny: 16, dt: 0.003, h: 0.03}
   levels: [1, 2, 4]            # refinement factor r: n_span,nx,ny * r; dt / r; h / sqrt(r)
-                               # r = 8 is optional (run.sh coupled --levels 1,2,4,8; ~15-30 min per variant at 8 Julia threads)
   variant_levels:
+    two_way: [1, 2, 4, 8]       # fourth refinement level for the full coupling
     bc_without_surface_velocity: [1, 2, 4]
+  newton_atol: 1.0e-8          # below MMS discretization errors; avoid Newton line-search stagnation at r=8
   particle_refinement_exponent: 0.5
   lambda: 1.3
   force_transfer_mode: crm

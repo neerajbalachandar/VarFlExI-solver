@@ -83,7 +83,7 @@ def write_table(path: Path, scale_name: str, scales, columns: dict, extra: dict 
     names = list(columns)
     extra = extra or {}
     with open(path, "w", newline="", encoding="utf-8") as fp:
-        w = csv.writer(fp)
+        w = csv.writer(fp, lineterminator="\n")
         w.writerow([scale_name, *extra.keys(), *names, *[f"order_{n}" for n in names]])
         orders = {n: [None] + observed_orders(scales, columns[n])["pairwise"] for n in names}
         for k, h in enumerate(scales):

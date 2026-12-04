@@ -8,18 +8,21 @@ This study runs it on the paper baseline: `mms_config.yaml` is a copy of
 * `config_dir: studies/common/baseline` (geometry and material of paper Table 3
   instead of `config/`), and
 * `output_dir: studies/mms/results`,
-* coupled levels r = 1, 2, 4 by default (r = 8 optional).
+* the standalone structural spatial target and rVPM spatial refinement path used
+  for the paper figures. The spatial plate test uses a cosine span profile;
+  coupled and temporal studies retain the original twist target.
 
 ```bash
 ./run.sh scalar        # scalar generalized-alpha check                     seconds
 ./run.sh structural    # plate: static nonlinear spatial + dynamic temporal  ~3 min
 ./run.sh transfer      # CRM / MC-CRM / RBF force and displacement transfer  ~2 min
 ./run.sh vpm           # free-space rVPM field (Julia, direct sums)          ~20-40 min
-./run.sh coupled       # coupled FSI, r = 1, 2, 4, three variants            ~16 min
-./run.sh coupled --levels 1,2,4,8 --variants two_way    # optional r = 8:  ~15-30 min per variant
+./run.sh coupled       # two-way r = 1,2,4,8; other variants r = 1,2,4
+./run.sh coupled --levels 1,2,4,8 --variants two_way    # explicitly run paper's two-way path
 ./run.sh selftest      # analytic identities, Julia/Python agreement          ~2 min
 ./run.sh all           # all of the above
 ./run.sh --analyse-only
+./run.sh --plot-only   # regenerate only Fig. 5 from existing results; no solver runs
 ```
 
 Every subcommand ends with `run_mms.py report` (`results/MMS_REPORT.md`, with
@@ -33,8 +36,23 @@ PASS/PLATEAU/FAIL verdicts) and `analysis/mms_analysis.py`, which writes
 | `tables/table10_transfer.tex` | Table 10: force (CRM, MC-CRM, RBF) and displacement (CRM, RBF) transfer |
 | `tables/table11_vpm.tex` | Table 11: free-space rVPM, spatial and temporal |
 | `tables/table12_coupled.tex` | Table 12: coupled FSI, three variants |
-| `figures/fig5_mms.pdf` (+ `fig5a_plate`, `fig5b_transfer`, `fig5c_vpm`, `fig5d_coupled`) | Fig. 5 (a)-(d) |
+| `figures/fig5_mms.pdf` (+ `fig5a_structural_spatial`, `fig5b_transfer`, `fig5c_rvpm_spatial`, `fig5d_structural_temporal`, `fig5e_rvpm_temporal`, `fig5f_coupled_fsi`) | Fig. 5 six panels; descriptive single-panel files |
 | `tables/mms_observed_orders.csv`, `tables/mms_placement_check.csv`, `tables/coupled_*_errors.csv` | data behind the tables |
+
+`--plot-only` runs `analysis/fig5_plot.py`; it reads the existing structural,
+transfer, rVPM and coupled CSV/JSON outputs and rewrites only the combined and
+six panel figures. The transfer panel compares CRM, MC-CRM and RBF force
+transfer, plus CRM and RBF leading-edge displacement transfer. The
+coupled panel compares two-way and prescribed-structure circulation, force and
+edge geometry, the maximum-in-time two-way plate displacement error, and the
+kinematic-velocity negative control. Orders are reported in tables, not legends. It does not run
+simulations or rewrite tables.
+
+Fig. 5 uses panels (a) structural spatial, (b) interface transfer, (c) rVPM
+spatial, (d) structural temporal, (e) rVPM temporal, and (f) coupled FSI.
+Reference orders are shown as compact slope triangles. In panel (c),
+`sigma ~ h^0.75`, so the leading `O(sigma^2)` smoothing error scales as
+`h^1.5`; the panel labels particle spacing on the horizontal axis.
 
 Every table cell is `error (observed order against the next-coarser level)`;
 the coarsest level shows `(--)` and each block ends with the least-squares

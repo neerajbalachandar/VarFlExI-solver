@@ -90,12 +90,23 @@ class PlateMMS:
         b, c, xb = T.span, T.chord, T.x_bv
         eta = y / b
         th0, au, eps = float(st["theta0"]), float(st["a_u"]), float(st["eps_shear"])
-        if st.get("shape", "twist") == "p2_bending":
+        shape = st.get("shape", "twist")
+        if shape == "p2_bending":
             return (au * b * eta ** 2, 0.0 * x, th0 * b * eta ** 2, 0.0 * x, 2.0 * th0 * eta)
-        w = -(x - xb) * th0 * eta ** 2
-        w_x = -th0 * eta ** 2
-        w_y = -(x - xb) * th0 * 2.0 * eta / b
-        u = au * (x - xb) * eta ** 2
+        if shape == "twist_cosine":
+            span_shape = 1.0 - cos(0.5 * math.pi * eta)
+            span_shape_y = 0.5 * math.pi / b * sin(0.5 * math.pi * eta)
+        elif shape == "twist":
+            span_shape = eta ** 2
+            span_shape_y = 2.0 * eta / b
+        else:
+            raise ValueError(f"unknown structure shape {shape}")
+        theta = th0 * span_shape
+        theta_y = th0 * span_shape_y
+        w = -(x - xb) * theta
+        w_x = -theta
+        w_y = -(x - xb) * theta_y
+        u = au * (x - xb) * span_shape
         return (u, 0.0 * x, w, w_x + eps * eta ** 2 * sin(math.pi * x / c),
                 w_y + eps * eta ** 2 * cos(math.pi * x / c))
 

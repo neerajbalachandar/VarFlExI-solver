@@ -8,11 +8,12 @@
 #   ./run.sh structural    # plate spatial + temporal MMS              (~3 min)
 #   ./run.sh transfer      # CRM / MC-CRM / RBF force + displacement   (~2 min)
 #   ./run.sh vpm           # free-space rVPM field (Julia)             (~20-40 min)
-#   ./run.sh coupled       # coupled FSI, r = 1, 2, 4, three variants  (~16 min)
-#   ./run.sh coupled --levels 1,2,4,8 --variants two_way   # optional r = 8 (~15-30 min per variant)
+#   ./run.sh coupled       # two-way r = 1,2,4,8; other variants r = 1,2,4
+#   ./run.sh coupled --levels 1,2,4,8 --variants two_way   # explicitly run the paper's two-way path
 #   ./run.sh selftest      # analytic identities + Julia/Python agreement
 #   ./run.sh all           # selftest scalar structural transfer vpm coupled, then analysis
 #   ./run.sh --analyse-only  (or: ./run.sh <study> --analyse-only: skip the run)
+#   ./run.sh --plot-only   # regenerate only Fig. 5 from existing results/ CSV/JSON
 #
 # Every study ends with the analysis (figures/ + tables/ + results/MMS_REPORT.md).
 # Extra options are passed to verification/mms_2/run_mms.py (--levels, --variants, --parts).
@@ -21,6 +22,10 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 source "$HERE/../common/env.sh"
 ROOT="$VARFLEXI_ROOT"
+if [ "${1:-}" = "--plot-only" ]; then
+  shift
+  exec python "$HERE/analysis/fig5_plot.py" "$@"
+fi
 # The MMS runs Julia with several threads (direct-sum Eulerian reconstruction);
 # env.sh pins 1 for timing studies. Override with MMS_JULIA_THREADS.
 export JULIA_NUM_THREADS="${MMS_JULIA_THREADS:-8}"
