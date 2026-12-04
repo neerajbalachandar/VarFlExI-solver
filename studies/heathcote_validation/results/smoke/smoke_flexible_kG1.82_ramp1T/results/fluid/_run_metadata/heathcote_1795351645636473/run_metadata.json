@@ -1,0 +1,108 @@
+{
+  "config_snapshots": {
+    "coupling": {
+      "sha256": "d4b8ce816b75fae0c90960b583f0fd26cc7ec9a1d0cc5c3442a835ed56d1e7fc",
+      "path": "_run_metadata/heathcote_1795351645636473/coupling_params.yaml"
+    },
+    "fluid": {
+      "sha256": "365b20cfc7b1c62a0809cc59141077c396f5fb805ec2a2ac003a000fe2267d78",
+      "path": "_run_metadata/heathcote_1795351645636473/fluid_params.yaml"
+    },
+    "solid": {
+      "sha256": "ed28614760d9eca388ecbd66878e0e742253eab0e489de556cab941149f2fe5e",
+      "path": "_run_metadata/heathcote_1795351645636473/solid_params.yaml"
+    }
+  },
+  "effective": {
+    "sigma_vpm_overwrite": 0.006,
+    "nu": 1.0e-6,
+    "viscous_scheme": "CoreSpreading",
+    "unsteady_force_model": "none",
+    "n_span": 10,
+    "dt": 0.01,
+    "p_per_step": 1,
+    "lambda_vpm": 2.0,
+    "lift_direction": [
+      -0.0,
+      0.0,
+      1.0
+    ],
+    "structural_velocity_in_bc": true,
+    "vpm_relaxation": "correctedpedrizzetti",
+    "vlm_relaxation": 0.7,
+    "vpm_sfs": "none",
+    "drag_direction": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "max_particles": 400000,
+    "leading_edge_sweep": 0.0,
+    "span": 0.3,
+    "vlm_kernel_regularization": false,
+    "vinf": 0.3,
+    "root_chord": 0.1,
+    "twist_root": 0.0,
+    "static_particle_prefix": "heathcote_staticpfield",
+    "force_application_eta_chord": 0.25,
+    "twist_tip": 0.0,
+    "mms": {
+      "enabled": false
+    },
+    "fmm": {
+      "absolute_tolerance": 1.0e-6,
+      "ncrit": 50,
+      "minimum_ncrit": 3,
+      "theta": 0.4,
+      "autotune_p": true,
+      "shrink_recenter": true,
+      "autotune_ncrit": true,
+      "autotune_regularization": false,
+      "default_rho_over_sigma": 1.0,
+      "p": 4,
+      "relative_tolerance": 0.001
+    },
+    "nsteps": 144,
+    "aoa_deg": 0.0,
+    "freestream": {
+      "wavenumber": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "reference": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "gradient": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "frequency_hz": 0.0,
+      "oscillation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "phase_rad": 0.0
+    },
+    "unsteady_shedcrit": 1.0e-10,
+    "rho": 998.0,
+    "tip_chord": 0.1,
+    "dynamic_particle_prefix": "heathcote_pfield",
+    "core_spreading_beta": 1.5
+  },
+  "run_id": "1795351645636473",
+  "created_utc": "2026-11-22T12:47:25.704",
+  "created_unix": 1.795351645745308e9,
+  "run_name": "heathcote",
+  "schema_version": 1
+}

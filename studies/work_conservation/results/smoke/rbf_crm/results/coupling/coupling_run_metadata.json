@@ -1,0 +1,30 @@
+{
+  "force_transfer_mode": "rbf",
+  "displacement_transfer_mode": "crm",
+  "crm_moment_conservative": false,
+  "crm_minimum_active_force_weight": null,
+  "crm_max_moment_constraint_residual": null,
+  "rbf_radius": 0.07500000000000007,
+  "rbf_neighbors": 24,
+  "eta_force": 0.25,
+  "load_time_level": "extrapolated",
+  "operator_adjointness_relative_error": 3.319006974475512e-16,
+  "n_structural_dof": 5525,
+  "crm_force_operator_setup_time_s": 0.0,
+  "rbf_force_operator_setup_time_s": 0.006889254989800975,
+  "rbf_geometry_operator_setup_time_s": 0.0,
+  "crm_geometry_operator_setup_time_s": 0.026705984986620024,
+  "force_relax": 1.0,
+  "unsteady_force_model": "none",
+  "lift_direction": [
+    -0.13917310096006544,
+    0.0,
+    0.9902680687415704
+  ],
+  "drag_direction": [
+    0.9902680687415704,
+    0.0,
+    0.13917310096006544
+  ],
+  "time_convention": "row k: fluid force at fluid_time_s=(k-1)dt on the geometry of solid step k-1; solid step k integrates [t_(k-1), t_k], solid_interval_end_s=k dt"
+}

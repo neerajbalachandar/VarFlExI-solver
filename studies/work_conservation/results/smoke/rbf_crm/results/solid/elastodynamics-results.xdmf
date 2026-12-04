@@ -1,0 +1,293 @@
+<?xml version="1.0"?>
+<!DOCTYPE Xdmf SYSTEM "Xdmf.dtd" []>
+<Xdmf Version="3.0" xmlns:xi="http://www.w3.org/2001/XInclude">
+  <Domain>
+    <Grid Name="TimeSeries" GridType="Collection" CollectionType="Temporal">
+      <Grid Name="mesh" GridType="Uniform">
+        <Topology NumberOfElements="512" TopologyType="Triangle" NodesPerElement="3">
+          <DataItem Dimensions="512 3" NumberType="UInt" Format="HDF">elastodynamics-results.h5:/Mesh/0/mesh/topology</DataItem>
+        </Topology>
+        <Geometry GeometryType="XY">
+          <DataItem Dimensions="297 2" Format="HDF">elastodynamics-results.h5:/Mesh/0/mesh/geometry</DataItem>
+        </Geometry>
+        <Time Value="0.0040000000000000001" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/0</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.0080000000000000002" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/1</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.012" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/2</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.016" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/3</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.02" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/4</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.024" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/5</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.028000000000000001" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/6</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.032000000000000001" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/7</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.036000000000000004" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/8</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.040000000000000001" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/9</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.043999999999999997" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/10</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.048000000000000001" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/11</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.052000000000000005" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/12</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.056000000000000001" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/13</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.059999999999999998" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/14</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.064000000000000001" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/15</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.068000000000000005" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/16</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.072000000000000008" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/17</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.075999999999999998" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/18</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.080000000000000002" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/19</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.084000000000000005" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/20</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.087999999999999995" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/21</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.091999999999999998" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/22</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.096000000000000002" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/23</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.10000000000000001" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/24</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.10400000000000001" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/25</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.108" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/26</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.112" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/27</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.11600000000000001" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/28</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.12" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/29</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.124" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/30</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.128" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/31</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.13200000000000001" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/32</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.13600000000000001" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/33</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.14000000000000001" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/34</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.14400000000000002" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/35</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.14799999999999999" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/36</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.152" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/37</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.156" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/38</DataItem>
+        </Attribute>
+      </Grid>
+      <Grid>
+        <xi:include xpointer="xpointer(//Grid[@Name=&quot;TimeSeries&quot;]/Grid[1]/*[self::Topology or self::Geometry])" />
+        <Time Value="0.16" />
+        <Attribute Name="PlateDisplacement" AttributeType="Vector" Center="Node">
+          <DataItem Dimensions="297 3" Format="HDF">elastodynamics-results.h5:/VisualisationVector/39</DataItem>
+        </Attribute>
+      </Grid>
+    </Grid>
+  </Domain>
+</Xdmf>

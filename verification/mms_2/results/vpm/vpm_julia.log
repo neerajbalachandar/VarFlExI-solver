@@ -1,0 +1,18 @@
+MMS: seeded 552 rVPM particles (h=0.03, sigma=0.039, vol=2.7e-5)
+case spatial_h0.03: particles=552 t=0.006000000000000002 wall=2.6s
+MMS: seeded 1472 rVPM particles (h=0.0212, sigma=0.02756, vol=9.528128e-6)
+case spatial_h0.0212: particles=1472 t=0.006000000000000002 wall=3.9s
+MMS: seeded 4224 rVPM particles (h=0.015, sigma=0.0195, vol=3.375e-6)
+case spatial_h0.015: particles=4224 t=0.006000000000000002 wall=21.4s
+MMS: seeded 11752 rVPM particles (h=0.0106, sigma=0.01378, vol=1.191016e-6)
+case spatial_h0.0106: particles=11752 t=0.006000000000000002 wall=127.1s
+MMS: seeded 33552 rVPM particles (h=0.0075, sigma=0.00975, vol=4.21875e-7)
+case spatial_h0.0075: particles=33552 t=0.006000000000000002 wall=885.1s
+MMS: seeded 4224 rVPM particles (h=0.015, sigma=0.0195, vol=3.375e-6)
+case temporal_dt0.003: particles=4224 t=0.006 wall=3.7s
+MMS: seeded 4224 rVPM particles (h=0.015, sigma=0.0195, vol=3.375e-6)
+case temporal_dt0.0015: particles=4224 t=0.006 wall=7.2s
+MMS: seeded 4224 rVPM particles (h=0.015, sigma=0.0195, vol=3.375e-6)
+case temporal_dt0.00075: particles=4224 t=0.005999999999999999 wall=14.3s
+MMS: seeded 4224 rVPM particles (h=0.015, sigma=0.0195, vol=3.375e-6)
+case temporal_dt0.000375: particles=4224 t=0.006000000000000001 wall=28.6s

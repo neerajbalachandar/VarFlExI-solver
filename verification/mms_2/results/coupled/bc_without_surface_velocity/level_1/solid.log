@@ -1,0 +1,45 @@
+/home/dysco/anaconda3/envs/fenics-env/lib/python3.10/site-packages/ufl/__init__.py:250: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+cwd = /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics
+sys.path =
+  /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/solid
+  /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics
+  /home/dysco/anaconda3/envs/fenics-env/lib/python310.zip
+  /home/dysco/anaconda3/envs/fenics-env/lib/python3.10
+  /home/dysco/anaconda3/envs/fenics-env/lib/python3.10/lib-dynload
+  /home/dysco/.local/lib/python3.10/site-packages
+  /home/dysco/Neeraj/ENSTA challenge/final/submission/src/spg/src
+  /home/dysco/anaconda3/envs/fenics-env/lib/python3.10/site-packages
+Solid force transfer mode: crm
+Solid displacement transfer mode: crm
+CRM moment constraint: False
+Connecting solid to coupling server...
+Solid connected.
+MMS solid hook active (bc_without_surface_velocity, load=uniform_chord): /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/bc_without_surface_velocity/level_1/mms_manifest.json
+Initial zero geometry sent.
+Solid step 1/10: waiting for force...
+Solid: received structured force payload (8x1)
+Transfer audit step 1: force/moment rel_err=1.519e-16/1.212e-01
+Solid step 1/10: geometry sent.
+Solid step 2/10: waiting for force...
+Solid step 2/10: geometry sent.
+Solid step 3/10: waiting for force...
+Solid step 3/10: geometry sent.
+Solid step 4/10: waiting for force...
+Solid step 4/10: geometry sent.
+Solid step 5/10: waiting for force...
+Solid step 5/10: geometry sent.
+Solid step 6/10: waiting for force...
+Solid step 6/10: geometry sent.
+Solid step 7/10: waiting for force...
+Solid step 7/10: geometry sent.
+Solid step 8/10: waiting for force...
+Solid step 8/10: geometry sent.
+Solid step 9/10: waiting for force...
+Solid step 9/10: geometry sent.
+Solid step 10/10: waiting for force...
+Solid solver finished.
+Solid field outputs: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/bc_without_surface_velocity/level_1/solid/elastodynamics-results.xdmf
+Solid VTK outputs: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/bc_without_surface_velocity/level_1/solid/plate_state.pvd, /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/bc_without_surface_velocity/level_1/solid/membrane_stress.pvd, /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/bc_without_surface_velocity/level_1/solid/solid_mesh.pvd
+CP geometry consistency data: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/bc_without_surface_velocity/level_1/solid/cp_geometry_consistency.txt
+Structural state history: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/bc_without_surface_velocity/level_1/solid/solid_state_history.csv

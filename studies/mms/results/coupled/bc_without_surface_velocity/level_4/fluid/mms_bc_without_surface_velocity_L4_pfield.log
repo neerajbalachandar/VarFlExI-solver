@@ -1,0 +1,36 @@
+-------------------------------------------------------------------------
+
+	SOLVER SETTINGS
+		  maxparticles----> 400000
+		   formulation----> formulation_rVPM
+		       viscous----> (Symbol("*userfunction"), "FLOWVPM.Inviscid{Float64}(0.0)")
+		        kernel----> gaussianerf
+		            UJ----> UJ_direct
+		          Uinf----> (Symbol("*userfunction"), "#152")
+		           SFS----> SFS_none
+		   integration----> (Symbol("*userfunction"), "MMSRK3StateSource{typeof(Main.FluidMMS2.particle_source), Vector{NamedTuple}, var\"#85#87\"}(Main.FluidMMS2.particle_source, NamedTuple[], var\"#85#87\"())")
+		    transposed----> true
+		    relaxation----> norelaxation
+		           fmm----> FLOWVPM.FMM(4, 50, 0.4, true, 0.001, 0.001, true, true, false, 1.0, 3)
+		        useGPU----> 0
+
+	SIMULATION SETTINGS
+		dt:			0.00075
+		Runtime function:	Yes
+		Static particles:	Yes
+		nsteps_save:		50
+
+-------------------------------------------------------------------------
+*************************************************************************
+START /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/bc_without_surface_velocity/level_4/fluid/mms_bc_without_surface_velocity_L4_pfield
+	2026-12-04T12:41:07.612
+*************************************************************************
+	Time step 0 out of 40	Particles: 0
+	Time step 10 out of 40	Particles: 4224
+	Time step 20 out of 40	Particles: 4224
+	Time step 30 out of 40	Particles: 4224
+*************************************************************************
+END /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/bc_without_surface_velocity/level_4/fluid/mms_bc_without_surface_velocity_L4_pfield
+	2026-12-04T12:43:51.372
+*************************************************************************
+ELAPSED TIME: 0 hours 2 minutes 43 seconds

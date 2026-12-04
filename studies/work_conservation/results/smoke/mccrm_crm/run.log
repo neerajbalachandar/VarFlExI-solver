@@ -1,0 +1,253 @@
+Run configuration snapshot: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/config and /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/run_configuration.json
+/home/dysco/anaconda3/envs/fenics-env/lib/python3.10/site-packages/ufl/__init__.py:250: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Fluid config: AoA=8.0 deg, U=8.0 m/s, rho=1.0, nu=1.0e-6, span=0.8, n_span=16, nsteps=40, dt=0.004, p_per_step=1, polar=disabled, vpm_sfs=none, shed_boundarylayer=false
+Run provenance: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/fluid/_run_metadata/baseline_1795352091050646/run_metadata.json
+Shedding config: spanwise-only wing, n_span=16, wake_sphere_factor=50.0, wake_remove_every=1, wake_strength_factors=(1.0e-5,2.0), wake_sigma_factors=(0.1,5.0), estimated_particles=1353, max_particles=400000
+Connecting to coupling server at 127.0.0.1:9202...
+Fluid connected.
+-------------------------------------------------------------------------
+
+	SOLVER SETTINGS
+		  maxparticles----> 400000
+		   formulation----> formulation_rVPM
+		       viscous----> (Symbol("*userfunction"), "FLOWVPM.Inviscid{Float64}(0.0)")
+		        kernel----> gaussianerf
+		            UJ----> UJ_fmm
+		          Uinf----> (Symbol("*userfunction"), "#152")
+		           SFS----> SFS_none
+		   integration----> rungekutta3
+		    transposed----> true
+		    relaxation----> correctedpedrizzetti
+		           fmm----> FLOWVPM.FMM(4, 50, 0.4, true, 0.001, 0.001, true, true, false, 1.0, 3)
+		        useGPU----> 0
+
+	SIMULATION SETTINGS
+		dt:			0.004
+		Runtime function:	Yes
+		Static particles:	Yes
+		nsteps_save:		1000
+
+-------------------------------------------------------------------------
+*************************************************************************
+START /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/fluid/baseline_pfield
+	2026-11-22T18:25:04.342
+*************************************************************************
+	Time step 0 out of 40	Particles: 0
+Fluid step 1/40: Particles=0, sample force=[-0.008142997075411064, 0.0, 0.08452514857342648]
+	Time step 10 out of 40	Particles: 311
+Fluid step 20/40: Particles=637, sample force=[-0.006540284999995135, -2.398302804852529e-6, 0.07486764574134432]
+	Time step 20 out of 40	Particles: 637
+	Time step 30 out of 40	Particles: 965
+Fluid step 40/40: Particles=1286, sample force=[-0.007015964192143901, -4.4587453777995906e-6, 0.07765053850040968]
+*************************************************************************
+END /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/fluid/baseline_pfield
+	2026-11-22T18:25:27.421
+*************************************************************************
+ELAPSED TIME: 0 hours 0 minutes 23 seconds
+Starting coupling server...
+Coupling config: NSTEPS=40, FORCE_RELAX=1.0, GEOM_RELAX=1.0
+Waiting for fluid and solid role handshakes...
+Solid connected from ('127.0.0.1', 43272).
+Fluid connected from ('127.0.0.1', 41804).
+Both participants connected.
+
+--- Step 1 ---
+Transfer configuration: {'force_transfer_mode': 'crm', 'displacement_transfer_mode': 'crm', 'crm_moment_conservative': True, 'crm_minimum_active_force_weight': 0.00814783686498189, 'crm_max_moment_constraint_residual': 2.220446049250313e-16, 'rbf_radius': 0.03, 'rbf_neighbors': 24, 'eta_force': 0.25, 'load_time_level': 'extrapolated', 'operator_adjointness_relative_error': 1.7945314386788794e-15, 'n_structural_dof': 5525, 'crm_force_operator_setup_time_s': 0.08603254199260846, 'rbf_force_operator_setup_time_s': 0.0, 'rbf_geometry_operator_setup_time_s': 0.0, 'crm_geometry_operator_setup_time_s': 0.026994279003702104, 'force_relax': 1.0, 'unsteady_force_model': 'none', 'lift_direction': [-0.13917310096006544, 0.0, 0.9902680687415704], 'drag_direction': [0.9902680687415704, 0.0, 0.13917310096006544], 'time_convention': 'row k: fluid force at fluid_time_s=(k-1)dt on the geometry of solid step k-1; solid step k integrates [t_(k-1), t_k], solid_interval_end_s=k dt'}
+
+--- Step 2 ---
+
+--- Step 3 ---
+
+--- Step 4 ---
+
+--- Step 5 ---
+
+--- Step 6 ---
+
+--- Step 7 ---
+
+--- Step 8 ---
+
+--- Step 9 ---
+
+--- Step 10 ---
+
+--- Step 11 ---
+
+--- Step 12 ---
+
+--- Step 13 ---
+
+--- Step 14 ---
+
+--- Step 15 ---
+
+--- Step 16 ---
+
+--- Step 17 ---
+
+--- Step 18 ---
+
+--- Step 19 ---
+
+--- Step 20 ---
+
+--- Step 21 ---
+
+--- Step 22 ---
+
+--- Step 23 ---
+
+--- Step 24 ---
+
+--- Step 25 ---
+
+--- Step 26 ---
+
+--- Step 27 ---
+
+--- Step 28 ---
+
+--- Step 29 ---
+
+--- Step 30 ---
+
+--- Step 31 ---
+
+--- Step 32 ---
+
+--- Step 33 ---
+
+--- Step 34 ---
+
+--- Step 35 ---
+
+--- Step 36 ---
+
+--- Step 37 ---
+
+--- Step 38 ---
+
+--- Step 39 ---
+
+--- Step 40 ---
+Coupling finished.
+Coupling diagnostics saved at: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/coupling/coupling_history.csv
+Force transfer history saved at: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/coupling/forces_sent_received_history.jsonl
+Interface energy history saved at: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/coupling/interface_energy_history.csv
+cwd = /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics
+sys.path =
+  /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/solid
+  /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics
+  /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/common
+  /home/dysco/anaconda3/envs/fenics-env/lib/python310.zip
+  /home/dysco/anaconda3/envs/fenics-env/lib/python3.10
+  /home/dysco/anaconda3/envs/fenics-env/lib/python3.10/lib-dynload
+  /home/dysco/.local/lib/python3.10/site-packages
+  /home/dysco/Neeraj/ENSTA challenge/final/submission/src/spg/src
+  /home/dysco/anaconda3/envs/fenics-env/lib/python3.10/site-packages
+Solid force transfer mode: crm
+Solid displacement transfer mode: crm
+CRM moment constraint: True
+CRM moment operator setup audit: minimum active weight=8.148e-03, max constraint residual=2.220e-16
+Connecting solid to coupling server...
+Solid connected.
+Initial zero geometry sent.
+Solid step 1/40: waiting for force...
+Solid: received structured force payload (16x1)
+Transfer audit step 1: force/moment rel_err=2.489e-17/1.388e-16
+Solid step 1/40: geometry sent.
+Solid step 2/40: waiting for force...
+Solid step 2/40: geometry sent.
+Solid step 3/40: waiting for force...
+Solid step 3/40: geometry sent.
+Solid step 4/40: waiting for force...
+Solid step 4/40: geometry sent.
+Solid step 5/40: waiting for force...
+Solid step 5/40: geometry sent.
+Solid step 6/40: waiting for force...
+Solid step 6/40: geometry sent.
+Solid step 7/40: waiting for force...
+Solid step 7/40: geometry sent.
+Solid step 8/40: waiting for force...
+Solid step 8/40: geometry sent.
+Solid step 9/40: waiting for force...
+Solid step 9/40: geometry sent.
+Solid step 10/40: waiting for force...
+Solid step 10/40: geometry sent.
+Solid step 11/40: waiting for force...
+Solid step 11/40: geometry sent.
+Solid step 12/40: waiting for force...
+Solid step 12/40: geometry sent.
+Solid step 13/40: waiting for force...
+Solid step 13/40: geometry sent.
+Solid step 14/40: waiting for force...
+Solid step 14/40: geometry sent.
+Solid step 15/40: waiting for force...
+Solid step 15/40: geometry sent.
+Solid step 16/40: waiting for force...
+Solid step 16/40: geometry sent.
+Solid step 17/40: waiting for force...
+Solid step 17/40: geometry sent.
+Solid step 18/40: waiting for force...
+Solid step 18/40: geometry sent.
+Solid step 19/40: waiting for force...
+Solid step 19/40: geometry sent.
+Solid step 20/40: waiting for force...
+Transfer audit step 20: force/moment rel_err=1.215e-16/1.508e-16
+Solid step 20/40: geometry sent.
+Solid step 21/40: waiting for force...
+Solid step 21/40: geometry sent.
+Solid step 22/40: waiting for force...
+Solid step 22/40: geometry sent.
+Solid step 23/40: waiting for force...
+Solid step 23/40: geometry sent.
+Solid step 24/40: waiting for force...
+Solid step 24/40: geometry sent.
+Solid step 25/40: waiting for force...
+Solid step 25/40: geometry sent.
+Solid step 26/40: waiting for force...
+Solid step 26/40: geometry sent.
+Solid step 27/40: waiting for force...
+Solid step 27/40: geometry sent.
+Solid step 28/40: waiting for force...
+Solid step 28/40: geometry sent.
+Solid step 29/40: waiting for force...
+Solid step 29/40: geometry sent.
+Solid step 30/40: waiting for force...
+Solid step 30/40: geometry sent.
+Solid step 31/40: waiting for force...
+Solid step 31/40: geometry sent.
+Solid step 32/40: waiting for force...
+Solid step 32/40: geometry sent.
+Solid step 33/40: waiting for force...
+Solid step 33/40: geometry sent.
+Solid step 34/40: waiting for force...
+Solid step 34/40: geometry sent.
+Solid step 35/40: waiting for force...
+Solid step 35/40: geometry sent.
+Solid step 36/40: waiting for force...
+Solid step 36/40: geometry sent.
+Solid step 37/40: waiting for force...
+Solid step 37/40: geometry sent.
+Solid step 38/40: waiting for force...
+Solid step 38/40: geometry sent.
+Solid step 39/40: waiting for force...
+Solid step 39/40: geometry sent.
+Solid step 40/40: waiting for force...
+Transfer audit step 40: force/moment rel_err=4.317e-17/1.450e-16
+Solid solver finished.
+Solid field outputs: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/solid/elastodynamics-results.xdmf
+Solid VTK outputs: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/solid/plate_state.pvd, /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/solid/membrane_stress.pvd, /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/solid/solid_mesh.pvd
+CP geometry consistency data: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/solid/cp_geometry_consistency.txt
+Structural state history: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/solid/solid_state_history.csv
+ParaView time metadata: particle, static-particle, and panel collections use physical seconds in /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/fluid
+Fluid socket closed.
+Fluid v9 finished.
+Outputs: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/fluid
+Diagnostics: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/fluid/baseline_coupling_diagnostics.csv
+Aerodynamic station history: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/fluid/baseline_aerodynamic_station_history.csv
+Wake probe history: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/fluid/baseline_wake_probe_history.csv
+Force trace: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/mccrm_crm/results/fluid/baseline_force_payload_history.jsonl
+exit status: fluid=0 coupler=0 solid=0

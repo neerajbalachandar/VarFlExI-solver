@@ -1,0 +1,1619 @@
+{
+  "two_way": {
+    "levels": [
+      {
+        "r": 1,
+        "status": "ok",
+        "exit_codes": {
+          "coupler": 0,
+          "solid": 0,
+          "fluid": 0
+        },
+        "wall_s": 36.03147554397583
+      },
+      {
+        "r": 2,
+        "status": "ok",
+        "exit_codes": {
+          "coupler": 0,
+          "solid": 0,
+          "fluid": 0
+        },
+        "wall_s": 48.04984951019287
+      },
+      {
+        "r": 4,
+        "status": "ok",
+        "exit_codes": {
+          "coupler": 0,
+          "solid": 0,
+          "fluid": 0
+        },
+        "wall_s": 196.19525790214539
+      }
+    ],
+    "scale": [
+      1.0,
+      0.5,
+      0.25
+    ],
+    "final_time_errors": {
+      "t0_e_gamma": [
+        0.0252300755841093,
+        0.005102015099943759,
+        0.0010169615378849838
+      ],
+      "t0_e_force": [
+        0.04042468724383103,
+        0.008855321450657561,
+        0.0019519598312216372
+      ],
+      "solid_e_w": [
+        0.001107937540101125,
+        0.0004859336062951609,
+        0.0001547104320076276
+      ],
+      "solid_e_theta_x": [
+        0.000870872957168515,
+        0.0005959544571105029,
+        0.00012858666156158763
+      ],
+      "solid_e_theta_y": [
+        0.00043252933203691285,
+        8.145966122667333e-05,
+        1.9907584384159615e-05
+      ],
+      "solid_e_u": [
+        0.0020626081621767755,
+        0.00046242958013492874,
+        6.946929407694609e-05
+      ],
+      "e_gamma": [
+        0.02532952477747442,
+        0.005124785507625984,
+        0.0010313508700084794
+      ],
+      "e_force": [
+        0.0405319395607372,
+        0.008878488485360807,
+        0.001964430732836058
+      ],
+      "e_cp_geometry": [
+        0.004551655975970431,
+        0.00088813895118172,
+        0.00029063569294083646
+      ],
+      "e_edge_geometry": [
+        0.01436644183681333,
+        0.003267922511052943,
+        0.0008119617997987838
+      ],
+      "e_vvpm_cp": [
+        0.03493641470842088,
+        0.020851558690760264,
+        0.010847965255848439
+      ],
+      "e_grid_u_total": [
+        0.10540949425104486,
+        0.06234925046083456,
+        0.03677019141053175
+      ],
+      "e_grid_u_ring": [
+        0.5572268034491524,
+        0.36736675592185697,
+        0.21687493790953236
+      ],
+      "e_grid_omega": [
+        0.7009454456995875,
+        0.49235747091733334,
+        0.30627903539118945
+      ]
+    },
+    "time_max_errors": {
+      "max_t e_gamma": [
+        0.025286862347944923,
+        0.005124018095318258,
+        0.0010327233767880252
+      ],
+      "max_t e_gamma_after_startup": [
+        0.025286862347944923,
+        0.005124018095318258,
+        0.0010327233767880252
+      ],
+      "max_t e_force": [
+        0.040469942425366494,
+        0.00886256801930301,
+        0.00196004367614664
+      ],
+      "max_t e_force_after_startup": [
+        0.040469942425366494,
+        0.00886256801930301,
+        0.00196004367614664
+      ],
+      "max_t e_cp_geometry": [
+        0.004551655975970431,
+        0.0009890124341963298,
+        0.00029900163520117645
+      ],
+      "max_t e_cp_geometry_after_startup": [
+        0.004551655975970431,
+        0.0009890124341963298,
+        0.00029900163520117645
+      ],
+      "max_t e_edge_geometry": [
+        0.01436644183681333,
+        0.0033857365080595947,
+        0.0008241606458361409
+      ],
+      "max_t e_edge_geometry_after_startup": [
+        0.01436644183681333,
+        0.0033857365080595947,
+        0.0008241606458361409
+      ],
+      "max_t solid_e_w": [
+        0.004052607895688217,
+        0.001089089670889729,
+        0.00033609222191711204
+      ],
+      "max_t solid_e_theta_x": [
+        0.0041012263565852825,
+        0.0012519467605616656,
+        0.00030455915181639017
+      ],
+      "max_t solid_e_theta_y": [
+        0.0005677315106389639,
+        0.0001585326927592964,
+        4.3055763286920865e-05
+      ],
+      "max_t solid_e_u": [
+        0.0038109068372902608,
+        0.0009083350367007192,
+        0.00023064493560909775
+      ]
+    },
+    "verdicts": {
+      "t0_e_gamma": {
+        "expected_order": 2.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.306005454472646,
+          2.3268020521450565
+        ],
+        "least_squares": 2.316403753308851,
+        "finest_pair_order": 2.3268020521450565,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.33 >= expected 2 - 0.3"
+      },
+      "t0_e_force": {
+        "expected_order": 2.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.1906200286786364,
+          2.1816213137325047
+        ],
+        "least_squares": 2.18612067120557,
+        "finest_pair_order": 2.1816213137325047,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.18 >= expected 2 - 0.3"
+      },
+      "solid_e_w": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          1.1890454366356136,
+          1.65118873019822
+        ],
+        "least_squares": 1.420117083416916,
+        "finest_pair_order": 1.65118873019822,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 1.65 >= expected 1 - 0.3"
+      },
+      "solid_e_theta_x": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.5472601899882554,
+          2.2124610859693132
+        ],
+        "least_squares": 1.379860637978784,
+        "finest_pair_order": 2.2124610859693132,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.21 >= expected 1 - 0.3"
+      },
+      "solid_e_theta_y": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.408640253026102,
+          2.0327676415726947
+        ],
+        "least_squares": 2.2207039472993966,
+        "finest_pair_order": 2.0327676415726947,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.03 >= expected 1 - 0.3"
+      },
+      "solid_e_u": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.15716418510318,
+          2.7347863430104242
+        ],
+        "least_squares": 2.4459752640567998,
+        "finest_pair_order": 2.7347863430104242,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.73 >= expected 1 - 0.3"
+      },
+      "e_gamma": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.3052564814822962,
+          2.3129563961554025
+        ],
+        "least_squares": 2.3091064388188496,
+        "finest_pair_order": 2.3129563961554025,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.31 >= expected 1 - 0.3"
+      },
+      "e_force": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.1906732222524257,
+          2.176202788168178
+        ],
+        "least_squares": 2.1834380052103017,
+        "finest_pair_order": 2.176202788168178,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.18 >= expected 1 - 0.3"
+      },
+      "e_cp_geometry": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.3575342077661525,
+          1.611573515779296
+        ],
+        "least_squares": 1.9845538617727239,
+        "finest_pair_order": 1.611573515779296,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 1.61 >= expected 1 - 0.3"
+      },
+      "e_edge_geometry": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.136257111259803,
+          2.008890014777999
+        ],
+        "least_squares": 2.0725735630189006,
+        "finest_pair_order": 2.008890014777999,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.01 >= expected 1 - 0.3"
+      },
+      "e_vvpm_cp": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.7445763299690091,
+          0.942730768805514
+        ],
+        "least_squares": 0.8436535493872609,
+        "finest_pair_order": 0.942730768805514,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 0.94 >= expected 1 - 0.3"
+      },
+      "e_grid_u_total": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.7575606948784389,
+          0.7618355299844398
+        ],
+        "least_squares": 0.7596981124314391,
+        "finest_pair_order": 0.7618355299844398,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 0.76 >= expected 1 - 0.3"
+      },
+      "e_grid_u_ring": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.6010435766968559,
+          0.760357734064553
+        ],
+        "least_squares": 0.6807006553807045,
+        "finest_pair_order": 0.760357734064553,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 0.76 >= expected 1 - 0.3"
+      },
+      "e_grid_omega": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.5095960148131005,
+          0.6848595306794681
+        ],
+        "least_squares": 0.5972277727462845,
+        "finest_pair_order": 0.6848595306794681,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "APPROACHING",
+        "reason": "orders rise monotonically toward 1 (0.51, 0.68); asymptotic range not reached at the finest level"
+      },
+      "max_t e_gamma": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.30304055955063,
+          2.310821701973973
+        ],
+        "least_squares": 2.3069311307623,
+        "finest_pair_order": 2.310821701973973,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.31 >= expected 1 - 0.3"
+      },
+      "max_t e_gamma_after_startup": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.30304055955063,
+          2.310821701973973
+        ],
+        "least_squares": 2.3069311307623,
+        "finest_pair_order": 2.310821701973973,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.31 >= expected 1 - 0.3"
+      },
+      "max_t e_force": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.1910540965120546,
+          2.1768389922960756
+        ],
+        "least_squares": 2.183946544404064,
+        "finest_pair_order": 2.1768389922960756,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.18 >= expected 1 - 0.3"
+      },
+      "max_t e_force_after_startup": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.1910540965120546,
+          2.1768389922960756
+        ],
+        "least_squares": 2.183946544404064,
+        "finest_pair_order": 2.1768389922960756,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.18 >= expected 1 - 0.3"
+      },
+      "max_t e_cp_geometry": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.2023309554878225,
+          1.7258352847876826
+        ],
+        "least_squares": 1.964083120137752,
+        "finest_pair_order": 1.7258352847876826,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 1.73 >= expected 1 - 0.3"
+      },
+      "max_t e_cp_geometry_after_startup": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.2023309554878225,
+          1.7258352847876826
+        ],
+        "least_squares": 1.964083120137752,
+        "finest_pair_order": 1.7258352847876826,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 1.73 >= expected 1 - 0.3"
+      },
+      "max_t e_edge_geometry": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.0851611848376566,
+          2.0384722203159082
+        ],
+        "least_squares": 2.0618167025767815,
+        "finest_pair_order": 2.0384722203159082,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.04 >= expected 1 - 0.3"
+      },
+      "max_t e_edge_geometry_after_startup": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.0851611848376566,
+          2.0384722203159082
+        ],
+        "least_squares": 2.0618167025767815,
+        "finest_pair_order": 2.0384722203159082,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.04 >= expected 1 - 0.3"
+      },
+      "max_t solid_e_w": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          1.8957278520730483,
+          1.696193683877403
+        ],
+        "least_squares": 1.795960767975225,
+        "finest_pair_order": 1.696193683877403,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 1.70 >= expected 1 - 0.3"
+      },
+      "max_t solid_e_theta_x": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          1.7118821591806384,
+          2.039378850214813
+        ],
+        "least_squares": 1.875630504697724,
+        "finest_pair_order": 2.039378850214813,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.04 >= expected 1 - 0.3"
+      },
+      "max_t solid_e_theta_y": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          1.8404284323651106,
+          1.8805021154187451
+        ],
+        "least_squares": 1.8604652738919285,
+        "finest_pair_order": 1.8805021154187451,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 1.88 >= expected 1 - 0.3"
+      },
+      "max_t solid_e_u": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.0688379053691253,
+          1.9775509147460029
+        ],
+        "least_squares": 2.0231944100575627,
+        "finest_pair_order": 1.9775509147460029,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 1.98 >= expected 1 - 0.3"
+      }
+    }
+  },
+  "prescribed_structure": {
+    "levels": [
+      {
+        "r": 1,
+        "status": "ok",
+        "exit_codes": {
+          "coupler": 0,
+          "solid": 0,
+          "fluid": 0
+        },
+        "wall_s": 40.039074659347534
+      },
+      {
+        "r": 2,
+        "status": "ok",
+        "exit_codes": {
+          "coupler": 0,
+          "solid": 0,
+          "fluid": 0
+        },
+        "wall_s": 54.05174708366394
+      },
+      {
+        "r": 4,
+        "status": "ok",
+        "exit_codes": {
+          "coupler": 0,
+          "solid": 0,
+          "fluid": 0
+        },
+        "wall_s": 198.19856357574463
+      }
+    ],
+    "scale": [
+      1.0,
+      0.5,
+      0.25
+    ],
+    "final_time_errors": {
+      "t0_e_gamma": [
+        0.0252300755841093,
+        0.005102015099943759,
+        0.0010169615378849838
+      ],
+      "t0_e_force": [
+        0.04042468724383103,
+        0.008855321450657561,
+        0.0019519598312216372
+      ],
+      "solid_e_w": [
+        0.0001021482933107012,
+        1.3504265652961183e-05,
+        1.7339611736356145e-06
+      ],
+      "solid_e_theta_x": [
+        7.36504506976471e-07,
+        1.0980641687623036e-07,
+        1.492679580351732e-08
+      ],
+      "solid_e_theta_y": [
+        8.937034246759689e-07,
+        1.219499711606243e-07,
+        1.5723205377259012e-08
+      ],
+      "solid_e_u": [
+        0.00010214829331070112,
+        1.3504265652963384e-05,
+        1.7339611736337788e-06
+      ],
+      "e_gamma": [
+        0.025311523249392318,
+        0.005135934692414637,
+        0.0010334769991946237
+      ],
+      "e_force": [
+        0.04051400030910669,
+        0.008890673012113345,
+        0.001967337453297057
+      ],
+      "e_cp_geometry": [
+        0.0042825201054408095,
+        0.0010792767506517293,
+        0.0002712662818046775
+      ],
+      "e_edge_geometry": [
+        0.014123630410466331,
+        0.003428747683146795,
+        0.0008399909640874161
+      ],
+      "e_vvpm_cp": [
+        0.03492589193892451,
+        0.020848627605885708,
+        0.010847491160229965
+      ],
+      "e_grid_u_total": [
+        0.10541210764587693,
+        0.062351001114622606,
+        0.03677032491372226
+      ],
+      "e_grid_u_ring": [
+        0.5572267957026957,
+        0.36736679485452506,
+        0.21687495841088197
+      ],
+      "e_grid_omega": [
+        0.7009456423664503,
+        0.4923576214513278,
+        0.3062791018899248
+      ]
+    },
+    "time_max_errors": {
+      "max_t e_gamma": [
+        0.025269760514310617,
+        0.005117274803995478,
+        0.0010305106227543113
+      ],
+      "max_t e_gamma_after_startup": [
+        0.025269760514310617,
+        0.005117274803995478,
+        0.0010305106227543113
+      ],
+      "max_t e_force": [
+        0.04046524250850165,
+        0.008863840753318357,
+        0.0019584552134146124
+      ],
+      "max_t e_force_after_startup": [
+        0.04046524250850165,
+        0.008863840753318357,
+        0.0019584552134146124
+      ],
+      "max_t e_cp_geometry": [
+        0.0042825201054408095,
+        0.0010792767506517243,
+        0.0002712662818049174
+      ],
+      "max_t e_cp_geometry_after_startup": [
+        0.0042825201054408095,
+        0.0010792767506517243,
+        0.0002712662818049174
+      ],
+      "max_t e_edge_geometry": [
+        0.014123630410466331,
+        0.00342874768314666,
+        0.0008399909640877304
+      ],
+      "max_t e_edge_geometry_after_startup": [
+        0.014123630410466331,
+        0.00342874768314666,
+        0.0008399909640877304
+      ],
+      "max_t solid_e_w": [
+        0.00010214829331070175,
+        1.350426565296057e-05,
+        1.7339611736348841e-06
+      ],
+      "max_t solid_e_theta_x": [
+        7.365045069713742e-07,
+        1.0980641687565615e-07,
+        1.4926795801726048e-08
+      ],
+      "max_t solid_e_theta_y": [
+        8.937034246754991e-07,
+        1.2194997116110146e-07,
+        1.572320537720491e-08
+      ],
+      "max_t solid_e_u": [
+        0.00010214829331070065,
+        1.350426565296432e-05,
+        1.7339611736336216e-06
+      ]
+    },
+    "verdicts": {
+      "t0_e_gamma": {
+        "expected_order": 2.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.306005454472646,
+          2.3268020521450565
+        ],
+        "least_squares": 2.316403753308851,
+        "finest_pair_order": 2.3268020521450565,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.33 >= expected 2 - 0.3"
+      },
+      "t0_e_force": {
+        "expected_order": 2.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.1906200286786364,
+          2.1816213137325047
+        ],
+        "least_squares": 2.18612067120557,
+        "finest_pair_order": 2.1816213137325047,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.18 >= expected 2 - 0.3"
+      },
+      "solid_e_w": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.919178004854788,
+          2.9612716902003835
+        ],
+        "least_squares": 2.9402248475275843,
+        "finest_pair_order": 2.9612716902003835,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.96 >= expected 1 - 0.3"
+      },
+      "solid_e_theta_x": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.7457319886017357,
+          2.8789859512479885
+        ],
+        "least_squares": 2.8123589699248575,
+        "finest_pair_order": 2.8789859512479885,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.88 >= expected 1 - 0.3"
+      },
+      "solid_e_theta_y": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.8735067357757993,
+          2.9553221523611546
+        ],
+        "least_squares": 2.914414444068473,
+        "finest_pair_order": 2.9553221523611546,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.96 >= expected 1 - 0.3"
+      },
+      "solid_e_u": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.919178004854552,
+          2.961271690202146
+        ],
+        "least_squares": 2.940224847528349,
+        "finest_pair_order": 2.961271690202146,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.96 >= expected 1 - 0.3"
+      },
+      "e_gamma": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.301095568909274,
+          2.3131205766754475
+        ],
+        "least_squares": 2.307108072792359,
+        "finest_pair_order": 2.3131205766754475,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.31 >= expected 1 - 0.3"
+      },
+      "e_force": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.188056003828752,
+          2.1760481919644445
+        ],
+        "least_squares": 2.1820520978965985,
+        "finest_pair_order": 2.1760481919644445,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.18 >= expected 1 - 0.3"
+      },
+      "e_cp_geometry": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          1.9883951679661487,
+          1.9922832135130961
+        ],
+        "least_squares": 1.990339190739621,
+        "finest_pair_order": 1.9922832135130961,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 1.99 >= expected 1 - 0.3"
+      },
+      "e_edge_geometry": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.042357326680749,
+          2.0292360284304323
+        ],
+        "least_squares": 2.0357966775555894,
+        "finest_pair_order": 2.0292360284304323,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.03 >= expected 1 - 0.3"
+      },
+      "e_vvpm_cp": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.7443445406160649,
+          0.9425910086138315
+        ],
+        "least_squares": 0.8434677746149475,
+        "finest_pair_order": 0.9425910086138315,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 0.94 >= expected 1 - 0.3"
+      },
+      "e_grid_u_total": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.7575559551721591,
+          0.7618707996256129
+        ],
+        "least_squares": 0.7597133773988856,
+        "finest_pair_order": 0.7618707996256129,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 0.76 >= expected 1 - 0.3"
+      },
+      "e_grid_u_ring": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.6010434037473628,
+          0.7603577505789534
+        ],
+        "least_squares": 0.6807005771631581,
+        "finest_pair_order": 0.7603577505789534,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 0.76 >= expected 1 - 0.3"
+      },
+      "e_grid_omega": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.5095959785040058,
+          0.6848596585355692
+        ],
+        "least_squares": 0.5972278185197877,
+        "finest_pair_order": 0.6848596585355692,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "APPROACHING",
+        "reason": "orders rise monotonically toward 1 (0.51, 0.68); asymptotic range not reached at the finest level"
+      },
+      "max_t e_gamma": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.3039643766369666,
+          2.312016333333521
+        ],
+        "least_squares": 2.307990354985243,
+        "finest_pair_order": 2.312016333333521,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.31 >= expected 1 - 0.3"
+      },
+      "max_t e_gamma_after_startup": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.3039643766369666,
+          2.312016333333521
+        ],
+        "least_squares": 2.307990354985243,
+        "finest_pair_order": 2.312016333333521,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.31 >= expected 1 - 0.3"
+      },
+      "max_t e_force": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.190679374123908,
+          2.178215825686374
+        ],
+        "least_squares": 2.1844475999051403,
+        "finest_pair_order": 2.178215825686374,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.18 >= expected 1 - 0.3"
+      },
+      "max_t e_force_after_startup": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.190679374123908,
+          2.178215825686374
+        ],
+        "least_squares": 2.1844475999051403,
+        "finest_pair_order": 2.178215825686374,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.18 >= expected 1 - 0.3"
+      },
+      "max_t e_cp_geometry": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          1.9883951679661556,
+          1.9922832135118138
+        ],
+        "least_squares": 1.9903391907389825,
+        "finest_pair_order": 1.9922832135118138,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 1.99 >= expected 1 - 0.3"
+      },
+      "max_t e_cp_geometry_after_startup": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          1.9883951679661556,
+          1.9922832135118138
+        ],
+        "least_squares": 1.9903391907389825,
+        "finest_pair_order": 1.9922832135118138,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 1.99 >= expected 1 - 0.3"
+      },
+      "max_t e_edge_geometry": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.042357326680806,
+          2.029236028429836
+        ],
+        "least_squares": 2.0357966775553207,
+        "finest_pair_order": 2.029236028429836,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.03 >= expected 1 - 0.3"
+      },
+      "max_t e_edge_geometry_after_startup": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.042357326680806,
+          2.029236028429836
+        ],
+        "least_squares": 2.0357966775553207,
+        "finest_pair_order": 2.029236028429836,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.03 >= expected 1 - 0.3"
+      },
+      "max_t solid_e_w": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.9191780048548615,
+          2.9612716902009253
+        ],
+        "least_squares": 2.940224847527894,
+        "finest_pair_order": 2.9612716902009253,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.96 >= expected 1 - 0.3"
+      },
+      "max_t solid_e_theta_x": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.745731988599296,
+          2.878985951413573
+        ],
+        "least_squares": 2.812358970006434,
+        "finest_pair_order": 2.878985951413573,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.88 >= expected 1 - 0.3"
+      },
+      "max_t solid_e_theta_y": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.873506735769396,
+          2.955322152371764
+        ],
+        "least_squares": 2.914414444070578,
+        "finest_pair_order": 2.955322152371764,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.96 >= expected 1 - 0.3"
+      },
+      "max_t solid_e_u": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.919178004854445,
+          2.9612716902023766
+        ],
+        "least_squares": 2.9402248475284085,
+        "finest_pair_order": 2.9612716902023766,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.96 >= expected 1 - 0.3"
+      }
+    }
+  },
+  "bc_without_surface_velocity": {
+    "levels": [
+      {
+        "r": 1,
+        "status": "ok",
+        "exit_codes": {
+          "coupler": 0,
+          "solid": 0,
+          "fluid": 0
+        },
+        "wall_s": 36.036513328552246
+      },
+      {
+        "r": 2,
+        "status": "ok",
+        "exit_codes": {
+          "coupler": 0,
+          "solid": 0,
+          "fluid": 0
+        },
+        "wall_s": 48.04911780357361
+      },
+      {
+        "r": 4,
+        "status": "ok",
+        "exit_codes": {
+          "coupler": 0,
+          "solid": 0,
+          "fluid": 0
+        },
+        "wall_s": 186.18963289260864
+      }
+    ],
+    "scale": [
+      1.0,
+      0.5,
+      0.25
+    ],
+    "final_time_errors": {
+      "t0_e_gamma": [
+        0.0252300755841093,
+        0.005102015099943759,
+        0.0010169615378849838
+      ],
+      "t0_e_force": [
+        0.04042468724383103,
+        0.008855321450657561,
+        0.0019519598312216372
+      ],
+      "solid_e_w": [
+        0.014128442780076904,
+        0.013649756034670809,
+        0.01299210075647025
+      ],
+      "solid_e_theta_x": [
+        0.000849261201913489,
+        0.0005710149078439983,
+        0.00010882090695227103
+      ],
+      "solid_e_theta_y": [
+        0.0018435279560705977,
+        0.0016258177854400375,
+        0.0015168589000388597
+      ],
+      "solid_e_u": [
+        0.001829754196725985,
+        0.0006612682010052258,
+        0.0009484986623919274
+      ],
+      "e_gamma": [
+        0.027419736065266407,
+        0.011910050582120994,
+        0.010590877280449006
+      ],
+      "e_force": [
+        0.041790108216246916,
+        0.014033452042426998,
+        0.010781745087600514
+      ],
+      "e_cp_geometry": [
+        0.008497810481241258,
+        0.009887642748161785,
+        0.009760699138399234
+      ],
+      "e_edge_geometry": [
+        0.016497478115056592,
+        0.009071957415425663,
+        0.008596678410100936
+      ],
+      "e_vvpm_cp": [
+        0.03451230247013632,
+        0.020474151755776333,
+        0.010479656194888866
+      ],
+      "e_grid_u_total": [
+        0.10674641839490481,
+        0.06335439208685312,
+        0.03808438934391475
+      ],
+      "e_grid_u_ring": [
+        0.5572248558265999,
+        0.36737408653892456,
+        0.2168950310879971
+      ],
+      "e_grid_omega": [
+        0.7009522532929896,
+        0.49238597128774864,
+        0.30633959976397496
+      ]
+    },
+    "time_max_errors": {
+      "max_t e_gamma": [
+        0.026830821277874298,
+        0.01198122671079563,
+        0.010840210794219287
+      ],
+      "max_t e_gamma_after_startup": [
+        0.026830821277874298,
+        0.01198122671079563,
+        0.010840210794219287
+      ],
+      "max_t e_force": [
+        0.041236865351406284,
+        0.013974535378450415,
+        0.01101775726541335
+      ],
+      "max_t e_force_after_startup": [
+        0.041236865351406284,
+        0.013974535378450415,
+        0.01101775726541335
+      ],
+      "max_t e_cp_geometry": [
+        0.008497810481241258,
+        0.009789611370776207,
+        0.009700653934969754
+      ],
+      "max_t e_cp_geometry_after_startup": [
+        0.008497810481241258,
+        0.009789611370776207,
+        0.009700653934969754
+      ],
+      "max_t e_edge_geometry": [
+        0.016497478115056592,
+        0.009185357905285142,
+        0.008578238893878086
+      ],
+      "max_t e_edge_geometry_after_startup": [
+        0.016497478115056592,
+        0.009185357905285142,
+        0.008578238893878086
+      ],
+      "max_t solid_e_w": [
+        0.014908140324988389,
+        0.01374361119976785,
+        0.012893873532425004
+      ],
+      "max_t solid_e_theta_x": [
+        0.0041012263565852825,
+        0.001251957516208757,
+        0.00030456271883578075
+      ],
+      "max_t solid_e_theta_y": [
+        0.0019801284552319024,
+        0.0015836250219195215,
+        0.0014913335082154253
+      ],
+      "max_t solid_e_u": [
+        0.0038197170333199183,
+        0.001549764328984125,
+        0.001169103105632505
+      ]
+    },
+    "verdicts": {
+      "t0_e_gamma": {
+        "expected_order": 2.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.306005454472646,
+          2.3268020521450565
+        ],
+        "least_squares": 2.316403753308851,
+        "finest_pair_order": 2.3268020521450565,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.33 >= expected 2 - 0.3"
+      },
+      "t0_e_force": {
+        "expected_order": 2.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          2.1906200286786364,
+          2.1816213137325047
+        ],
+        "least_squares": 2.18612067120557,
+        "finest_pair_order": 2.1816213137325047,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.18 >= expected 2 - 0.3"
+      },
+      "solid_e_w": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.04972729658218641,
+          0.07124043966251188
+        ],
+        "least_squares": 0.06048386812234911,
+        "finest_pair_order": 0.07124043966251188,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PLATEAU",
+        "reason": "error stagnates under refinement (finest order 0.07)"
+      },
+      "solid_e_theta_x": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.5726799312231413,
+          2.391572653927431
+        ],
+        "least_squares": 1.4821262925752867,
+        "finest_pair_order": 2.391572653927431,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.39 >= expected 1 - 0.3"
+      },
+      "solid_e_theta_y": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.18130371875028303,
+          0.10007868483815568
+        ],
+        "least_squares": 0.14069120179421615,
+        "finest_pair_order": 0.10007868483815568,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PLATEAU",
+        "reason": "error stagnates under refinement (finest order 0.10)"
+      },
+      "solid_e_u": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          1.4683424223400259,
+          -0.5204102120189101
+        ],
+        "least_squares": 0.473966105160556,
+        "finest_pair_order": -0.5204102120189101,
+        "monotone_decrease": false,
+        "finite": true,
+        "status": "FAIL",
+        "reason": "error increases under refinement (finest order -0.52)"
+      },
+      "e_gamma": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          1.2030351438464233,
+          0.16935744245934978
+        ],
+        "least_squares": 0.6861962931528859,
+        "finest_pair_order": 0.16935744245934978,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PLATEAU",
+        "reason": "error stagnates under refinement (finest order 0.17)"
+      },
+      "e_force": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          1.5742915581581525,
+          0.3802792308926212
+        ],
+        "least_squares": 0.9772853945253854,
+        "finest_pair_order": 0.3802792308926212,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "FAIL",
+        "reason": "finest observed order 0.38 below expected 1 - 0.3"
+      },
+      "e_cp_geometry": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          -0.21853544903740646,
+          0.018642129254575538
+        ],
+        "least_squares": -0.09994665989141734,
+        "finest_pair_order": 0.018642129254575538,
+        "monotone_decrease": false,
+        "finite": true,
+        "status": "PLATEAU",
+        "reason": "error stagnates under refinement (finest order 0.02)"
+      },
+      "e_edge_geometry": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.8627597306573734,
+          0.07763453007884086
+        ],
+        "least_squares": 0.47019713036810673,
+        "finest_pair_order": 0.07763453007884086,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PLATEAU",
+        "reason": "error stagnates under refinement (finest order 0.08)"
+      },
+      "e_vvpm_cp": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.753307043385575,
+          0.966212294951646
+        ],
+        "least_squares": 0.8597596691686091,
+        "finest_pair_order": 0.966212294951646,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 0.97 >= expected 1 - 0.3"
+      },
+      "e_grid_u_total": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.7526711209152074,
+          0.7342448753565747
+        ],
+        "least_squares": 0.7434579981358903,
+        "finest_pair_order": 0.7342448753565747,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 0.73 >= expected 1 - 0.3"
+      },
+      "e_grid_u_ring": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.6010097462117338,
+          0.7602528644130117
+        ],
+        "least_squares": 0.6806313053123728,
+        "finest_pair_order": 0.7602528644130117,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 0.76 >= expected 1 - 0.3"
+      },
+      "e_grid_omega": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.5095265174803226,
+          0.6846577855440534
+        ],
+        "least_squares": 0.597092151512188,
+        "finest_pair_order": 0.6846577855440534,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "APPROACHING",
+        "reason": "orders rise monotonically toward 1 (0.51, 0.68); asymptotic range not reached at the finest level"
+      },
+      "max_t e_gamma": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          1.1631155878661332,
+          0.14438281656319824
+        ],
+        "least_squares": 0.6537492022146655,
+        "finest_pair_order": 0.14438281656319824,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PLATEAU",
+        "reason": "error stagnates under refinement (finest order 0.14)"
+      },
+      "max_t e_gamma_after_startup": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          1.1631155878661332,
+          0.14438281656319824
+        ],
+        "least_squares": 0.6537492022146655,
+        "finest_pair_order": 0.14438281656319824,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PLATEAU",
+        "reason": "error stagnates under refinement (finest order 0.14)"
+      },
+      "max_t e_force": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          1.5611343518876248,
+          0.3429697334935427
+        ],
+        "least_squares": 0.9520520426905824,
+        "finest_pair_order": 0.3429697334935427,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "FAIL",
+        "reason": "finest observed order 0.34 below expected 1 - 0.3"
+      },
+      "max_t e_force_after_startup": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          1.5611343518876248,
+          0.3429697334935427
+        ],
+        "least_squares": 0.9520520426905824,
+        "finest_pair_order": 0.3429697334935427,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "FAIL",
+        "reason": "finest observed order 0.34 below expected 1 - 0.3"
+      },
+      "max_t e_cp_geometry": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          -0.2041604197513927,
+          0.013169583960425698
+        ],
+        "least_squares": -0.0954954178954858,
+        "finest_pair_order": 0.013169583960425698,
+        "monotone_decrease": false,
+        "finite": true,
+        "status": "PLATEAU",
+        "reason": "error stagnates under refinement (finest order 0.01)"
+      },
+      "max_t e_cp_geometry_after_startup": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          -0.2041604197513927,
+          0.013169583960425698
+        ],
+        "least_squares": -0.0954954178954858,
+        "finest_pair_order": 0.013169583960425698,
+        "monotone_decrease": false,
+        "finite": true,
+        "status": "PLATEAU",
+        "reason": "error stagnates under refinement (finest order 0.01)"
+      },
+      "max_t e_edge_geometry": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.8448376621138517,
+          0.09865444280544795
+        ],
+        "least_squares": 0.4717460524596487,
+        "finest_pair_order": 0.09865444280544795,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PLATEAU",
+        "reason": "error stagnates under refinement (finest order 0.10)"
+      },
+      "max_t e_edge_geometry_after_startup": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.8448376621138517,
+          0.09865444280544795
+        ],
+        "least_squares": 0.4717460524596487,
+        "finest_pair_order": 0.09865444280544795,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PLATEAU",
+        "reason": "error stagnates under refinement (finest order 0.10)"
+      },
+      "max_t solid_e_w": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.11733917480638704,
+          0.09207539079240253
+        ],
+        "least_squares": 0.10470728279939322,
+        "finest_pair_order": 0.09207539079240253,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PLATEAU",
+        "reason": "error stagnates under refinement (finest order 0.09)"
+      },
+      "max_t solid_e_theta_x": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          1.7118697648420331,
+          2.0393743477009703
+        ],
+        "least_squares": 1.8756220562714994,
+        "finest_pair_order": 2.0393743477009703,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PASS",
+        "reason": "finest observed order 2.04 >= expected 1 - 0.3"
+      },
+      "max_t solid_e_theta_y": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          0.32236325627100826,
+          0.08662784297487121
+        ],
+        "least_squares": 0.20449554962293856,
+        "finest_pair_order": 0.08662784297487121,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "PLATEAU",
+        "reason": "error stagnates under refinement (finest order 0.09)"
+      },
+      "max_t solid_e_u": {
+        "expected_order": 1.0,
+        "tolerance": 0.3,
+        "pairwise": [
+          1.3014169235235196,
+          0.40664667332175064
+        ],
+        "least_squares": 0.8540317984226328,
+        "finest_pair_order": 0.40664667332175064,
+        "monotone_decrease": true,
+        "finite": true,
+        "status": "FAIL",
+        "reason": "finest observed order 0.41 below expected 1 - 0.3"
+      }
+    }
+  }
+}

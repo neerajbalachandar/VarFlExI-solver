@@ -1,0 +1,36 @@
+-------------------------------------------------------------------------
+
+	SOLVER SETTINGS
+		  maxparticles----> 400000
+		   formulation----> formulation_rVPM
+		       viscous----> (Symbol("*userfunction"), "FLOWVPM.Inviscid{Float64}(0.0)")
+		        kernel----> gaussianerf
+		            UJ----> UJ_fmm
+		          Uinf----> (Symbol("*userfunction"), "#152")
+		           SFS----> SFS_none
+		   integration----> rungekutta3
+		    transposed----> true
+		    relaxation----> correctedpedrizzetti
+		           fmm----> FLOWVPM.FMM(4, 50, 0.4, true, 0.001, 0.001, true, true, false, 1.0, 3)
+		        useGPU----> 0
+
+	SIMULATION SETTINGS
+		dt:			0.004
+		Runtime function:	Yes
+		Static particles:	Yes
+		nsteps_save:		1000
+
+-------------------------------------------------------------------------
+*************************************************************************
+START /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/rbf_crm/results/fluid/baseline_pfield
+	2026-11-22T18:26:45.325
+*************************************************************************
+	Time step 0 out of 40	Particles: 0
+	Time step 10 out of 40	Particles: 311
+	Time step 20 out of 40	Particles: 637
+	Time step 30 out of 40	Particles: 964
+*************************************************************************
+END /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/rbf_crm/results/fluid/baseline_pfield
+	2026-11-22T18:27:09.166
+*************************************************************************
+ELAPSED TIME: 0 hours 0 minutes 23 seconds

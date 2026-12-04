@@ -1,0 +1,198 @@
+/home/dysco/anaconda3/envs/fenics-env/lib/python3.10/site-packages/ufl/__init__.py:250: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+MMS config: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/mms_config.yaml
+production configs (geometry/material): /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/common/baseline
+results: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results
+
+######## coupled
+[two_way L1] case prepared in 1.1s: n_span=8 mesh=4x16 dt=0.003 steps=10 h=0.03
+[two_way level_1] ok in 42s
+[two_way L2] case prepared in 2.3s: n_span=16 mesh=8x32 dt=0.0015 steps=20 h=0.02121
+[two_way level_2] ok in 58s
+[two_way L4] case prepared in 7.3s: n_span=32 mesh=16x64 dt=0.00075 steps=40 h=0.015
+[two_way level_4] ok in 242s
+
+== coupled MMS [two_way] final-time errors
+         1/r     t0_e_gamma     t0_e_force      solid_e_w solid_e_theta_x solid_e_theta_y      solid_e_u        e_gamma        e_force  e_cp_geometry e_edge_geometry      e_vvpm_cp e_grid_u_total  e_grid_u_ring   e_grid_omega
+  1.0000e+00     2.5230e-02     4.0425e-02     1.1080e-03     8.7087e-04     4.3253e-04     2.0626e-03     2.5330e-02     4.0532e-02     4.5512e-03     1.4366e-02     3.4936e-02     1.0541e-01     5.5723e-01     7.0095e-01
+  5.0000e-01     5.1020e-03     8.8553e-03     4.8592e-04     5.9595e-04     8.1456e-05     4.6244e-04     5.1248e-03     8.8785e-03     8.8773e-04     3.2676e-03     2.0852e-02     6.2349e-02     3.6737e-01     4.9236e-01
+       order          2.306          2.191          1.189          0.547          2.409          2.157          2.305          2.191          2.358          2.136          0.745          0.758          0.601          0.510
+  2.5000e-01     1.0170e-03     1.9520e-03     1.5476e-04     1.2859e-04     1.9913e-05     6.9473e-05     1.0314e-03     1.9644e-03     2.8993e-04     8.1136e-04     1.0848e-02     3.6770e-02     2.1687e-01     3.0628e-01
+       order          2.327          2.182          1.651          2.212          2.032          2.735          2.313          2.176          1.614          2.010          0.943          0.762          0.760          0.685
+   t0_e_gamma     PASS     finest observed order 2.33 >= expected 2 - 0.3
+   t0_e_force     PASS     finest observed order 2.18 >= expected 2 - 0.3
+   solid_e_w      PASS     finest observed order 1.65 >= expected 1 - 0.3
+   solid_e_theta_x PASS     finest observed order 2.21 >= expected 1 - 0.3
+   solid_e_theta_y PASS     finest observed order 2.03 >= expected 1 - 0.3
+   solid_e_u      PASS     finest observed order 2.73 >= expected 1 - 0.3
+   e_gamma        PASS     finest observed order 2.31 >= expected 1 - 0.3
+   e_force        PASS     finest observed order 2.18 >= expected 1 - 0.3
+   e_cp_geometry  PASS     finest observed order 1.61 >= expected 1 - 0.3
+   e_edge_geometry PASS     finest observed order 2.01 >= expected 1 - 0.3
+   e_vvpm_cp      PASS     finest observed order 0.94 >= expected 1 - 0.3
+   e_grid_u_total PASS     finest observed order 0.76 >= expected 1 - 0.3
+   e_grid_u_ring  PASS     finest observed order 0.76 >= expected 1 - 0.3
+   e_grid_omega   APPROACHING orders rise monotonically toward 1 (0.51, 0.68); asymptotic range not reached at the finest level
+   max_t e_gamma  PASS     finest observed order 2.31 >= expected 1 - 0.3
+   max_t e_gamma_after_startup PASS     finest observed order 2.31 >= expected 1 - 0.3
+   max_t e_force  PASS     finest observed order 2.18 >= expected 1 - 0.3
+   max_t e_force_after_startup PASS     finest observed order 2.18 >= expected 1 - 0.3
+   max_t e_cp_geometry PASS     finest observed order 1.73 >= expected 1 - 0.3
+   max_t e_cp_geometry_after_startup PASS     finest observed order 1.73 >= expected 1 - 0.3
+   max_t e_edge_geometry PASS     finest observed order 2.04 >= expected 1 - 0.3
+   max_t e_edge_geometry_after_startup PASS     finest observed order 2.04 >= expected 1 - 0.3
+   max_t solid_e_w PASS     finest observed order 1.70 >= expected 1 - 0.3
+   max_t solid_e_theta_x PASS     finest observed order 2.04 >= expected 1 - 0.3
+   max_t solid_e_theta_y PASS     finest observed order 1.88 >= expected 1 - 0.3
+   max_t solid_e_u PASS     finest observed order 1.98 >= expected 1 - 0.3
+[prescribed_structure L1] case prepared in 1.1s: n_span=8 mesh=4x16 dt=0.003 steps=10 h=0.03
+[prescribed_structure level_1] ok in 40s
+[prescribed_structure L2] case prepared in 2.3s: n_span=16 mesh=8x32 dt=0.0015 steps=20 h=0.02121
+[prescribed_structure level_2] ok in 56s
+[prescribed_structure L4] case prepared in 5.2s: n_span=32 mesh=16x64 dt=0.00075 steps=40 h=0.015
+[prescribed_structure level_4] ok in 212s
+
+== coupled MMS [prescribed_structure] final-time errors
+         1/r     t0_e_gamma     t0_e_force      solid_e_w solid_e_theta_x solid_e_theta_y      solid_e_u        e_gamma        e_force  e_cp_geometry e_edge_geometry      e_vvpm_cp e_grid_u_total  e_grid_u_ring   e_grid_omega
+  1.0000e+00     2.5230e-02     4.0425e-02     1.0215e-04     7.3650e-07     8.9370e-07     1.0215e-04     2.5312e-02     4.0514e-02     4.2819e-03     1.4123e-02     3.4926e-02     1.0541e-01     5.5723e-01     7.0095e-01
+  5.0000e-01     5.1020e-03     8.8553e-03     1.3504e-05     1.0981e-07     1.2195e-07     1.3504e-05     5.1359e-03     8.8907e-03     1.0786e-03     3.4282e-03     2.0849e-02     6.2351e-02     3.6737e-01     4.9236e-01
+       order          2.306          2.191          2.919          2.746          2.874          2.919          2.301          2.188          1.989          2.043          0.744          0.758          0.601          0.510
+  2.5000e-01     1.0170e-03     1.9520e-03     1.7340e-06     1.4927e-08     1.5723e-08     1.7340e-06     1.0335e-03     1.9673e-03     2.7056e-04     8.3915e-04     1.0847e-02     3.6770e-02     2.1687e-01     3.0628e-01
+       order          2.327          2.182          2.961          2.879          2.955          2.961          2.313          2.176          1.995          2.030          0.943          0.762          0.760          0.685
+   t0_e_gamma     PASS     finest observed order 2.33 >= expected 2 - 0.3
+   t0_e_force     PASS     finest observed order 2.18 >= expected 2 - 0.3
+   solid_e_w      PASS     finest observed order 2.96 >= expected 1 - 0.3
+   solid_e_theta_x PASS     finest observed order 2.88 >= expected 1 - 0.3
+   solid_e_theta_y PASS     finest observed order 2.96 >= expected 1 - 0.3
+   solid_e_u      PASS     finest observed order 2.96 >= expected 1 - 0.3
+   e_gamma        PASS     finest observed order 2.31 >= expected 1 - 0.3
+   e_force        PASS     finest observed order 2.18 >= expected 1 - 0.3
+   e_cp_geometry  PASS     finest observed order 2.00 >= expected 1 - 0.3
+   e_edge_geometry PASS     finest observed order 2.03 >= expected 1 - 0.3
+   e_vvpm_cp      PASS     finest observed order 0.94 >= expected 1 - 0.3
+   e_grid_u_total PASS     finest observed order 0.76 >= expected 1 - 0.3
+   e_grid_u_ring  PASS     finest observed order 0.76 >= expected 1 - 0.3
+   e_grid_omega   APPROACHING orders rise monotonically toward 1 (0.51, 0.68); asymptotic range not reached at the finest level
+   max_t e_gamma  PASS     finest observed order 2.31 >= expected 1 - 0.3
+   max_t e_gamma_after_startup PASS     finest observed order 2.31 >= expected 1 - 0.3
+   max_t e_force  PASS     finest observed order 2.18 >= expected 1 - 0.3
+   max_t e_force_after_startup PASS     finest observed order 2.18 >= expected 1 - 0.3
+   max_t e_cp_geometry PASS     finest observed order 2.00 >= expected 1 - 0.3
+   max_t e_cp_geometry_after_startup PASS     finest observed order 2.00 >= expected 1 - 0.3
+   max_t e_edge_geometry PASS     finest observed order 2.03 >= expected 1 - 0.3
+   max_t e_edge_geometry_after_startup PASS     finest observed order 2.03 >= expected 1 - 0.3
+   max_t solid_e_w PASS     finest observed order 2.96 >= expected 1 - 0.3
+   max_t solid_e_theta_x PASS     finest observed order 2.88 >= expected 1 - 0.3
+   max_t solid_e_theta_y PASS     finest observed order 2.96 >= expected 1 - 0.3
+   max_t solid_e_u PASS     finest observed order 2.96 >= expected 1 - 0.3
+[bc_without_surface_velocity L1] case prepared in 1.1s: n_span=8 mesh=4x16 dt=0.003 steps=10 h=0.03
+[bc_without_surface_velocity level_1] ok in 42s
+[bc_without_surface_velocity L2] case prepared in 2.2s: n_span=16 mesh=8x32 dt=0.0015 steps=20 h=0.02121
+[bc_without_surface_velocity level_2] ok in 56s
+[bc_without_surface_velocity L4] case prepared in 5.5s: n_span=32 mesh=16x64 dt=0.00075 steps=40 h=0.015
+[bc_without_surface_velocity level_4] ok in 216s
+
+== coupled MMS [bc_without_surface_velocity] final-time errors
+         1/r     t0_e_gamma     t0_e_force      solid_e_w solid_e_theta_x solid_e_theta_y      solid_e_u        e_gamma        e_force  e_cp_geometry e_edge_geometry      e_vvpm_cp e_grid_u_total  e_grid_u_ring   e_grid_omega
+  1.0000e+00     2.5230e-02     4.0425e-02     1.4128e-02     8.4926e-04     1.8435e-03     1.8298e-03     2.7420e-02     4.1790e-02     8.4986e-03     1.6497e-02     3.4512e-02     1.0675e-01     5.5722e-01     7.0095e-01
+  5.0000e-01     5.1020e-03     8.8553e-03     1.3650e-02     5.7102e-04     1.6258e-03     6.6126e-04     1.1910e-02     1.4033e-02     9.8885e-03     9.0717e-03     2.0474e-02     6.3354e-02     3.6737e-01     4.9239e-01
+       order          2.306          2.191          0.050          0.573          0.181          1.468          1.203          1.574         -0.219          0.863          0.753          0.753          0.601          0.510
+  2.5000e-01     1.0170e-03     1.9520e-03     1.2992e-02     1.0882e-04     1.5169e-03     9.4849e-04     1.0591e-02     1.0782e-02     9.7616e-03     8.5965e-03     1.0480e-02     3.8084e-02     2.1690e-01     3.0634e-01
+       order          2.327          2.182          0.071          2.392          0.100         -0.520          0.169          0.380          0.019          0.078          0.966          0.734          0.760          0.685
+   t0_e_gamma     PASS     finest observed order 2.33 >= expected 2 - 0.3
+   t0_e_force     PASS     finest observed order 2.18 >= expected 2 - 0.3
+   solid_e_w      PLATEAU  error stagnates under refinement (finest order 0.07)
+   solid_e_theta_x PASS     finest observed order 2.39 >= expected 1 - 0.3
+   solid_e_theta_y PLATEAU  error stagnates under refinement (finest order 0.10)
+   solid_e_u      FAIL     error increases under refinement (finest order -0.52)
+   e_gamma        PLATEAU  error stagnates under refinement (finest order 0.17)
+   e_force        FAIL     finest observed order 0.38 below expected 1 - 0.3
+   e_cp_geometry  PLATEAU  error stagnates under refinement (finest order 0.02)
+   e_edge_geometry PLATEAU  error stagnates under refinement (finest order 0.08)
+   e_vvpm_cp      PASS     finest observed order 0.97 >= expected 1 - 0.3
+   e_grid_u_total PASS     finest observed order 0.73 >= expected 1 - 0.3
+   e_grid_u_ring  PASS     finest observed order 0.76 >= expected 1 - 0.3
+   e_grid_omega   APPROACHING orders rise monotonically toward 1 (0.51, 0.68); asymptotic range not reached at the finest level
+   max_t e_gamma  PLATEAU  error stagnates under refinement (finest order 0.14)
+   max_t e_gamma_after_startup PLATEAU  error stagnates under refinement (finest order 0.14)
+   max_t e_force  FAIL     finest observed order 0.34 below expected 1 - 0.3
+   max_t e_force_after_startup FAIL     finest observed order 0.34 below expected 1 - 0.3
+   max_t e_cp_geometry PLATEAU  error stagnates under refinement (finest order 0.01)
+   max_t e_cp_geometry_after_startup PLATEAU  error stagnates under refinement (finest order 0.01)
+   max_t e_edge_geometry PLATEAU  error stagnates under refinement (finest order 0.10)
+   max_t e_edge_geometry_after_startup PLATEAU  error stagnates under refinement (finest order 0.10)
+   max_t solid_e_w PLATEAU  error stagnates under refinement (finest order 0.09)
+   max_t solid_e_theta_x PASS     finest observed order 2.04 >= expected 1 - 0.3
+   max_t solid_e_theta_y PLATEAU  error stagnates under refinement (finest order 0.09)
+   max_t solid_e_u FAIL     finest observed order 0.41 below expected 1 - 0.3
+                              study         quantity finest_order  ls_order
+                             scalar          rel_err          2.0     1.992
+                      plate spatial              e_u        3.487     3.527
+                      plate spatial              e_w        3.928     3.706
+                      plate spatial        e_theta_x        4.002     3.904
+                      plate spatial        e_theta_y        3.941     3.740
+                      plate spatial           e_w_h1         1.99     2.018
+                      plate spatial       e_theta_h1        2.968     2.792
+                     plate temporal              e_u        1.222     2.099
+                     plate temporal              e_w        1.982     1.934
+                     plate temporal        e_theta_y        2.003     1.999
+                          force crm     e_response_w        2.001     2.008
+                          force crm e_response_theta        2.001     2.004
+                          force crm     e_response_u        2.002     2.010
+                       force mc_crm     e_response_w       -1.318     1.357
+                       force mc_crm e_response_theta       -0.971     1.294
+                       force mc_crm     e_response_u        0.621     1.172
+                          force rbf     e_response_w        2.002     2.014
+                          force rbf e_response_theta        2.002     2.011
+                          force rbf     e_response_u          2.0     2.019
+                   displacement crm             e_le        2.029     1.978
+                   displacement crm             e_te         2.01     1.995
+                   displacement rbf                       not run       NaN
+                        vpm spatial                       not run       NaN
+                       vpm temporal                       not run       NaN
+                    coupled two_way       t0_e_gamma        2.327     2.316
+                    coupled two_way          e_gamma        2.313     2.309
+                    coupled two_way          e_force        2.176     2.183
+                    coupled two_way    e_cp_geometry        1.614     1.986
+                    coupled two_way  e_edge_geometry         2.01     2.073
+                    coupled two_way        solid_e_w        1.651     1.420
+                    coupled two_way  solid_e_theta_y        2.032     2.220
+                    coupled two_way        solid_e_u        2.735     2.446
+                    coupled two_way        e_vvpm_cp        0.943     0.844
+                    coupled two_way    e_grid_u_ring         0.76     0.681
+                    coupled two_way     e_grid_omega        0.685     0.597
+       coupled prescribed_structure       t0_e_gamma        2.327     2.316
+       coupled prescribed_structure          e_gamma        2.313     2.307
+       coupled prescribed_structure          e_force        2.176     2.182
+       coupled prescribed_structure    e_cp_geometry        1.995     1.992
+       coupled prescribed_structure  e_edge_geometry         2.03     2.037
+       coupled prescribed_structure        solid_e_w        2.961     2.940
+       coupled prescribed_structure  solid_e_theta_y        2.955     2.914
+       coupled prescribed_structure        solid_e_u        2.961     2.940
+       coupled prescribed_structure        e_vvpm_cp        0.943     0.843
+       coupled prescribed_structure    e_grid_u_ring         0.76     0.681
+       coupled prescribed_structure     e_grid_omega        0.685     0.597
+coupled bc_without_surface_velocity       t0_e_gamma        2.327     2.316
+coupled bc_without_surface_velocity          e_gamma        0.169     0.686
+coupled bc_without_surface_velocity          e_force         0.38     0.977
+coupled bc_without_surface_velocity    e_cp_geometry        0.019    -0.100
+coupled bc_without_surface_velocity  e_edge_geometry        0.078     0.470
+coupled bc_without_surface_velocity        solid_e_w        0.071     0.060
+coupled bc_without_surface_velocity  solid_e_theta_y          0.1     0.141
+coupled bc_without_surface_velocity        solid_e_u        -0.52     0.474
+coupled bc_without_surface_velocity        e_vvpm_cp        0.966     0.860
+coupled bc_without_surface_velocity    e_grid_u_ring         0.76     0.681
+coupled bc_without_surface_velocity     e_grid_omega        0.685     0.597
+placement check: {
+ "ring_support_to_plate_min_gap_m": 0.051815582970270085,
+ "ring_centre_y_over_b": 0.6,
+ "ring_support_to_tip_m": 0.20000000000000007,
+ "ring_over_LE_s": 0.013384264500577966,
+ "ring_over_TE_s": 0.021414823200924745,
+ "ring_centre_x_at_tc_minus_TE_m": 0.08345885272715692,
+ "ring_support_inside_box_at_tc": true,
+ "box_margin_min_m": 0.009701924187198452,
+ "box_to_tip_m": 0.14,
+ "box_above_plate_m": 0.06,
+ "seed_lattice_min_z_m": 0.0050000000000000044
+}

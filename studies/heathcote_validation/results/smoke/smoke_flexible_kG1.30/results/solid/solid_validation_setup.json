@@ -1,0 +1,29 @@
+{
+  "plate_thickness_m": 0.001,
+  "E_Pa": 200000000000.0,
+  "nu": 0.3,
+  "rho_s": 10900.0,
+  "bending_stiffness_EI_Nm2": 1.8315018315018314,
+  "plate_mass_per_span_kg_m": 1.09,
+  "added_mass_factor": 1.0,
+  "added_mass_fluid_density": 998.0,
+  "added_mass_per_span_exact_kg_m": 7.838273670706536,
+  "added_mass_per_span_fe_kg_m": 7.840278260971814,
+  "added_mass_relative_error": 0.0002557438473690332,
+  "f1_vacuo_beam_estimate_hz": 8.05969865512668,
+  "f1_wet_beam_estimate_hz": 2.816101515300895,
+  "root_heave_amplitude_m": 0.0175,
+  "root_heave_frequency_hz": 1.2414085561167838,
+  "root_heave_ramp_periods": 0.5,
+  "root_heave_time_level": "t_(n+1)",
+  "root_probe_xy": [
+    0.07500000000000001,
+    0.0
+  ],
+  "tip_probe_xy": [
+    0.07500000000000001,
+    0.29999999
+  ],
+  "dt": 0.01,
+  "n_steps": 162
+}

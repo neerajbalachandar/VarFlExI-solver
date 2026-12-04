@@ -1,0 +1,112 @@
+{
+  "config_snapshots": {
+    "coupling": {
+      "sha256": "c5ebc074da7fe01edaadd32d1f3d30896a12e8ef203fddac8299da6d36bb45f4",
+      "path": "_run_metadata/mms_two_way_L4_1795267780721911/coupling_params.yaml"
+    },
+    "fluid": {
+      "sha256": "36d33c613c2b23ff64e6731a52097ce13601a2471971b46597888c796676c8e3",
+      "path": "_run_metadata/mms_two_way_L4_1795267780721911/fluid_params.yaml"
+    },
+    "solid": {
+      "sha256": "d5b72b057e1ffa940e839c5e167af5c0d289aa95b8bb3af02209c07c9d11c53a",
+      "path": "_run_metadata/mms_two_way_L4_1795267780721911/solid_params.yaml"
+    }
+  },
+  "effective": {
+    "sigma_vpm_overwrite": 0.02390625,
+    "nu": 1.5e-5,
+    "viscous_scheme": "None",
+    "unsteady_force_model": "none",
+    "n_span": 32,
+    "dt": 0.00075,
+    "p_per_step": 0,
+    "lambda_vpm": 2.125,
+    "lift_direction": [
+      -0.08715574274765818,
+      0.0,
+      0.9961946980917455
+    ],
+    "structural_velocity_in_bc": true,
+    "vpm_relaxation": "none",
+    "vlm_relaxation": -1.0,
+    "vpm_sfs": "none",
+    "drag_direction": [
+      0.9961946980917455,
+      0.0,
+      0.08715574274765818
+    ],
+    "max_particles": 400000,
+    "leading_edge_sweep": 0.0,
+    "span": 0.96,
+    "vlm_kernel_regularization": false,
+    "vinf": 15.0,
+    "root_chord": 0.24,
+    "twist_root": 0.0,
+    "static_particle_prefix": "mms_two_way_L4_staticpfield",
+    "force_application_eta_chord": 0.25,
+    "twist_tip": 0.0,
+    "mms": {
+      "manifest": "/home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/two_way/level_4/mms_manifest.json",
+      "shedding": false,
+      "particle_pruning": false,
+      "vpm_relaxation": "none",
+      "vlm_kernel_regularization": false,
+      "vpm_UJ": "UJ_direct"
+    },
+    "fmm": {
+      "absolute_tolerance": 0.001,
+      "ncrit": 50,
+      "minimum_ncrit": 3,
+      "theta": 0.4,
+      "autotune_p": true,
+      "shrink_recenter": true,
+      "autotune_ncrit": true,
+      "autotune_regularization": false,
+      "default_rho_over_sigma": 1.0,
+      "p": 4,
+      "relative_tolerance": 0.001
+    },
+    "nsteps": 40,
+    "aoa_deg": 5.0,
+    "freestream": {
+      "wavenumber": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "reference": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "gradient": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "frequency_hz": 0.0,
+      "oscillation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "phase_rad": 0.0
+    },
+    "unsteady_shedcrit": 1.0e-10,
+    "rho": 1.225,
+    "tip_chord": 0.24,
+    "dynamic_particle_prefix": "mms_two_way_L4_pfield"
+  },
+  "run_id": "1795267780721911",
+  "created_utc": "2026-11-21T13:29:40.783",
+  "created_unix": 1.795267780822472e9,
+  "run_name": "mms_two_way_L4",
+  "schema_version": 1
+}

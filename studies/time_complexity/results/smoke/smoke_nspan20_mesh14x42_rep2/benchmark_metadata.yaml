@@ -1,0 +1,30 @@
+set: smoke
+case: smoke_nspan20_mesh14x42
+repeat: 2
+n_warm: 5
+threads: 1
+cpu_list: ''
+sample_interval_s: 0.25
+thread_env:
+  OMP_NUM_THREADS: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  VECLIB_MAXIMUM_THREADS: '1'
+  NUMEXPR_NUM_THREADS: '1'
+  JULIA_NUM_THREADS: '1'
+system:
+  hostname: dysco-navier
+  platform: Linux-6.8.0-149-generic-x86_64-with-glibc2.35
+  python: 3.10.19
+  logical_cpus: 12
+  cpu_model: 12th Gen Intel(R) Core(TM) i5-12400
+  mem_total_gib: 62.6
+  julia_version: julia version 1.10.2
+loadavg_before:
+- 6.76
+- 8.14
+- 5.44
+loadavg_after:
+- 4.94
+- 7.44
+- 5.34

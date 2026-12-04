@@ -1,0 +1,32 @@
+[
+  {
+    "r": 1,
+    "status": "ok",
+    "exit_codes": {
+      "coupler": 0,
+      "solid": 0,
+      "fluid": 0
+    },
+    "wall_s": 36.036513328552246
+  },
+  {
+    "r": 2,
+    "status": "ok",
+    "exit_codes": {
+      "coupler": 0,
+      "solid": 0,
+      "fluid": 0
+    },
+    "wall_s": 48.04911780357361
+  },
+  {
+    "r": 4,
+    "status": "ok",
+    "exit_codes": {
+      "coupler": 0,
+      "solid": 0,
+      "fluid": 0
+    },
+    "wall_s": 186.18963289260864
+  }
+]

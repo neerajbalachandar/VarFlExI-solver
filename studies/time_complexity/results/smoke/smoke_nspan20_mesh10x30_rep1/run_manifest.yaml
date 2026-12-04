@@ -1,0 +1,90 @@
+run_id: 5b5711273a364f4ba7ca02037ff671f9
+created_utc: '2026-11-22T12:32:56+00:00'
+study_name: time_complexity/smoke
+case_name: smoke_nspan20_mesh10x30_rep1
+run_dir: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/time_complexity/results/smoke/smoke_nspan20_mesh10x30_rep1
+baseline_config_dir: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/common/baseline
+run_config_dir: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/time_complexity/results/smoke/smoke_nspan20_mesh10x30_rep1/config
+launch:
+  command:
+  - bash
+  - run.sh
+  env:
+    VARFLEXI_CONFIG_DIR: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/time_complexity/results/smoke/smoke_nspan20_mesh10x30_rep1/config
+git:
+  commit: bae4ce9ff78804d6b9c67689413bce8f86eba003
+  dirty_worktree: true
+updates:
+  fluid:
+    nsteps_save: 1000000
+    n_span: 20
+  solid:
+    nx: 10
+    ny: 30
+  coupling:
+    total_time: 0.03
+    n_steps: 30
+    port: 9401
+realised:
+  fluid:
+    nsteps_save: 1000000
+    n_span: 20
+    save_directory: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/time_complexity/results/smoke/smoke_nspan20_mesh10x30_rep1/results/fluid
+  solid:
+    nx: 10
+    ny: 30
+    results_root: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/time_complexity/results/smoke/smoke_nspan20_mesh10x30_rep1/results
+  coupling:
+    total_time: 0.03
+    n_steps: 30
+    port: 9401
+    results_root: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/time_complexity/results/smoke/smoke_nspan20_mesh10x30_rep1/results
+    comm_nspan: 20
+derived:
+  dt_s: 0.001
+  particle_release_spacing_m: 0.008
+  sigma_vpm_m: 0.017
+  c_ref_m: 0.12
+  sigma_vpm_over_c_ref: 0.1416666666666667
+  reynolds_c_ref: 960000.0
+  n_span: 20
+  solid_mesh_nx_ny:
+  - 10
+  - 30
+  n_structural_dof_formula: 6405
+status: completed
+notes:
+  set_description: 'Pipeline check (minutes): two fluid sizes and two structural meshes
+    on tiny problems, 30 steps, 3 repeats. Ports 9401-9403.'
+  benchmark:
+    set: smoke
+    case: smoke_nspan20_mesh10x30
+    repeat: 1
+    n_warm: 5
+    threads: 1
+    cpu_list: ''
+    sample_interval_s: 0.25
+    thread_env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      VECLIB_MAXIMUM_THREADS: '1'
+      NUMEXPR_NUM_THREADS: '1'
+      JULIA_NUM_THREADS: '1'
+    system:
+      hostname: dysco-navier
+      platform: Linux-6.8.0-149-generic-x86_64-with-glibc2.35
+      python: 3.10.19
+      logical_cpus: 12
+      cpu_model: 12th Gen Intel(R) Core(TM) i5-12400
+      mem_total_gib: 62.6
+      julia_version: julia version 1.10.2
+    loadavg_before:
+    - 3.34
+    - 3.36
+    - 2.66
+    loadavg_after:
+    - 5.42
+    - 3.97
+    - 2.91
+completed_utc: '2026-11-22T12:33:50+00:00'

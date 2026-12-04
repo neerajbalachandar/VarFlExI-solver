@@ -18,8 +18,8 @@ force mc_crm,e_response_u,0.621,1.172
 force rbf,e_response_w,2.002,2.014
 force rbf,e_response_theta,2.002,2.011
 force rbf,e_response_u,2.0,2.019
-displacement crm,e_le,2.029,1.978
-displacement crm,e_te,2.01,1.995
+displacement crm,e_le,1.981,1.958
+displacement crm,e_te,1.994,1.988
 displacement rbf,e_le,2.996,2.992
 displacement rbf,e_te,2.996,2.992
 vpm spatial,e_u,1.849,1.574
@@ -29,10 +29,10 @@ vpm temporal,self_diff_omega,2.999,2.998
 coupled two_way,t0_e_gamma,2.327,2.316
 coupled two_way,e_gamma,2.313,2.309
 coupled two_way,e_force,2.176,2.183
-coupled two_way,e_cp_geometry,1.614,1.986
-coupled two_way,e_edge_geometry,2.01,2.073
+coupled two_way,e_cp_geometry,1.612,1.985
+coupled two_way,e_edge_geometry,2.009,2.073
 coupled two_way,solid_e_w,1.651,1.42
-coupled two_way,solid_e_theta_y,2.032,2.22
+coupled two_way,solid_e_theta_y,2.033,2.221
 coupled two_way,solid_e_u,2.735,2.446
 coupled two_way,e_vvpm_cp,0.943,0.844
 coupled two_way,e_grid_u_ring,0.76,0.681
@@ -40,8 +40,8 @@ coupled two_way,e_grid_omega,0.685,0.597
 coupled prescribed_structure,t0_e_gamma,2.327,2.316
 coupled prescribed_structure,e_gamma,2.313,2.307
 coupled prescribed_structure,e_force,2.176,2.182
-coupled prescribed_structure,e_cp_geometry,1.995,1.992
-coupled prescribed_structure,e_edge_geometry,2.03,2.037
+coupled prescribed_structure,e_cp_geometry,1.992,1.99
+coupled prescribed_structure,e_edge_geometry,2.029,2.036
 coupled prescribed_structure,solid_e_w,2.961,2.94
 coupled prescribed_structure,solid_e_theta_y,2.955,2.914
 coupled prescribed_structure,solid_e_u,2.961,2.94

@@ -1,0 +1,108 @@
+{
+  "config_snapshots": {
+    "coupling": {
+      "sha256": "13dcaaaa60708d6d86b91fbcc9467bb2677fc566726bb4f803672efb5fc823d8",
+      "path": "_run_metadata/baseline_1795352040882840/coupling_params.yaml"
+    },
+    "fluid": {
+      "sha256": "f2d443b58b309f9291aca7a0658aac327cd1e7e68eac286c6c0258ace183aade",
+      "path": "_run_metadata/baseline_1795352040882840/fluid_params.yaml"
+    },
+    "solid": {
+      "sha256": "f844bcda45deec58ca6d130f08eb491dd193078aa1b3d8536d468ea1f1bc14c3",
+      "path": "_run_metadata/baseline_1795352040882840/solid_params.yaml"
+    }
+  },
+  "effective": {
+    "sigma_vpm_overwrite": 0.068,
+    "nu": 1.0e-6,
+    "viscous_scheme": "None",
+    "unsteady_force_model": "none",
+    "n_span": 16,
+    "dt": 0.004,
+    "p_per_step": 1,
+    "lambda_vpm": 2.125,
+    "lift_direction": [
+      -0.13917310096006544,
+      0.0,
+      0.9902680687415704
+    ],
+    "structural_velocity_in_bc": true,
+    "vpm_relaxation": "correctedpedrizzetti",
+    "vlm_relaxation": 0.7,
+    "vpm_sfs": "none",
+    "drag_direction": [
+      0.9902680687415704,
+      0.0,
+      0.13917310096006544
+    ],
+    "max_particles": 400000,
+    "leading_edge_sweep": 0.0,
+    "span": 0.8,
+    "vlm_kernel_regularization": false,
+    "vinf": 8.0,
+    "root_chord": 0.12,
+    "twist_root": 0.0,
+    "static_particle_prefix": "baseline_staticpfield",
+    "force_application_eta_chord": 0.25,
+    "twist_tip": 0.0,
+    "mms": {
+      "enabled": false
+    },
+    "fmm": {
+      "absolute_tolerance": 0.001,
+      "ncrit": 50,
+      "minimum_ncrit": 3,
+      "theta": 0.4,
+      "autotune_p": true,
+      "shrink_recenter": true,
+      "autotune_ncrit": true,
+      "autotune_regularization": false,
+      "default_rho_over_sigma": 1.0,
+      "p": 4,
+      "relative_tolerance": 0.001
+    },
+    "nsteps": 40,
+    "aoa_deg": 8.0,
+    "freestream": {
+      "wavenumber": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "reference": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "gradient": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "frequency_hz": 0.0,
+      "oscillation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "phase_rad": 0.0
+    },
+    "unsteady_shedcrit": 1.0e-10,
+    "rho": 1.0,
+    "tip_chord": 0.12,
+    "dynamic_particle_prefix": "baseline_pfield",
+    "core_spreading_beta": 1.0
+  },
+  "run_id": "1795352040882840",
+  "created_utc": "2026-11-22T12:54:00.949",
+  "created_unix": 1.795352040990158e9,
+  "run_name": "baseline",
+  "schema_version": 1
+}

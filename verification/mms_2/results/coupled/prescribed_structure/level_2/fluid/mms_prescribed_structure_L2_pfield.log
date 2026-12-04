@@ -1,0 +1,34 @@
+-------------------------------------------------------------------------
+
+	SOLVER SETTINGS
+		  maxparticles----> 400000
+		   formulation----> formulation_rVPM
+		       viscous----> (Symbol("*userfunction"), "FLOWVPM.Inviscid{Float64}(0.0)")
+		        kernel----> gaussianerf
+		            UJ----> UJ_direct
+		          Uinf----> (Symbol("*userfunction"), "#152")
+		           SFS----> SFS_none
+		   integration----> (Symbol("*userfunction"), "MMSRK3StateSource{typeof(Main.FluidMMS2.particle_source), Vector{NamedTuple}, var\"#79#81\"}(Main.FluidMMS2.particle_source, NamedTuple[], var\"#79#81\"())")
+		    transposed----> true
+		    relaxation----> norelaxation
+		           fmm----> FLOWVPM.FMM(4, 50, 0.4, true, 0.001, 0.001, true, true, false, 1.0, 3)
+		        useGPU----> 0
+
+	SIMULATION SETTINGS
+		dt:			0.0015
+		Runtime function:	Yes
+		Static particles:	Yes
+		nsteps_save:		30
+
+-------------------------------------------------------------------------
+*************************************************************************
+START /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/prescribed_structure/level_2/fluid/mms_prescribed_structure_L2_pfield
+	2026-11-21T19:08:12.898
+*************************************************************************
+	Time step 0 out of 20	Particles: 0
+	Time step 10 out of 20	Particles: 1472
+*************************************************************************
+END /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/prescribed_structure/level_2/fluid/mms_prescribed_structure_L2_pfield
+	2026-11-21T19:08:46.506
+*************************************************************************
+ELAPSED TIME: 0 hours 0 minutes 33 seconds

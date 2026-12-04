@@ -1,0 +1,96 @@
+{
+  "levels": [
+    10,
+    20,
+    40,
+    80,
+    160
+  ],
+  "families": {
+    "matched": {
+      "10": [
+        4,
+        20
+      ],
+      "20": [
+        5,
+        40
+      ],
+      "40": [
+        10,
+        80
+      ],
+      "80": [
+        20,
+        160
+      ],
+      "160": [
+        40,
+        320
+      ]
+    },
+    "nonmatching": {
+      "10": [
+        5,
+        24
+      ],
+      "20": [
+        6,
+        47
+      ],
+      "40": [
+        11,
+        95
+      ],
+      "80": [
+        21,
+        190
+      ],
+      "160": [
+        41,
+        379
+      ]
+    },
+    "baseline": {
+      "80": [
+        50,
+        150
+      ]
+    }
+  },
+  "force_ops": [
+    "crm",
+    "mc_crm",
+    "mc_crm_mixed",
+    "rbf",
+    "rbf_shepard"
+  ],
+  "geom_ops": [
+    "crm",
+    "rbf",
+    "transpose"
+  ],
+  "modes": [
+    "tx",
+    "ty",
+    "tz",
+    "rx",
+    "ry",
+    "rz",
+    "affine",
+    "bending",
+    "twist_mid",
+    "twist_bv",
+    "camber",
+    "mms_target",
+    "random_smooth"
+  ],
+  "forces": [
+    "elliptic",
+    "random"
+  ],
+  "translation_m": 0.01,
+  "rotation_rad": 0.01,
+  "baseline": "/home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/common/baseline",
+  "wall_s": 244.60828005400253
+}

@@ -1,0 +1,57 @@
+{
+  "ring_jacobian_fd": {
+    "value": 2.1192126215470164e-10,
+    "tolerance": 1e-07,
+    "status": "PASS"
+  },
+  "ring_grad_omega_fd": {
+    "value": 5.837986570469529e-10,
+    "tolerance": 1e-07,
+    "status": "PASS"
+  },
+  "ring_divergence": {
+    "value": 1.947607432509078e-15,
+    "tolerance": 1e-12,
+    "status": "PASS"
+  },
+  "ring_curl_equals_omega": {
+    "value": 3.297075109310664e-16,
+    "tolerance": 1e-12,
+    "status": "PASS"
+  },
+  "ring_dt_omega_fd": {
+    "value": 1.069148207374963e-09,
+    "tolerance": 1e-06,
+    "status": "PASS"
+  },
+  "wing_static_jacobian_fd": {
+    "value": 3.481255184056534e-10,
+    "tolerance": 1e-07,
+    "status": "PASS"
+  },
+  "pv_leg_integral_vs_qawc": {
+    "value": 2.605060854822142e-10,
+    "tolerance": 1e-08,
+    "status": "PASS"
+  },
+  "julia_python_u": {
+    "value": 1.0572500170762547e-16,
+    "tolerance": 1e-12,
+    "status": "PASS"
+  },
+  "julia_python_omega": {
+    "value": 4.0019888166204506e-16,
+    "tolerance": 1e-12,
+    "status": "PASS"
+  },
+  "julia_python_s_omega": {
+    "value": 6.651343384194815e-16,
+    "tolerance": 1e-12,
+    "status": "PASS"
+  },
+  "julia_python_J": {
+    "value": 6.33889814487834e-16,
+    "tolerance": 1e-12,
+    "status": "PASS"
+  }
+}

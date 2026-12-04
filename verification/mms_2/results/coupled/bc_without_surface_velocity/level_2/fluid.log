@@ -1,0 +1,54 @@
+┌ Warning: Unsteady wake shedding is disabled!
+└ @ FLOWUnsteady ~/.julia/packages/FLOWUnsteady/ljfkP/src/FLOWUnsteady_simulation.jl:198
+Fluid config: AoA=5.0 deg, U=15.0 m/s, rho=1.225, nu=1.5e-5, span=0.96, n_span=16, nsteps=20, dt=0.0015, p_per_step=0, polar=disabled, vpm_sfs=none, shed_boundarylayer=false
+MMS active: manifest /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/bc_without_surface_velocity/level_2/mms_manifest.json
+Run provenance: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/bc_without_surface_velocity/level_2/fluid/_run_metadata/mms_bc_without_surface_velocity_L2_1795268659510097/run_metadata.json
+Shedding config: spanwise-only wing, n_span=16, wake_sphere_factor=50.0, wake_remove_every=1, wake_strength_factors=(1.0e-5,2.0), wake_sigma_factors=(0.1,5.0), estimated_particles=336, max_particles=400000
+Connecting to coupling server at 127.0.0.1:56077...
+Fluid connected.
+-------------------------------------------------------------------------
+
+	SOLVER SETTINGS
+		  maxparticles----> 400000
+		   formulation----> formulation_rVPM
+		       viscous----> (Symbol("*userfunction"), "FLOWVPM.Inviscid{Float64}(0.0)")
+		        kernel----> gaussianerf
+		            UJ----> UJ_direct
+		          Uinf----> (Symbol("*userfunction"), "#152")
+		           SFS----> SFS_none
+		   integration----> (Symbol("*userfunction"), "MMSRK3StateSource{typeof(Main.FluidMMS2.particle_source), Vector{NamedTuple}, var\"#79#81\"}(Main.FluidMMS2.particle_source, NamedTuple[], var\"#79#81\"())")
+		    transposed----> true
+		    relaxation----> norelaxation
+		           fmm----> FLOWVPM.FMM(4, 50, 0.4, true, 0.001, 0.001, true, true, false, 1.0, 3)
+		        useGPU----> 0
+
+	SIMULATION SETTINGS
+		dt:			0.0015
+		Runtime function:	Yes
+		Static particles:	Yes
+		nsteps_save:		30
+
+-------------------------------------------------------------------------
+*************************************************************************
+START /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/bc_without_surface_velocity/level_2/fluid/mms_bc_without_surface_velocity_L2_pfield
+	2026-11-21T19:14:35.229
+*************************************************************************
+	Time step 0 out of 20	Particles: 0
+MMS: seeded 1472 rVPM particles (h=0.021213203435596427, sigma=0.027577164466275356, vol=9.545941546018393e-6)
+Fluid step 1/20: Particles=1472, sample force=[-0.00035690484806051267, 0.0, 0.003385429809705752]
+	Time step 10 out of 20	Particles: 1472
+Fluid step 20/20: Particles=1472, sample force=[-0.0005665456012680109, -6.979707117305915e-8, 0.005253106487929207]
+*************************************************************************
+END /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/bc_without_surface_velocity/level_2/fluid/mms_bc_without_surface_velocity_L2_pfield
+	2026-11-21T19:15:17.053
+*************************************************************************
+ELAPSED TIME: 0 hours 0 minutes 41 seconds
+ParaView time metadata: particle, static-particle, and panel collections use physical seconds in /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/bc_without_surface_velocity/level_2/fluid/
+MMS RK3 stage history: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/bc_without_surface_velocity/level_2/fluid/mms_bc_without_surface_velocity_L2_mms_rk3_stage_history.csv
+Fluid socket closed.
+Fluid v9 finished.
+Outputs: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/bc_without_surface_velocity/level_2/fluid/
+Diagnostics: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/bc_without_surface_velocity/level_2/fluid/mms_bc_without_surface_velocity_L2_coupling_diagnostics.csv
+Aerodynamic station history: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/bc_without_surface_velocity/level_2/fluid/mms_bc_without_surface_velocity_L2_aerodynamic_station_history.csv
+Wake probe history: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/bc_without_surface_velocity/level_2/fluid/mms_bc_without_surface_velocity_L2_wake_probe_history.csv
+Force trace: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/verification/mms_2/results/coupled/bc_without_surface_velocity/level_2/fluid/mms_bc_without_surface_velocity_L2_force_payload_history.jsonl

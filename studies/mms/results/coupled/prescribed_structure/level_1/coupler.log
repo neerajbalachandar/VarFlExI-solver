@@ -1,0 +1,31 @@
+Starting coupling server...
+Coupling config: NSTEPS=10, FORCE_RELAX=1.0, GEOM_RELAX=1.0
+Waiting for fluid and solid role handshakes...
+Solid connected from ('127.0.0.1', 38896).
+Fluid connected from ('127.0.0.1', 37312).
+Both participants connected.
+
+--- Step 1 ---
+Transfer configuration: {'force_transfer_mode': 'crm', 'displacement_transfer_mode': 'crm', 'crm_moment_conservative': False, 'crm_minimum_active_force_weight': None, 'crm_max_moment_constraint_residual': None, 'rbf_radius': 0.03, 'rbf_neighbors': 24, 'eta_force': 0.25, 'load_time_level': 'extrapolated', 'operator_adjointness_relative_error': 3.155387718786766e-16, 'n_structural_dof': 1485, 'crm_mixed_moment_constraint': False, 'crm_mixed_moment_fallback_panels': None, 'crm_max_abs_mixed_second_moment_m2': None, 'crm_force_operator_setup_time_s': 0.025610397977288812, 'rbf_force_operator_setup_time_s': 0.0, 'rbf_geometry_operator_setup_time_s': 0.0, 'crm_geometry_operator_setup_time_s': 0.012873913015937433, 'force_relax': 1.0, 'unsteady_force_model': 'none', 'lift_direction': [-0.08715574274765818, 0.0, 0.9961946980917455], 'drag_direction': [0.9961946980917455, 0.0, 0.08715574274765818], 'time_convention': 'row k: fluid force at fluid_time_s=(k-1)dt on the geometry of solid step k-1; solid step k integrates [t_(k-1), t_k], solid_interval_end_s=k dt'}
+
+--- Step 2 ---
+
+--- Step 3 ---
+
+--- Step 4 ---
+
+--- Step 5 ---
+
+--- Step 6 ---
+
+--- Step 7 ---
+
+--- Step 8 ---
+
+--- Step 9 ---
+
+--- Step 10 ---
+Coupling finished.
+Coupling diagnostics saved at: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/prescribed_structure/level_1/coupling/coupling_history.csv
+Force transfer history saved at: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/prescribed_structure/level_1/coupling/forces_sent_received_history.jsonl
+Interface energy history saved at: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/prescribed_structure/level_1/coupling/interface_energy_history.csv

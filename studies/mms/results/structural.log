@@ -1,0 +1,81 @@
+/home/dysco/anaconda3/envs/fenics-env/lib/python3.10/site-packages/ufl/__init__.py:250: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+MMS config: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/mms_config.yaml
+production configs (geometry/material): /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/common/baseline
+results: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results
+
+######## structural
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+  static 4x16: e_w=3.658e-03 e_thx=2.492e-04 (15.2s)
+  static 8x32: e_w=3.517e-04 e_thx=1.834e-05 (0.6s)
+  static 16x64: e_w=2.552e-05 e_thx=1.200e-06 (1.6s)
+  static 32x128: e_w=1.677e-06 e_thx=7.489e-08 (4.7s)
+
+== structural spatial (static nonlinear)
+           h            e_u            e_w      e_theta_x      e_theta_y         e_w_h1     e_theta_h1
+  5.0000e-02     4.6532e-04     3.6581e-03     2.4920e-04     4.7085e-04     1.1081e-03     9.1265e-03
+  2.5000e-02     4.1778e-05     3.5174e-04     1.8342e-05     4.3143e-05     2.6215e-04     1.5818e-03
+       order          3.477          3.379          3.764          3.448          2.080          2.528
+  1.2500e-02     3.4556e-06     2.5524e-05     1.1996e-06     3.0816e-06     6.5859e-05     2.1839e-04
+       order          3.596          3.785          3.935          3.807          1.993          2.857
+  6.2500e-03     3.0829e-07     1.6771e-06     7.4892e-08     2.0058e-07     1.6585e-05     2.7906e-05
+       order          3.487          3.928          4.002          3.941          1.990          2.968
+   e_u            PASS     finest observed order 3.49 >= expected 3 - 0.3
+   e_w            PASS     finest observed order 3.93 >= expected 3 - 0.3
+   e_theta_x      PASS     finest observed order 4.00 >= expected 3 - 0.3
+   e_theta_y      PASS     finest observed order 3.94 >= expected 3 - 0.3
+   e_w_h1         PASS     finest observed order 1.99 >= expected 2 - 0.3
+   e_theta_h1     PASS     finest observed order 2.97 >= expected 2 - 0.3
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+  [production_alpha] dt=0.004: e_w=4.521e-04 e_u=1.738e-03  (14.9s)
+  [production_alpha] dt=0.002: e_w=1.173e-04 e_u=2.564e-04  (6.7s)
+  [production_alpha] dt=0.001: e_w=3.170e-05 e_u=5.351e-05  (14.7s)
+  [production_alpha] dt=0.0005: e_w=8.026e-06 e_u=2.294e-05  (25.4s)
+
+== structural temporal (production_alpha)
+          dt            e_u            e_w      e_theta_y
+  4.0000e-03     1.7379e-03     4.5215e-04     1.0892e-03
+  2.0000e-03     2.5641e-04     1.1734e-04     2.6392e-04
+       order          2.761          1.946          2.045
+  1.0000e-03     5.3505e-05     3.1700e-05     6.7800e-05
+       order          2.261          1.888          1.961
+  5.0000e-04     2.2942e-05     8.0258e-06     1.6919e-05
+       order          1.222          1.982          2.003
+   e_u            FAIL     finest observed order 1.22 below expected 2 - 0.3
+   e_w            PASS     finest observed order 1.98 >= expected 2 - 0.3
+   e_theta_y      PASS     finest observed order 2.00 >= expected 2 - 0.3

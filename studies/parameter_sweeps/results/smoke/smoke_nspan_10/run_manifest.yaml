@@ -1,0 +1,62 @@
+run_id: d049f8da04c749eb90cf7d2b71768233
+created_utc: '2026-11-22T12:32:02+00:00'
+study_name: smoke
+case_name: smoke_nspan_10
+run_dir: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/parameter_sweeps/results/smoke/smoke_nspan_10
+baseline_config_dir: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/common/baseline
+run_config_dir: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/parameter_sweeps/results/smoke/smoke_nspan_10/config
+launch:
+  command:
+  - bash
+  - run.sh
+  env:
+    VARFLEXI_CONFIG_DIR: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/parameter_sweeps/results/smoke/smoke_nspan_10/config
+git:
+  commit: bae4ce9ff78804d6b9c67689413bce8f86eba003
+  dirty_worktree: true
+updates:
+  fluid:
+    n_span: 10
+    nsteps_save: 10
+  solid:
+    nx: 8
+    ny: 24
+  coupling:
+    comm_nspan: 10
+    total_time: 0.16
+    n_steps: 40
+    port: 9301
+realised:
+  fluid:
+    n_span: 10
+    nsteps_save: 10
+    save_directory: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/parameter_sweeps/results/smoke/smoke_nspan_10/results/fluid
+  solid:
+    nx: 8
+    ny: 24
+    results_root: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/parameter_sweeps/results/smoke/smoke_nspan_10/results
+  coupling:
+    comm_nspan: 10
+    total_time: 0.16
+    n_steps: 40
+    port: 9301
+    results_root: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/parameter_sweeps/results/smoke/smoke_nspan_10/results
+derived:
+  dt_s: 0.004
+  particle_release_spacing_m: 0.032
+  sigma_vpm_m: 0.068
+  c_ref_m: 0.12
+  sigma_vpm_over_c_ref: 0.5666666666666668
+  reynolds_c_ref: 960000.0
+  n_span: 10
+  solid_mesh_nx_ny:
+  - 8
+  - 24
+  n_structural_dof_formula: 4165
+status: completed
+notes:
+  set_description: 'pipeline test: coarse n_span 10/20/40 (r = 2) at dt = 0.004 s,
+    40 steps, 8x24 plate; plus a 50-step timing case at the Table 3 discretisation'
+  h: 0.1
+  label: $N_\mathrm{span}=10$
+completed_utc: '2026-11-22T12:32:50+00:00'
