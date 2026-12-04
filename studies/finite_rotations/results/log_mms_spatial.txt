@@ -1,0 +1,25 @@
+/home/dysco/anaconda3/envs/fenics-env/lib/python3.10/site-packages/ufl/__init__.py:250: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+{'n': 4, 'h': 0.25, 'converged': True, 'wall_s': 53.57540965080261, 'e_u_L2': 0.0018195236891377902, 'e_w_L2': 0.0005407565255597586, 'e_theta_L2': 0.0010667317061215068, 'e_w_H1': 0.002936483777407867, 'e_theta_H1': 0.009005891116638928, 'max_rotation_rad': 1.3152946437965907}
+{'n': 8, 'h': 0.125, 'converged': True, 'wall_s': 1.5301735401153564, 'e_u_L2': 0.00018645100304732037, 'e_w_L2': 5.063907465159495e-05, 'e_theta_L2': 8.731010071516683e-05, 'e_w_H1': 0.0007014816448978117, 'e_theta_H1': 0.002018281394941359, 'max_rotation_rad': 1.3152946437965907}
+{'n': 16, 'h': 0.0625, 'converged': True, 'wall_s': 3.400942802429199, 'e_u_L2': 2.044827271105446e-05, 'e_w_L2': 4.823416671234168e-06, 'e_theta_L2': 8.17279180106592e-06, 'e_w_H1': 0.00017412589029064241, 'e_theta_H1': 0.0005008376463743688, 'max_rotation_rad': 1.3152946437965907}
+{'n': 32, 'h': 0.03125, 'converged': True, 'wall_s': 12.808001518249512, 'e_u_L2': 2.420416282778895e-06, 'e_w_L2': 5.306720859099544e-07, 'e_theta_L2': 9.104464835031311e-07, 'e_w_H1': 4.349723456673853e-05, 'e_theta_H1': 0.00012561514789014065, 'max_rotation_rad': 1.3152946437965907}
+== mms_spatial done in 75s

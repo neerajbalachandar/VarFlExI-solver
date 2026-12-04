@@ -1,0 +1,223 @@
+% Appendix: interface work without a transpose geometry map.
+% Self-contained derivation for the manuscript; numbered equations use the
+% prefix "A" via \label{eq:A...}.  Requires amsmath, amssymb.
+\section{Interface work of separate load and geometry maps}
+\label{app:interface_work}
+
+\subsection{Setting and notation}
+The aerodynamic solver supplies one force $\mathbf F_a\in\mathbb R^3$ per
+spanwise panel $a=1,\dots,n$, acting at the force point $\mathbf x_a$ (the
+midpoint of the bound-vortex segment at the quarter chord).  All operators are
+built in the reference configuration of the plate mid-surface,
+$\mathbf x=(x,y,0)$, with $x$ chordwise and $y$ spanwise, and act on
+infinitesimal displacement increments.  Every transfer in the solver applies the
+same scalar weights to the three Cartesian components:
+\begin{itemize}
+\item \emph{load map}: the structural nodal force at load-trace point
+  $\mathbf x_i$ ($i=1,\dots,N$) is
+  \begin{equation}
+    \mathbf f_i=\sum_{a=1}^{n} w_{ia}\,\mathbf F_a ,
+    \qquad\text{i.e.}\quad \mathbf f=T_F\mathbf F,\; T_F=W\otimes I_3 ;
+    \label{eq:A_load}
+  \end{equation}
+\item \emph{geometry map}: the displacement of force point $a$ seen by the
+  aerodynamic solver is
+  \begin{equation}
+    \delta\mathbf x_a=\sum_{j=1}^{M} g_{aj}\,\delta\mathbf q_j ,
+    \qquad\text{i.e.}\quad \delta\mathbf x=\mathsf G\,\delta\mathbf q,\;
+    \mathsf G=g\otimes I_3 ,
+    \label{eq:A_geom}
+  \end{equation}
+  where $\delta\mathbf q_j$ are the structural displacements at the geometry
+  source points $\mathbf x_j$, and $g$ is the composition used by the solver:
+  the edge transfer to the leading/trailing-edge stations, linear
+  station-to-node interpolation, the chordwise blend
+  $(1-\eta_{bv})\,\mathrm{LE}+\eta_{bv}\,\mathrm{TE}$ and the average of the two
+  bound-vortex nodes of panel $a$.
+\end{itemize}
+For a displacement field $\delta\mathbf u(\mathbf x)$ we take
+$\delta\mathbf q_i=\delta\mathbf u(\mathbf x_i)$ on the load trace and
+$\delta\mathbf q_j=\delta\mathbf u(\mathbf x_j)$ at the geometry source points.
+The virtual works on the two sides of the interface are
+\begin{equation}
+  \delta W_f=\sum_a \mathbf F_a\cdot\delta\mathbf x_a ,\qquad
+  \delta W_s=\sum_i \mathbf f_i\cdot\delta\mathbf q_i ,
+  \label{eq:A_works}
+\end{equation}
+and the interface work defect is
+\begin{equation}
+  D=\delta W_f-\delta W_s=\sum_a \mathbf F_a\cdot\mathbf e_a,\qquad
+  \mathbf e_a=\sum_j g_{aj}\,\delta\mathbf q_j-\sum_i w_{ia}\,\delta\mathbf q_i ,
+  \label{eq:A_defect}
+\end{equation}
+that is $D=\mathbf F^{T}(\mathsf G-T_F^{T})\,\delta\mathbf q$.  If the geometry
+map were the transpose, $\mathsf G=T_F^{T}$, then $D\equiv0$ identically; the
+corresponding expression $(T_F^{T}\delta\mathbf q)^{T}\mathbf F-\delta\mathbf q^{T}T_F\mathbf F$
+is an algebraic identity and is not a measurement of interface conservation.
+
+\subsection{Assumptions}
+\begin{description}
+\item[(H1) Load partition of unity.] $\sum_i w_{ia}=1$ for every $a$.
+\item[(H2) Load first moment about the force point.]
+  $\sum_i w_{ia}(\mathbf x_i-\mathbf x_a)=\mathbf 0$ for every $a$.
+\item[(H3) Affine reproduction by the geometry map.] $\sum_j g_{aj}=1$ and
+  $\sum_j g_{aj}(\mathbf x_j-\mathbf x_a)=\mathbf 0$ for every $a$.
+\item[(H4) Mixed second moments.] With $\xi=x-x_a$, $\eta=y-y_a$,
+  $\mu^W_a=\sum_i w_{ia}\xi_i\eta_i$ and $\mu^G_a=\sum_j g_{aj}\xi_j\eta_j$.
+  (H4) is the statement $|\mu^G_a-\mu^W_a|\le C_\mu h^2$, with $h$ the panel width.
+\item[(H5) Bounded stencils.] Both stencils have spanwise extent $|\eta|\le\kappa h$
+  and lie within the chord, $|x-x_0|\le c$ for the reference abscissa $x_0$
+  used below; their Lebesgue sums $\Lambda_W=\max_a\sum_i|w_{ia}|$ and
+  $\Lambda_G=\max_a\sum_j|g_{aj}|$ are bounded independently of $h$.
+\end{description}
+
+\begin{lemma}\label{lem:A_equiv}
+For all loads $\mathbf F$, (H1) holds if and only if
+$\sum_i\mathbf f_i=\sum_a\mathbf F_a$, and (H1)--(H2) hold if and only if, in
+addition, $\sum_i\mathbf x_i\times\mathbf f_i=\sum_a\mathbf x_a\times\mathbf F_a$.
+\end{lemma}
+\begin{proof}
+From \eqref{eq:A_load}, $\sum_i\mathbf f_i=\sum_a(\sum_i w_{ia})\mathbf F_a$ and
+$\sum_i\mathbf x_i\times\mathbf f_i=\sum_a(\sum_i w_{ia}\mathbf x_i)\times\mathbf F_a$.
+These equal $\sum_a\mathbf F_a$ and $\sum_a\mathbf x_a\times\mathbf F_a$ for every
+$\mathbf F$ if and only if, panel by panel, $\sum_iw_{ia}=1$ and
+$(\sum_i w_{ia}\mathbf x_i-\mathbf x_a)\times\mathbf F_a=\mathbf 0$ for every
+$\mathbf F_a$, i.e.\ $\sum_iw_{ia}\mathbf x_i=\mathbf x_a$, which under (H1) is (H2).
+\end{proof}
+
+\subsection{Rigid motions}
+\begin{proposition}\label{prop:A_rigid}
+Under (H1)--(H3), $D=0$ for every load $\mathbf F$ and every infinitesimal rigid
+displacement $\delta\mathbf u(\mathbf x)=\mathbf c+\boldsymbol\theta\times\mathbf x$.
+Conversely, if (H3) holds and $D=0$ for every load and rigid displacement, then
+(H1)--(H2) hold.
+\end{proposition}
+\begin{proof}
+Using $\mathbf f\cdot(\boldsymbol\theta\times\mathbf x)=\boldsymbol\theta\cdot(\mathbf x\times\mathbf f)$,
+\begin{align}
+  \delta W_s&=\sum_i\mathbf f_i\cdot(\mathbf c+\boldsymbol\theta\times\mathbf x_i)
+            =\mathbf c\cdot\sum_i\mathbf f_i+\boldsymbol\theta\cdot\sum_i\mathbf x_i\times\mathbf f_i
+            \label{eq:A_r1}\\
+           &=\mathbf c\cdot\sum_a\mathbf F_a+\boldsymbol\theta\cdot\sum_a\mathbf x_a\times\mathbf F_a
+            \qquad\text{(Lemma~\ref{lem:A_equiv}, by (H1)--(H2))}\label{eq:A_r2}\\
+           &=\sum_a\mathbf F_a\cdot(\mathbf c+\boldsymbol\theta\times\mathbf x_a).\label{eq:A_r3}
+\end{align}
+A rigid displacement is affine in $\mathbf x$, so by (H3)
+$\delta\mathbf x_a=\sum_jg_{aj}(\mathbf c+\boldsymbol\theta\times\mathbf x_j)
+=\mathbf c+\boldsymbol\theta\times\mathbf x_a$, and
+$\delta W_f=\sum_a\mathbf F_a\cdot(\mathbf c+\boldsymbol\theta\times\mathbf x_a)$, which is
+\eqref{eq:A_r3}.  Hence $D=0$.  For the converse, (H3) and \eqref{eq:A_r1} give
+without (H1)--(H2)
+\begin{equation}
+  D=-\mathbf c\cdot\mathbf r_F-\boldsymbol\theta\cdot\mathbf r_M,\qquad
+  \mathbf r_F=\sum_i\mathbf f_i-\sum_a\mathbf F_a,\quad
+  \mathbf r_M=\sum_i\mathbf x_i\times\mathbf f_i-\sum_a\mathbf x_a\times\mathbf F_a ;
+  \label{eq:A_corollary}
+\end{equation}
+$D=0$ for all $\mathbf c,\boldsymbol\theta$ forces $\mathbf r_F=\mathbf r_M=\mathbf 0$ for
+all $\mathbf F$, which is (H1)--(H2) by Lemma~\ref{lem:A_equiv}.
+\end{proof}
+Equation~\eqref{eq:A_corollary} identifies the force and moment residuals
+$e_F$ and $e_M$ reported in Table~\ref{tab:wc_conservation} as exactly the rigid-body
+work defects.  For the plain CRM, whose panel stencil has its centroid at mid-chord,
+$\sum_iw_{ia}\mathbf x_i-\mathbf x_a=(c/4,0,0)$ and the pitching residual about any
+point is $r_{M_y}=\tfrac c4\sum_aF_{z,a}$, i.e.\ $e_{M_y}=1/4$ exactly.
+
+\subsection{Smooth deformations}
+Consider fields affine in the chordwise coordinate,
+\begin{equation}
+  \delta\mathbf u(x,y)=\boldsymbol\alpha(y)+\boldsymbol\beta(y)\,(x-x_0),
+  \qquad\boldsymbol\alpha,\boldsymbol\beta\in C^2([0,b]),
+  \label{eq:A_field}
+\end{equation}
+which contain spanwise bending ($\boldsymbol\beta\equiv\mathbf 0$) and twist about any
+chordwise axis $x_0$.  Fix $a$ and write $\xi=x-x_a$, $\eta=y-y_a$.  Taylor's theorem
+with the Lagrange remainder in $y$ gives, for some $\tau,\tau'$ between $y_a$ and
+$y_a+\eta$,
+\begin{equation}
+  \delta\mathbf u(x_a+\xi,y_a+\eta)=\underbrace{\delta\mathbf u(\mathbf x_a)
+   +\boldsymbol\beta(y_a)\xi+\bigl[\boldsymbol\alpha'(y_a)+\boldsymbol\beta'(y_a)(x_a-x_0)\bigr]\eta}_{\text{affine in }(\xi,\eta)}
+   +\boldsymbol\beta'(y_a)\,\xi\eta+\mathbf R_a(\xi,\eta),
+  \label{eq:A_taylor}
+\end{equation}
+\begin{equation}
+  \begin{gathered}
+  \mathbf R_a=\tfrac12\bigl[\boldsymbol\alpha''(\tau)+\boldsymbol\beta''(\tau')(x_a-x_0+\xi)\bigr]\eta^2,\\
+  |\mathbf R_a|\le\tfrac12\bigl(\|\boldsymbol\alpha''\|_\infty+c\,\|\boldsymbol\beta''\|_\infty\bigr)\eta^2 .
+  \end{gathered}
+  \label{eq:A_remainder}
+\end{equation}
+Apply the load stencil to \eqref{eq:A_taylor}: by (H1)--(H2) the affine part is
+reproduced exactly, so
+$\sum_iw_{ia}\delta\mathbf q_i=\delta\mathbf u(\mathbf x_a)+\boldsymbol\beta'(y_a)\mu^W_a+\sum_iw_{ia}\mathbf R_a(\xi_i,\eta_i)$.
+The same holds for the geometry stencil by (H3).  Subtracting,
+\begin{equation}
+  \begin{gathered}
+  \mathbf e_a=\boldsymbol\beta'(y_a)\bigl(\mu^G_a-\mu^W_a\bigr)+\boldsymbol\rho_a,\\
+  |\boldsymbol\rho_a|\le\tfrac12\bigl(\|\boldsymbol\alpha''\|_\infty+c\|\boldsymbol\beta''\|_\infty\bigr)
+  (\Lambda_G+\Lambda_W)\,\kappa^2h^2 ,
+  \end{gathered}
+  \label{eq:A_ea}
+\end{equation}
+using (H5).  This equation is exact; there is no hidden higher-order term.
+
+\begin{proposition}\label{prop:A_smooth}
+Under (H1)--(H5) and for fields \eqref{eq:A_field},
+\begin{equation}
+  |D|\le\Bigl(\|\boldsymbol\beta'\|_\infty C_\mu
+  +\tfrac12\bigl(\|\boldsymbol\alpha''\|_\infty+c\|\boldsymbol\beta''\|_\infty\bigr)(\Lambda_G+\Lambda_W)\kappa^2\Bigr)
+  h^2\sum_a\|\mathbf F_a\| = O(h^2).
+  \label{eq:A_bound}
+\end{equation}
+Without (H4) the leading defect is the mixed-moment term
+\begin{equation}
+  D_\mu=\sum_a\mathbf F_a\cdot\boldsymbol\beta'(y_a)\bigl(\mu^G_a-\mu^W_a\bigr),
+  \label{eq:A_Dmu}
+\end{equation}
+which is $O(h)$ when the stencil spans the chord ($|\xi|\sim c$, $|\eta|\sim h$) and is
+not symmetric in $\eta$.
+\end{proposition}
+\begin{proof}
+Sum \eqref{eq:A_ea} against $\mathbf F_a$ and use (H4).
+\end{proof}
+
+\paragraph{Consequences for the operators.}
+\begin{itemize}
+\item \emph{Bending} ($\boldsymbol\beta\equiv\mathbf 0$): $D=O(h^2)$ for every operator
+  satisfying (H1) and the spanwise part of (H2)--(H3); the chordwise first moment
+  does not enter.
+\item \emph{Plain CRM} violates the chordwise part of (H2): $\mathbf e_a$ acquires
+  $-\boldsymbol\beta(y_a)\sum_iw_{ia}\xi_i=-\boldsymbol\beta(y_a)\,c/4$, an $O(1)$ twist defect.
+\item \emph{Geometry map with the 1-D CRM edge transfer}: the leading- and trailing-edge
+  stencils share one spanwise stencil $s_j$ and the blend weights $(1-\eta_{bv},\eta_{bv})$ at
+  the chordwise offsets $-\eta_{bv}c$ and $(1-\eta_{bv})c$, so
+  $\mu^G_a=\bigl[(1-\eta_{bv})(-\eta_{bv}c)+\eta_{bv}(1-\eta_{bv})c\bigr]\sum_js_j\eta_j=0$
+  for the rectangular planform.  (For the RBF edge transfer $\mu^G_a$ is the RBF
+  interpolation error of the quadratic $\xi\eta$, small but not zero.)
+\item \emph{MC-CRM}: (H1)--(H2) are imposed panel by panel, but $\mu^W_a$ is not.  On
+  non-matching meshes it is $O(ch)$ (Table~\ref{tab:wc_refinement}), and the twist
+  defect is first order.  MC-CRM+$\mu$ imposes $\mu^W_a=0$.
+\item \emph{Line operator} MC-CRM$_\ell$: $w_{ia}=\int_{\Gamma_a}N_i\,\rho_a\,ds$ with
+  $\int_{\Gamma_a}\rho_a\,ds=1$ and $\int_{\Gamma_a}\mathbf x\rho_a\,ds=\mathbf x_a$.  The P2
+  basis reproduces every quadratic polynomial, $\sum_iN_i(\mathbf x)\,p(\mathbf x_i)=p(\mathbf x)$,
+  so (H1), (H2) and $\mu^W_a=\int_{\Gamma_a}\xi\eta\,\rho_a\,ds$ follow by integration.  The
+  last quantity vanishes on an unswept force line ($\xi\equiv0$ on $\Gamma_a$) and equals
+  $\tan\Lambda\int_{\Gamma_a}\eta^2\rho_a\,ds=O(h^2)$ on a line swept by $\Lambda$.  Hence
+  (H4) holds on any structural mesh without an extra constraint.
+\item \emph{Chordwise camber} ($\delta u_z=\kappa(x-x_m)^2$) is not of the form
+  \eqref{eq:A_field}.  The geometry map reconstructs the chord from two edge points and is
+  exact only for chordwise-affine fields, so $\mathbf e_a=O(\kappa c^2)$ independently of $h$.
+  This is a limitation of the one-chordwise-panel aerodynamic geometry, not of the load
+  operator, and is excluded from the statements above.
+\end{itemize}
+
+\subsection{Time-discrete interface balance}
+In the staggered coupling the fluid force $\mathbf F^k$ is transferred to
+$\mathbf f^k=T_F\mathbf F^k$, the structure advances from $\mathbf q^{k-1}$ to $\mathbf q^k$,
+and the fluid force points move by $\mathbf X^{k+1}-\mathbf X^k=\mathsf G(\mathbf q^k-\mathbf q^{k-1})$.
+The per-interval works written by the coupler,
+$W_f^k=\mathbf F^k\cdot(\mathbf X^{k+1}-\mathbf X^k)$ and $W_s^k=\mathbf f^k\cdot(\mathbf q^k-\mathbf q^{k-1})$,
+therefore satisfy $W_f^k-W_s^k=D(\mathbf F^k,\mathbf q^k-\mathbf q^{k-1})$ exactly.  The
+statements above apply to every interval, with $\delta\mathbf u$ the structural increment.
+The generalized-$\alpha$ load extrapolation changes the load applied inside the step, not
+$\mathbf f^k$, and is a separate time-integration effect.

@@ -1,52 +1,10 @@
 ┌ Warning: Unsteady wake shedding is disabled!
 └ @ FLOWUnsteady ~/.julia/packages/FLOWUnsteady/ljfkP/src/FLOWUnsteady_simulation.jl:198
-ERROR: LoadError: step 28: received empty line from coupling
-Stacktrace:
-  [1] error(s::String)
-    @ Base ./error.jl:35
-  [2] read_json_line(sock::TCPSocket, tag::String)
-    @ Main ~/FLOWUnsteady/VarFLEXI-rVPM-Fenics/fluid/src/socket.jl:11
-  [3] coupling_runtime_function(sim::FLOWUnsteady.Simulation{FLOWUnsteady.UVLMVehicle{0, 0, Float64}, FLOWUnsteady.KinematicManeuver{0, 0}, Float64}, PFIELD::FLOWVPM.ParticleField{Float64, FLOWVPM.ReformulatedVPM{Float64}, FLOWVPM.Inviscid{Float64}, FLOWUnsteady.var"#152#162"{var"#10#11"{Vector{Float64}, Vector{Float64}, Float64, Float64, Vector{Float64}, Matrix{Float64}, Vector{Float64}}, Vector{Float64}}, FLOWVPM.NoSFS{Float64, typeof(FLOWVPM.null_model)}, FLOWVPM.Kernel{typeof(FLOWVPM.zeta_gauserf), typeof(FLOWVPM.g_gauserf), typeof(FLOWVPM.dgdr_gauserf), typeof(FLOWVPM.g_dgdr_gauserf)}, typeof(FLOWVPM.UJ_direct), MMSRK3StateSource{typeof(Main.FluidMMS2.particle_source), Vector{NamedTuple}, var"#85#87"}, FLOWVPM.Relaxation{Float64, FLOWVPM.var"#177#179"}, 0}, T::Float64, DT::Float64; vprintln::Function)
-    @ Main ~/FLOWUnsteady/VarFLEXI-rVPM-Fenics/fluid/src/runtime_callback.jl:339
-  [4] (::FLOWUnsteady.var"#370#373"{@Kwargs{vprintln::FLOWUnsteady.var"#155#165"{Int64, Int64, FLOWVPM.var"#vprintln#176"{Bool, String}, Int64}}, Tuple{FLOWUnsteady.Simulation{FLOWUnsteady.UVLMVehicle{0, 0, Float64}, FLOWUnsteady.KinematicManeuver{0, 0}, Float64}, FLOWVPM.ParticleField{Float64, FLOWVPM.ReformulatedVPM{Float64}, FLOWVPM.Inviscid{Float64}, FLOWUnsteady.var"#152#162"{var"#10#11"{Vector{Float64}, Vector{Float64}, Float64, Float64, Vector{Float64}, Matrix{Float64}, Vector{Float64}}, Vector{Float64}}, FLOWVPM.NoSFS{Float64, typeof(FLOWVPM.null_model)}, FLOWVPM.Kernel{typeof(FLOWVPM.zeta_gauserf), typeof(FLOWVPM.g_gauserf), typeof(FLOWVPM.dgdr_gauserf), typeof(FLOWVPM.g_dgdr_gauserf)}, typeof(FLOWVPM.UJ_direct), MMSRK3StateSource{typeof(Main.FluidMMS2.particle_source), Vector{NamedTuple}, var"#85#87"}, FLOWVPM.Relaxation{Float64, FLOWVPM.var"#177#179"}, 0}, Float64, Float64}})(f::Function)
-    @ FLOWUnsteady ./none:0
-  [5] MappingRF
-    @ ./reduce.jl:100 [inlined]
-  [6] afoldl(::Base.MappingRF{FLOWUnsteady.var"#370#373"{@Kwargs{vprintln::FLOWUnsteady.var"#155#165"{Int64, Int64, FLOWVPM.var"#vprintln#176"{Bool, String}, Int64}}, Tuple{FLOWUnsteady.Simulation{FLOWUnsteady.UVLMVehicle{0, 0, Float64}, FLOWUnsteady.KinematicManeuver{0, 0}, Float64}, FLOWVPM.ParticleField{Float64, FLOWVPM.ReformulatedVPM{Float64}, FLOWVPM.Inviscid{Float64}, FLOWUnsteady.var"#152#162"{var"#10#11"{Vector{Float64}, Vector{Float64}, Float64, Float64, Vector{Float64}, Matrix{Float64}, Vector{Float64}}, Vector{Float64}}, FLOWVPM.NoSFS{Float64, typeof(FLOWVPM.null_model)}, FLOWVPM.Kernel{typeof(FLOWVPM.zeta_gauserf), typeof(FLOWVPM.g_gauserf), typeof(FLOWVPM.dgdr_gauserf), typeof(FLOWVPM.g_dgdr_gauserf)}, typeof(FLOWVPM.UJ_direct), MMSRK3StateSource{typeof(Main.FluidMMS2.particle_source), Vector{NamedTuple}, var"#85#87"}, FLOWVPM.Relaxation{Float64, FLOWVPM.var"#177#179"}, 0}, Float64, Float64}}, Base.BottomRF{typeof(Base.mul_prod)}}, ::Base._InitialValue, ::Function, ::Function)
-    @ Base ./operators.jl:545
-  [7] _foldl_impl
-    @ ./reduce.jl:68 [inlined]
-  [8] foldl_impl
-    @ ./reduce.jl:48 [inlined]
-  [9] mapfoldl_impl(f::typeof(identity), op::typeof(Base.mul_prod), nt::Base._InitialValue, itr::Base.Generator{Tuple{var"#89#91", typeof(coupling_runtime_function)}, FLOWUnsteady.var"#370#373"{@Kwargs{vprintln::FLOWUnsteady.var"#155#165"{Int64, Int64, FLOWVPM.var"#vprintln#176"{Bool, String}, Int64}}, Tuple{FLOWUnsteady.Simulation{FLOWUnsteady.UVLMVehicle{0, 0, Float64}, FLOWUnsteady.KinematicManeuver{0, 0}, Float64}, FLOWVPM.ParticleField{Float64, FLOWVPM.ReformulatedVPM{Float64}, FLOWVPM.Inviscid{Float64}, FLOWUnsteady.var"#152#162"{var"#10#11"{Vector{Float64}, Vector{Float64}, Float64, Float64, Vector{Float64}, Matrix{Float64}, Vector{Float64}}, Vector{Float64}}, FLOWVPM.NoSFS{Float64, typeof(FLOWVPM.null_model)}, FLOWVPM.Kernel{typeof(FLOWVPM.zeta_gauserf), typeof(FLOWVPM.g_gauserf), typeof(FLOWVPM.dgdr_gauserf), typeof(FLOWVPM.g_dgdr_gauserf)}, typeof(FLOWVPM.UJ_direct), MMSRK3StateSource{typeof(Main.FluidMMS2.particle_source), Vector{NamedTuple}, var"#85#87"}, FLOWVPM.Relaxation{Float64, FLOWVPM.var"#177#179"}, 0}, Float64, Float64}}})
-    @ Base ./reduce.jl:44
- [10] mapfoldl(f::Function, op::Function, itr::Base.Generator{Tuple{var"#89#91", typeof(coupling_runtime_function)}, FLOWUnsteady.var"#370#373"{@Kwargs{vprintln::FLOWUnsteady.var"#155#165"{Int64, Int64, FLOWVPM.var"#vprintln#176"{Bool, String}, Int64}}, Tuple{FLOWUnsteady.Simulation{FLOWUnsteady.UVLMVehicle{0, 0, Float64}, FLOWUnsteady.KinematicManeuver{0, 0}, Float64}, FLOWVPM.ParticleField{Float64, FLOWVPM.ReformulatedVPM{Float64}, FLOWVPM.Inviscid{Float64}, FLOWUnsteady.var"#152#162"{var"#10#11"{Vector{Float64}, Vector{Float64}, Float64, Float64, Vector{Float64}, Matrix{Float64}, Vector{Float64}}, Vector{Float64}}, FLOWVPM.NoSFS{Float64, typeof(FLOWVPM.null_model)}, FLOWVPM.Kernel{typeof(FLOWVPM.zeta_gauserf), typeof(FLOWVPM.g_gauserf), typeof(FLOWVPM.dgdr_gauserf), typeof(FLOWVPM.g_dgdr_gauserf)}, typeof(FLOWVPM.UJ_direct), MMSRK3StateSource{typeof(Main.FluidMMS2.particle_source), Vector{NamedTuple}, var"#85#87"}, FLOWVPM.Relaxation{Float64, FLOWVPM.var"#177#179"}, 0}, Float64, Float64}}}; init::Base._InitialValue)
-    @ Base ./reduce.jl:175
- [11] mapreduce(f::Function, op::Function, itr::Base.Generator{Tuple{var"#89#91", typeof(coupling_runtime_function)}, FLOWUnsteady.var"#370#373"{@Kwargs{vprintln::FLOWUnsteady.var"#155#165"{Int64, Int64, FLOWVPM.var"#vprintln#176"{Bool, String}, Int64}}, Tuple{FLOWUnsteady.Simulation{FLOWUnsteady.UVLMVehicle{0, 0, Float64}, FLOWUnsteady.KinematicManeuver{0, 0}, Float64}, FLOWVPM.ParticleField{Float64, FLOWVPM.ReformulatedVPM{Float64}, FLOWVPM.Inviscid{Float64}, FLOWUnsteady.var"#152#162"{var"#10#11"{Vector{Float64}, Vector{Float64}, Float64, Float64, Vector{Float64}, Matrix{Float64}, Vector{Float64}}, Vector{Float64}}, FLOWVPM.NoSFS{Float64, typeof(FLOWVPM.null_model)}, FLOWVPM.Kernel{typeof(FLOWVPM.zeta_gauserf), typeof(FLOWVPM.g_gauserf), typeof(FLOWVPM.dgdr_gauserf), typeof(FLOWVPM.g_dgdr_gauserf)}, typeof(FLOWVPM.UJ_direct), MMSRK3StateSource{typeof(Main.FluidMMS2.particle_source), Vector{NamedTuple}, var"#85#87"}, FLOWVPM.Relaxation{Float64, FLOWVPM.var"#177#179"}, 0}, Float64, Float64}}}; kw::@Kwargs{})
-    @ Base ./reduce.jl:307
- [12] mapreduce
-    @ ./reduce.jl:307 [inlined]
- [13] prod(a::Base.Generator{Tuple{var"#89#91", typeof(coupling_runtime_function)}, FLOWUnsteady.var"#370#373"{@Kwargs{vprintln::FLOWUnsteady.var"#155#165"{Int64, Int64, FLOWVPM.var"#vprintln#176"{Bool, String}, Int64}}, Tuple{FLOWUnsteady.Simulation{FLOWUnsteady.UVLMVehicle{0, 0, Float64}, FLOWUnsteady.KinematicManeuver{0, 0}, Float64}, FLOWVPM.ParticleField{Float64, FLOWVPM.ReformulatedVPM{Float64}, FLOWVPM.Inviscid{Float64}, FLOWUnsteady.var"#152#162"{var"#10#11"{Vector{Float64}, Vector{Float64}, Float64, Float64, Vector{Float64}, Matrix{Float64}, Vector{Float64}}, Vector{Float64}}, FLOWVPM.NoSFS{Float64, typeof(FLOWVPM.null_model)}, FLOWVPM.Kernel{typeof(FLOWVPM.zeta_gauserf), typeof(FLOWVPM.g_gauserf), typeof(FLOWVPM.dgdr_gauserf), typeof(FLOWVPM.g_dgdr_gauserf)}, typeof(FLOWVPM.UJ_direct), MMSRK3StateSource{typeof(Main.FluidMMS2.particle_source), Vector{NamedTuple}, var"#85#87"}, FLOWVPM.Relaxation{Float64, FLOWVPM.var"#177#179"}, 0}, Float64, Float64}}})
-    @ Base ./reduce.jl:620
- [14] (::FLOWUnsteady.var"#monitor#371"{FLOWUnsteady.var"#monitor#369#372"{Tuple{var"#89#91", typeof(coupling_runtime_function)}}})(::FLOWUnsteady.Simulation{FLOWUnsteady.UVLMVehicle{0, 0, Float64}, FLOWUnsteady.KinematicManeuver{0, 0}, Float64}, ::Vararg{Any}; optargs::@Kwargs{vprintln::FLOWUnsteady.var"#155#165"{Int64, Int64, FLOWVPM.var"#vprintln#176"{Bool, String}, Int64}})
-    @ FLOWUnsteady ~/.julia/packages/FLOWUnsteady/ljfkP/src/FLOWUnsteady_monitors.jl:751
- [15] monitor
-    @ ~/.julia/packages/FLOWUnsteady/ljfkP/src/FLOWUnsteady_monitors.jl:751 [inlined]
- [16] run_simulation(sim::FLOWUnsteady.Simulation{FLOWUnsteady.UVLMVehicle{0, 0, Float64}, FLOWUnsteady.KinematicManeuver{0, 0}, Float64}, nsteps::Int64; Vinf::var"#10#11"{Vector{Float64}, Vector{Float64}, Float64, Float64, Vector{Float64}, Matrix{Float64}, Vector{Float64}}, sound_spd::Int64, rho::Float64, mu::Float64, tquit::Float64, rand_RPM::Bool, extra_runtime_function::FLOWUnsteady.var"#monitor#371"{FLOWUnsteady.var"#monitor#369#372"{Tuple{var"#89#91", typeof(coupling_runtime_function)}}}, max_particles::Int64, max_static_particles::Nothing, p_per_step::Int64, vpm_formulation::FLOWVPM.ReformulatedVPM{Float64}, vpm_kernel::FLOWVPM.Kernel{typeof(FLOWVPM.zeta_gauserf), typeof(FLOWVPM.g_gauserf), typeof(FLOWVPM.dgdr_gauserf), typeof(FLOWVPM.g_dgdr_gauserf)}, vpm_UJ::typeof(FLOWVPM.UJ_direct), vpm_SFS::FLOWVPM.NoSFS{Float64, typeof(FLOWVPM.null_model)}, vpm_integration::MMSRK3StateSource{typeof(Main.FluidMMS2.particle_source), Vector{NamedTuple}, var"#85#87"}, vpm_transposed::Bool, vpm_viscous::FLOWVPM.Inviscid{Float64}, vpm_fmm::FLOWVPM.FMM, vpm_relaxation::FLOWVPM.Relaxation{Float64, FLOWVPM.var"#177#179"}, vpm_surface::Bool, vpm_floattype::Type, vlm_vortexsheet::Bool, vlm_vortexsheet_overlap::Float64, vlm_vortexsheet_distribution::typeof(FLOWUnsteady.g_pressure), vlm_vortexsheet_sigma_tbv::Nothing, vlm_rlx::Float64, vlm_init::Bool, hubtiploss_correction::Tuple{Tuple{Int64, Int64, Float64, Float64}, Tuple{Int64, Int64, Float64, Float64}}, mirror::Bool, mirror_X::Nothing, mirror_normal::Nothing, wake_coupled::Bool, shed_unsteady::Bool, unsteady_shedcrit::Float64, shed_starting::Bool, shed_boundarylayer::Bool, boundarylayer_prescribedCd::Float64, boundarylayer_d::Float64, omit_shedding::Vector{Int64}, sigma_vlm_solver::Float64, sigma_vlm_surf::Float64, sigma_rotor_surf::Float64, sigmafactor_vpm::Float64, sigmafactor_vpmonvlm::Int64, sigma_vpm_overwrite::Float64, restart_vpmfile::Nothing, save_path::String, run_name::String, create_savepath::Bool, prompt::Bool, verbose::Bool, v_lvl::Int64, verbose_nsteps::Int64, raisewarnings::Bool, debug::Bool, nsteps_save::Int64, nsteps_restart::Int64, save_code::String, save_horseshoes::Bool, save_static_particles::Bool, save_wopwopin::Bool)
-    @ FLOWUnsteady ~/.julia/packages/FLOWUnsteady/ljfkP/src/FLOWUnsteady_simulation.jl:416
- [17] top-level scope
-    @ ~/FLOWUnsteady/VarFLEXI-rVPM-Fenics/fluid/src/execute.jl:12
- [18] include(fname::String)
-    @ Base.MainInclude ./client.jl:489
- [19] top-level scope
-    @ ~/FLOWUnsteady/VarFLEXI-rVPM-Fenics/fluid/fluid.jl:46
-in expression starting at /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/fluid/src/execute.jl:12
-in expression starting at /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/fluid/fluid.jl:46
 Fluid config: AoA=5.0 deg, U=15.0 m/s, rho=1.225, nu=1.0e-6, span=0.8, n_span=64, nsteps=80, dt=0.000375, p_per_step=0, polar=disabled, vpm_sfs=none, shed_boundarylayer=false
 MMS active: manifest /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_8/mms_manifest.json
-Run provenance: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_8/fluid/_run_metadata/mms_two_way_L8_1796370170597886/run_metadata.json
+Run provenance: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_8/fluid/_run_metadata/mms_two_way_L8_1796408668966278/run_metadata.json
 Shedding config: spanwise-only wing, n_span=64, wake_sphere_factor=50.0, wake_remove_every=1, wake_strength_factors=(1.0e-5,2.0), wake_sigma_factors=(0.1,5.0), estimated_particles=5184, max_particles=400000
-Connecting to coupling server at 127.0.0.1:60335...
+Connecting to coupling server at 127.0.0.1:60961...
 Fluid connected.
 -------------------------------------------------------------------------
 
@@ -73,11 +31,33 @@ Fluid connected.
 -------------------------------------------------------------------------
 *************************************************************************
 START /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_8/fluid/mms_two_way_L8_pfield
-	2026-12-04T13:13:01.399
+	2026-12-04T23:54:40.258
 *************************************************************************
 	Time step 0 out of 80	Particles: 0
 MMS: seeded 11752 rVPM particles (h=0.010606601717798213, sigma=0.013788582233137678, vol=1.1932426932522992e-6)
 Fluid step 1/80: Particles=11752, sample force=[-4.625000280410318e-6, 0.0, 4.4849180963970565e-5]
 	Time step 10 out of 80	Particles: 11752
-Fluid step 20/80: Particles=11752, sample force=[-5.104514659506008e-6, 1.6147649786724266e-13, 4.880025183965888e-5]
+Fluid step 20/80: Particles=11752, sample force=[-5.104514659630856e-6, 1.6147648511115167e-13, 4.880025184085166e-5]
 	Time step 20 out of 80	Particles: 11752
+	Time step 30 out of 80	Particles: 11752
+Fluid step 40/80: Particles=11752, sample force=[-5.439745798261271e-6, 1.0892351600740863e-13, 5.153954862643912e-5]
+	Time step 40 out of 80	Particles: 11752
+	Time step 50 out of 80	Particles: 11752
+Fluid step 60/80: Particles=11752, sample force=[-5.5052894053571185e-6, 3.2726355830399356e-13, 5.209978929814825e-5]
+	Time step 60 out of 80	Particles: 11752
+	Time step 70 out of 80	Particles: 11752
+Fluid step 80/80: Particles=11752, sample force=[-5.267999619939086e-6, 2.0377804565383075e-13, 5.0194922893427296e-5]
+*************************************************************************
+END /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_8/fluid/mms_two_way_L8_pfield
+	2026-12-05T00:25:58.366
+*************************************************************************
+ELAPSED TIME: 0 hours 31 minutes 18 seconds
+ParaView time metadata: particle, static-particle, and panel collections use physical seconds in /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_8/fluid/
+MMS RK3 stage history: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_8/fluid/mms_two_way_L8_mms_rk3_stage_history.csv
+Fluid socket closed.
+Fluid v9 finished.
+Outputs: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_8/fluid/
+Diagnostics: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_8/fluid/mms_two_way_L8_coupling_diagnostics.csv
+Aerodynamic station history: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_8/fluid/mms_two_way_L8_aerodynamic_station_history.csv
+Wake probe history: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_8/fluid/mms_two_way_L8_wake_probe_history.csv
+Force trace: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_8/fluid/mms_two_way_L8_force_payload_history.jsonl

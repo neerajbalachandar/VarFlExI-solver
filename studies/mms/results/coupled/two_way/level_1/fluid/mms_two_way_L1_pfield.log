@@ -23,11 +23,11 @@
 -------------------------------------------------------------------------
 *************************************************************************
 START /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_1/fluid/mms_two_way_L1_pfield
-	2026-12-04T13:07:53.746
+	2026-12-04T23:48:44.329
 *************************************************************************
 	Time step 0 out of 10	Particles: 0
 *************************************************************************
 END /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_1/fluid/mms_two_way_L1_pfield
-	2026-12-04T13:08:10.521
+	2026-12-04T23:49:06.064
 *************************************************************************
-ELAPSED TIME: 0 hours 0 minutes 16 seconds
+ELAPSED TIME: 0 hours 0 minutes 21 seconds

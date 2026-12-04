@@ -63,11 +63,13 @@
     "mc_crm",
     "mc_crm_mixed",
     "rbf",
-    "rbf_shepard"
+    "line_mccrm",
+    "line_mccrm_p1"
   ],
   "geom_ops": [
     "crm",
     "rbf",
+    "trace",
     "transpose"
   ],
   "modes": [
@@ -83,7 +85,11 @@
     "twist_bv",
     "camber",
     "mms_target",
-    "random_smooth"
+    "random_smooth",
+    "frot_x",
+    "frot_y",
+    "frot_z",
+    "f_roll"
   ],
   "forces": [
     "elliptic",
@@ -92,5 +98,5 @@
   "translation_m": 0.01,
   "rotation_rad": 0.01,
   "baseline": "/home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/common/baseline",
-  "wall_s": 244.60828005400253
+  "wall_s": 286.6748443079996
 }

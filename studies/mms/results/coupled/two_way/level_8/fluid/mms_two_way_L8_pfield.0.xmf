@@ -2,7 +2,7 @@
 <Xdmf xmlns:xi="http://www.w3.org/2001/XInclude" Version="3.0">
 	<Domain>
 		<Grid Name="particles" GridType="Uniform">
-				<Time Value="0" />
+				<Time Value="0.0" />
 				<Geometry Type="XYZ">
 					<DataItem DataType="Float" Dimensions="11752 3" Format="HDF" Precision="8">mms_two_way_L8_pfield.0.h5:X</DataItem>
 				</Geometry>

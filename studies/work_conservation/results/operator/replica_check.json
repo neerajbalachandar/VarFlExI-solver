@@ -2,7 +2,7 @@
   "status": "ok",
   "n_span": 40,
   "family": "matched",
-  "wall_s": 10.403575704985997,
+  "wall_s": 8.987885329988785,
   "max_abs_diff_force_point_displacement_m": 9.606031248221569e-17,
   "max_abs_force_point_displacement_m": 0.007754031044639803,
   "max_abs_diff_reference_force_points_m": 3.3306690738754696e-16,

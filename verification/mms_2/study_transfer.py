@@ -39,11 +39,18 @@ sys.path.insert(0, str(HERE))
 from convergence import dump_json, plot_convergence, print_table, verdict, write_table  # noqa: E402
 from target import MMSTarget, config_dir_of, load_config  # noqa: E402
 
-MODES = {"crm": ("crm", False, "uniform_chord"), "mc_crm": ("crm", True, "line_at_force_point"),
-         "rbf": ("rbf", False, "line_at_force_point")}
+# mode -> (force_transfer_mode, MC-CRM moment constraint, continuum reference, extra CouplingTransfer kwargs)
+MODES = {"crm": ("crm", False, "uniform_chord", {}),
+         "mc_crm": ("crm", True, "line_at_force_point", {}),
+         "mc_crm_mixed": ("crm", True, "line_at_force_point", {"crm_mixed_moment_constraint": True}),
+         "rbf": ("rbf", False, "line_at_force_point", {}),
+         # consistent line load on the bound-vortex line, assembled on the P2 trace DOFs
+         "line_mccrm": ("line_mccrm", False, "line_at_force_point", {"line_trace_degree": 2}),
+         # diagnostic: the same line integral of the CG1 basis, inserted at vertex DOFs only
+         "line_mccrm_p1": ("line_mccrm", False, "line_at_force_point", {"line_trace_degree": 1})}
 
 
-def _setup(cfg, n, force_mode, moment, disp_mode):
+def _setup(cfg, n, force_mode, moment, disp_mode, extra=None, mesh=None):
     from dolfin import Constant
     from utils import ReissnerMindlinModel, SolidDomain
     from coupling.utils.coupling_transfer import CouplingTransfer
@@ -53,7 +60,8 @@ def _setup(cfg, n, force_mode, moment, disp_mode):
     c = yaml.safe_load((cdir / "coupling_params.yaml").read_text())
     dom = SolidDomain(span=s["span"], root_chord=s["root_chord"], tip_chord=s["tip_chord"],
                       thickness_ratio=s["thickness_ratio"], leading_edge_sweep=s.get("leading_edge_sweep", 0.0),
-                      nx=max(4, n // 2), ny=2 * n, n_span_comm=n, span_sampling_mode="midpoint")
+                      nx=(mesh or (max(4, n // 2), 2 * n))[0], ny=(mesh or (max(4, n // 2), 2 * n))[1],
+                      n_span_comm=n, span_sampling_mode="midpoint")
     model = ReissnerMindlinModel(domain=dom, E=s["E"], nu=s["nu"], rho_s=s["rho_s"], eta_m=s["eta_m"],
                                  eta_k=s["eta_k"], kappa_shear=s["kappa_shear"], dt=Constant(1e-3),
                                  alpha_m=0.5, alpha_f=0.5)
@@ -63,7 +71,8 @@ def _setup(cfg, n, force_mode, moment, disp_mode):
                           eta_force=float(fl.get("eta_force", fl.get("eta_bv", 0.25))),
                           force_transfer_mode=force_mode, displacement_transfer_mode=disp_mode,
                           crm_moment_conservative=moment, rbf_radius=c.get("rbf_radius", 0.03),
-                          rbf_neighbors=c.get("rbf_neighbors", 24), max_abs_force_component=None)
+                          rbf_neighbors=c.get("rbf_neighbors", 24), max_abs_force_component=None,
+                          **(extra or {}))
     return dom, model, tr, s
 
 
@@ -85,11 +94,11 @@ def force_study(cfg, out: Path) -> dict:
     tl = float(cfg["transfer"]["load_time"])
     res = {}
     for mode in cfg["transfer"]["modes"]:
-        fmode, moment, load_mode = MODES[mode]
+        fmode, moment, load_mode, extra = MODES[mode]
         rows = []
         for n in cfg["transfer"]["levels"]:
             t0 = time.time()
-            dom, model, tr, s = _setup(cfg, n, fmode, moment, "crm")
+            dom, model, tr, s = _setup(cfg, n, fmode, moment, "crm", extra)
             edges = np.linspace(0.0, T.span, n + 1)
             Fstar = T.panel_forces(edges, tl)
             _, nodal = tr.apply_force_transfer(Fstar)

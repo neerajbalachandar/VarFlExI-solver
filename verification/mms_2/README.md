@@ -137,7 +137,7 @@ the solver.
 | scalar gen-α | dt | relative error | 2 |
 | transfer (force) | n_span, mesh | plate response to transferred vs continuum load | 2 |
 | transfer (displacement) | n_span, mesh | LE/TE station displacement | 2 |
-| rVPM spatial | σ = λh at fixed λ | Eulerian u, ω | 2 (σ² mollification) |
+| rVPM spatial | σ ∝ h^0.75, so h/σ decreases | Eulerian u, ω vs particle spacing h | 1.5 (leading σ² smoothing term) |
 | rVPM temporal | dt at fixed lattice | successive-dt differences | 3 (RK3) |
 | coupled | n_span, mesh ∝ r; dt ∝ 1/r; h_particle ∝ r^−½ | solid, Γ, forces, geometry, CP wake velocity, Eulerian field | 1 |
 
@@ -146,16 +146,26 @@ fluid force of `t_n` is extrapolated to the structural stage
 `t_n + (1 − α_f)dt`), and the fluid's surface velocity at the control points is
 the backward difference `−(X^{n+1} − X^n)/dt`. Both are first order in dt.
 Particle spacing is refined as `r^−½` so that the O(σ²) particle error also
-scales as `1/r`. Variants:
+scales as `1/r`. At the tested coupled levels the circulation, force, and edge
+geometry errors can be steeper than first order while spatial and particle
+errors dominate; the plate response to the lagged load shows the first-order
+staggering effect.
+
+The standalone spatial plate sequence uses
+`Theta(y) = theta0 * (1 - cos(pi*y/(2b)))` in both spanwise fields. Its P2
+projection errors approach L2 order 3 and H1 order 2; these are tabulated
+separately from the nonlinear discrete-solution errors, whose L2 rates can be
+superconvergent over the available meshes.
+
+Variants:
 
 * `two_way`: the full problem.
 * `prescribed_structure`: the solid imposes `q*(t)` exactly, isolating fluid
   and transfer errors.
 * `bc_without_surface_velocity`: negative control. The manufactured BC omits
-  the surface velocity, which is what production solved before the Vkin fix
-  (F2). The fluid now includes the surface velocity, so this variant must
-  plateau; it does (Γ error about 3 %), and before the fix it was the only
-  variant that converged.
+  the kinematic surface velocity `u_kin` (the pre-F2 production behaviour).
+  The fluid includes `u_kin`, so this variant must plateau; the finest two
+  levels are near 1% in Γ. Before the fix it was the only variant that converged.
 
 ## Settings that differ from production (and why)
 

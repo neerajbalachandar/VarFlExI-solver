@@ -1,0 +1,21 @@
+/home/dysco/anaconda3/envs/fenics-env/lib/python3.10/site-packages/ufl/__init__.py:250: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+RBF transfer: support radius enlarged from 0.03 m to 0.12 m (3x node spacing 0.04 m)
+[matched] n_span=10: N=105, 1.9s, selfcheck max=2.2e-16
+RBF transfer: support radius enlarged from 0.03 m to 0.072 m (3x node spacing 0.024 m)
+[matched] n_span=20: N=246, 0.3s, selfcheck max=2.2e-16
+RBF transfer: support radius enlarged from 0.03 m to 0.036 m (3x node spacing 0.012 m)
+[matched] n_span=40: N=891, 0.8s, selfcheck max=2.2e-16
+  Julia replica check: {'status': 'ok', 'n_span': 40, 'family': 'matched', 'wall_s': 8.987885329988785, 'max_abs_diff_force_point_displacement_m': 9.606031248221569e-17, 'max_abs_force_point_displacement_m': 0.007754031044639803, 'max_abs_diff_reference_force_points_m': 3.3306690738754696e-16, 'max_abs_diff_station_y_m': 3.3306690738754696e-16, 'max_abs_diff_node_y_m': 3.3306690738754696e-16, 'solid_station_y_vs_fluid_m': 3.3306690738754696e-16}
+[matched] n_span=80: N=3381, 3.5s, selfcheck max=4.4e-16
+[matched] n_span=160: N=13161, 26.0s, selfcheck max=4.4e-16
+RBF transfer: support radius enlarged from 0.03 m to 0.1 m (3x node spacing 0.03333 m)
+[nonmatching] n_span=10: N=150, 0.3s, selfcheck max=2.2e-16
+RBF transfer: support radius enlarged from 0.03 m to 0.06 m (3x node spacing 0.02 m)
+[nonmatching] n_span=20: N=336, 0.4s, selfcheck max=2.2e-16
+RBF transfer: support radius enlarged from 0.03 m to 0.03273 m (3x node spacing 0.01091 m)
+[nonmatching] n_span=40: N=1152, 1.0s, selfcheck max=4.4e-16
+[nonmatching] n_span=80: N=4202, 6.4s, selfcheck max=3.3e-16
+[nonmatching] n_span=160: N=15960, 222.3s, selfcheck max=4.4e-16
+[baseline] n_span=80: N=7701, 12.8s, selfcheck max=4.4e-16
+wrote /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/operator

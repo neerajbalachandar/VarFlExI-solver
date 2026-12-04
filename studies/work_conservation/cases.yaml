@@ -19,17 +19,18 @@
 #   rbf_crm      conservative RBF loads + CRM geometry
 #   mccrm_mixed_crm  MC-CRM with the opt-in zero mixed-moment constraint
 #                (crm_mixed_moment_constraint: true; THEORY.md Theorem 2, A3) + CRM geometry.
-#                Needs the solid to pass the key to CouplingTransfer: the coupler stops at
-#                step 1 if the solid does not report it (see README.md).
+#   line_mccrm_crm   consistent line load on the bound-vortex segment, assembled on
+#                the P2 trace DOFs (force_transfer_mode: line_mccrm; coupling/utils/
+#                line_transfer.py) + CRM geometry.
 #
-# Ports: 9201-9204 smoke, 9205-9209 operators (cases run one after another).
+# Ports: 9201-9204, 9210, 9211, 9213, 9215 smoke; 9205-9209, 9212, 9214, 9216 operators (cases run one after another).
 study: work_conservation
 baseline: ../common/baseline
 default_sets: [smoke]
 
 sets:
   smoke:
-    description: "pipeline test: all four operator pairs, n_span 16 on an 8x32 plate (ny = 2 n_span, matched), dt = 0.004 s, 40 steps (t = 0.16 s, about a quarter of the first bending period)"
+    description: "pipeline test: all eight operator pairs, n_span 16 on an 8x32 plate (ny = 2 n_span, matched), dt = 0.004 s, 40 steps (t = 0.16 s, about 2.5 periods of the first bending mode)"
     cases:
       - name: crm_crm
         fluid: {n_span: 16, nsteps_save: 1000}
@@ -55,16 +56,41 @@ sets:
         coupling: {comm_nspan: 16, total_time: 0.16, n_steps: 40, port: 9204,
                    force_transfer_mode: rbf, crm_moment_conservative: false, displacement_transfer_mode: crm}
         notes: {label: "RBF / CRM", force_op: rbf, geom_op: crm}
+      - name: mccrm_mixed_crm
+        fluid: {n_span: 16, nsteps_save: 1000}
+        solid: {nx: 8, ny: 32}
+        coupling: {comm_nspan: 16, total_time: 0.16, n_steps: 40, port: 9210,
+                   force_transfer_mode: crm, crm_moment_conservative: true, crm_mixed_moment_constraint: true,
+                   displacement_transfer_mode: crm}
+        notes: {label: "MC-CRM+mu / CRM", force_op: mc_crm_mixed, geom_op: crm}
+      - name: line_mccrm_crm
+        fluid: {n_span: 16, nsteps_save: 1000}
+        solid: {nx: 8, ny: 32}
+        coupling: {comm_nspan: 16, total_time: 0.16, n_steps: 40, port: 9211,
+                   force_transfer_mode: line_mccrm, crm_moment_conservative: false, displacement_transfer_mode: crm}
+        notes: {label: "line MC-CRM / CRM", force_op: line_mccrm, geom_op: crm}
+      - name: line_mccrm_rbf
+        fluid: {n_span: 16, nsteps_save: 1000}
+        solid: {nx: 8, ny: 32}
+        coupling: {comm_nspan: 16, total_time: 0.16, n_steps: 40, port: 9213,
+                   force_transfer_mode: line_mccrm, crm_moment_conservative: false, displacement_transfer_mode: rbf}
+        notes: {label: "line MC-CRM / RBF", force_op: line_mccrm, geom_op: rbf}
+      - name: line_mccrm_trace
+        fluid: {n_span: 16, nsteps_save: 1000}
+        solid: {nx: 8, ny: 32}
+        coupling: {comm_nspan: 16, total_time: 0.16, n_steps: 40, port: 9215,
+                   force_transfer_mode: line_mccrm, crm_moment_conservative: false, displacement_transfer_mode: trace}
+        notes: {label: "line MC-CRM / P2 trace", force_op: line_mccrm, geom_op: trace}
 
   operators:
     # Table 3 discretisation (n_span 80, 50x150 plate, dt = 1e-3 s) for 1.5 s:
-    # the impulsive start plus about 2.3 periods of the first bending mode
-    # (1.52 Hz) and many of B2/T1 (9.5 / 12 Hz), so the cumulative defect is
+    # the impulsive start plus about 24 periods of the first bending mode of the
+    # Table 3 plate (~15.8 Hz), so the cumulative defect is
     # accumulated over full load/unload cycles. The per-interval defect is an
     # instantaneous operator property (THEORY.md, time-discrete statement) and
     # needs no longer record. Cost: about 1500 x (3-5 s solid + fluid) = 1.5-2.5 h
     # per case on one core; particle snapshots every 0.1 s only.
-    description: "Table 3 discretisation, 1.5 s (1500 steps): the five operator pairs"
+    description: "Table 3 discretisation, 1.5 s (1500 steps): the eight operator pairs"
     cases:
       - name: crm_crm
         fluid: {nsteps_save: 100}
@@ -92,3 +118,18 @@ sets:
                    force_transfer_mode: crm, crm_moment_conservative: true, crm_mixed_moment_constraint: true,
                    displacement_transfer_mode: crm}
         notes: {label: "MC-CRM+mu / CRM", force_op: mc_crm_mixed, geom_op: crm}
+      - name: line_mccrm_crm
+        fluid: {nsteps_save: 100}
+        coupling: {total_time: 1.5, n_steps: 1500, port: 9212,
+                   force_transfer_mode: line_mccrm, crm_moment_conservative: false, displacement_transfer_mode: crm}
+        notes: {label: "line MC-CRM / CRM", force_op: line_mccrm, geom_op: crm}
+      - name: line_mccrm_rbf
+        fluid: {nsteps_save: 100}
+        coupling: {total_time: 1.5, n_steps: 1500, port: 9214,
+                   force_transfer_mode: line_mccrm, crm_moment_conservative: false, displacement_transfer_mode: rbf}
+        notes: {label: "line MC-CRM / RBF", force_op: line_mccrm, geom_op: rbf}
+      - name: line_mccrm_trace
+        fluid: {nsteps_save: 100}
+        coupling: {total_time: 1.5, n_steps: 1500, port: 9216,
+                   force_transfer_mode: line_mccrm, crm_moment_conservative: false, displacement_transfer_mode: trace}
+        notes: {label: "line MC-CRM / P2 trace", force_op: line_mccrm, geom_op: trace}

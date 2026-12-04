@@ -4,6 +4,7 @@ from time import perf_counter
 from scipy.spatial import cKDTree
 
 from .common_refinement_mesh import CommonRefinementMesh
+from .line_transfer import LineLoadOperator, TraceEvaluation
 from .rbf_transfer import RBFInterpolation, RBFTransfer, ShepardFilter
 
 
@@ -22,6 +23,7 @@ class CouplingTransfer:
         crm_moment_conservative=True,
         rbf_radius=0.08,
         crm_mixed_moment_constraint=False,
+        line_trace_degree=2,
         rbf_neighbors=24,
         max_abs_force_component=None,
         edge_eval_xi_eps=1.0e-6,
@@ -33,16 +35,20 @@ class CouplingTransfer:
         self.domain = domain
         self.model = model
         self.force_transfer_mode = str(force_transfer_mode).strip().lower()
-        if self.force_transfer_mode not in ("crm", "rbf"):
+        if self.force_transfer_mode not in ("crm", "rbf", "line_mccrm"):
             raise ValueError(
                 f"Unsupported force_transfer_mode '{force_transfer_mode}'. "
-                "Expected 'crm' or 'rbf'."
+                "Expected 'crm', 'rbf' or 'line_mccrm'."
             )
+        # line_mccrm: consistent line load on the force line (line_transfer.py),
+        # assembled on the P2 trace DOFs (line_trace_degree 2) or, for the
+        # vertex-only diagnostic, on the CG1 interface DOFs (degree 1).
+        self.line_trace_degree = int(line_trace_degree)
         self.displacement_transfer_mode = str(displacement_transfer_mode).strip().lower()
-        if self.displacement_transfer_mode not in ("crm", "rbf"):
+        if self.displacement_transfer_mode not in ("crm", "rbf", "trace"):
             raise ValueError(
                 f"Unsupported displacement_transfer_mode '{displacement_transfer_mode}'. "
-                "Expected 'crm' or 'rbf'."
+                "Expected 'crm', 'rbf' or 'trace'."
             )
         self.crm_moment_conservative = (
             self.force_transfer_mode == "crm" and bool(crm_moment_conservative)
@@ -126,8 +132,14 @@ class CouplingTransfer:
         self.geometry_crm_te_lengths = None
         self.geometry_rbf_setup_time = 0.0
         self.geometry_crm_setup_time = 0.0
+        self.geometry_trace = None
         t_geometry_setup = perf_counter()
-        if self.displacement_transfer_mode == "rbf":
+        if self.displacement_transfer_mode == "trace":
+            # Exact evaluation of the P2 plate field at the LE/TE stations: the
+            # geometry map uses the same declared trace space as line_mccrm loads.
+            self.geometry_trace = TraceEvaluation(self.model, self.geometry_aero_targets[:, :2])
+            self.geometry_crm_setup_time = perf_counter() - t_geometry_setup
+        elif self.displacement_transfer_mode == "rbf":
             # True RBF interpolation (Wendland C2 + linear polynomial) of the
             # interface nodal displacements, evaluated at the aerodynamic LE/TE
             # stations (audit F15: this used to be a Shepard filter between
@@ -162,8 +174,24 @@ class CouplingTransfer:
         self.crm_setup_time = 0.0
         self.crm_moment_operator_stats = None
         self.rbf_setup_time = 0.0
+        self.line_operator = None
+        self.line_setup_time = 0.0
+        # Declared load trace: the points/DOFs on which nodal loads live.
+        # crm / rbf: the CG1 interface vertices (unchanged); line_mccrm: P2 trace.
+        self.load_trace_dofs = self.interface_dofs
+        self.load_coords = self.interface_coords[:, :2].copy()
 
-        if self.force_transfer_mode == "crm":
+        if self.force_transfer_mode == "line_mccrm":
+            t_setup = perf_counter()
+            self.line_operator = LineLoadOperator(
+                self.domain, self.model, self.crm_backend.span_edges_from_stations(),
+                self.force_targets, self.eta_force, degree=self.line_trace_degree,
+                interface_dofs=self.interface_dofs, interface_coords=self.interface_coords)
+            self.load_trace_dofs = self.line_operator.trace_dofs
+            self.load_coords = self.line_operator.trace_coords.copy()
+            self.line_setup_time = perf_counter() - t_setup
+            self.crm_setup_time = self.line_setup_time
+        elif self.force_transfer_mode == "crm":
             t_setup = perf_counter()
             self.crm_transfer_matrix, self.crm_panel_areas, self.crm_panel_polys = (
                 self.crm_backend.build_common_refinement_operator()
@@ -444,6 +472,8 @@ class CouplingTransfer:
         return self._apply_force_transfer_main(forces)
 
     def _apply_force_transfer_main(self, forces):
+        if self.force_transfer_mode == "line_mccrm":
+            return None, self.line_operator.apply(forces)
         if self.force_transfer_mode == "crm":
             nodal_forces = self.crm_backend.panel_loads_to_solid_nodal_forces(
                 forces, self.crm_transfer_matrix, self.crm_panel_areas
@@ -455,7 +485,12 @@ class CouplingTransfer:
 
     def _apply_unsteady_transfer(self, forces):
         if self._unsteady_transfer is None:
-            if self.force_transfer_mode == "crm":
+            if self.force_transfer_mode == "line_mccrm":
+                self._unsteady_transfer = ("line", LineLoadOperator(
+                    self.domain, self.model, self.crm_backend.span_edges_from_stations(),
+                    self.unsteady_force_targets, 0.5, degree=self.line_trace_degree,
+                    interface_dofs=self.interface_dofs, interface_coords=self.interface_coords))
+            elif self.force_transfer_mode == "crm":
                 C = self.crm_plain_transfer_matrix
                 if self.crm_moment_conservative:
                     C, _ = self.crm_backend.build_moment_constrained_operator(
@@ -469,6 +504,8 @@ class CouplingTransfer:
                     n_neighbors=self.rbf_neighbors, A_diag=self.A_diag,
                     interpolation=self.rbf_interpolation()))
         kind, op = self._unsteady_transfer
+        if kind == "line":
+            return op.apply(forces)
         if kind == "crm":
             return self.crm_backend.panel_loads_to_solid_nodal_forces(forces, op, self.crm_panel_areas)
         return op.apply(forces)[1]
@@ -482,6 +519,18 @@ class CouplingTransfer:
 
     def apply_geometry_transfer(self, u_fun, fallback_tree=None, fallback_vals=None):
         """Transfer structural LE/TE displacements to aerodynamic geometry."""
+        if self.displacement_transfer_mode == "trace":
+            gt = self.geometry_trace
+            if u_fun is not None:
+                q_arr = u_fun.vector().get_local()
+                u_tr = np.column_stack([q_arr[gt.trace_dofs[k]] for k in range(3)])
+            else:
+                u_tr = np.asarray(fallback_vals, dtype=float).reshape(-1, 3)
+                if u_tr.shape[0] != gt.E.shape[1]:
+                    raise ValueError("trace geometry without u_fun needs displacements on the P2 trace")
+            u_aero_geometry = gt.apply(u_tr)
+            n_span = len(self.eta_span_comm)
+            return u_aero_geometry[:n_span, :], u_aero_geometry[n_span:, :], u_tr, u_aero_geometry
         if self.displacement_transfer_mode == "crm":
             if fallback_vals is None:
                 nodal_displacements = self.sample_vector_field_at_targets(
@@ -514,6 +563,9 @@ class CouplingTransfer:
         work audit of the load transfer.
         """
         nodal_displacements = np.asarray(nodal_displacements, dtype=float).reshape(-1, 3)
+        if self.force_transfer_mode == "line_mccrm":
+            # Displacements on the load trace (get_load_trace_displacements).
+            return self.line_operator.transpose_apply(nodal_displacements)
         if self.force_transfer_mode == "crm":
             return self.nodal_displacements_to_panel_average(
                 nodal_displacements, self.crm_transfer_matrix, self.crm_panel_areas
@@ -744,17 +796,26 @@ class CouplingTransfer:
         return ShepardFilter.build_local_rbf_map(fluid_points, solid_points, radius, n_neighbors=n_neighbors)
 
     def add_nodal_forces_to_rhs_plate(self, rhs_vec, nodal_forces, *_legacy_dof_args):
-        """Add interface nodal forces (n_iface x 3) to the global load vector.
+        """Add nodal forces on the declared load trace (n_trace x 3) to the global load vector.
 
-        Uses the coordinate-matched interface DOFs (F9); the legacy node-id and
-        per-component dofmap arguments are accepted and ignored.
+        crm / rbf: the CG1 interface vertices; line_mccrm: the P2 trace DOFs
+        (vertices and edge midpoints). DOFs are coordinate-matched (F9); the
+        legacy node-id and per-component dofmap arguments are accepted and ignored.
         """
         nodal_forces = np.asarray(nodal_forces, dtype=float).reshape(-1, 3)
+        if nodal_forces.shape[0] != len(self.load_trace_dofs[0]):
+            raise ValueError(f"{nodal_forces.shape[0]} nodal forces for a load trace of "
+                             f"{len(self.load_trace_dofs[0])} points ({self.force_transfer_mode})")
         arr = rhs_vec.get_local()
         for k in range(3):
-            np.add.at(arr, self.interface_dofs[k], nodal_forces[:, k])
+            np.add.at(arr, self.load_trace_dofs[k], nodal_forces[:, k])
         rhs_vec.set_local(arr)
         rhs_vec.apply("insert")
+
+    def get_load_trace_displacements(self, q_fun):
+        """(u_x, u_y, w) at the points of the declared load trace."""
+        q_arr = q_fun.vector().get_local()
+        return np.column_stack([q_arr[self.load_trace_dofs[k]] for k in range(3)])
 
     def get_nodal_displacements_plate(self, q_fun, *_legacy_dof_args):
         """(u_x, u_y, w) at the interface nodes via the coordinate-matched DOFs (F9)."""

@@ -1,5 +1,5 @@
-run_id: 69ac0f665c6c4d17a992157c11ce911f
-created_utc: '2026-11-22T12:56:19+00:00'
+run_id: 73a2d48e48a64e78acbc29fe517f0d29
+created_utc: '2026-12-04T17:37:59+00:00'
 study_name: smoke
 case_name: rbf_crm
 run_dir: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/rbf_crm
@@ -12,7 +12,7 @@ launch:
   env:
     VARFLEXI_CONFIG_DIR: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/rbf_crm/config
 git:
-  commit: bae4ce9ff78804d6b9c67689413bce8f86eba003
+  commit: c0637089935ceefc9daf3e3147c866c9f7e2bdc0
   dirty_worktree: true
 updates:
   fluid:
@@ -61,10 +61,10 @@ derived:
   n_structural_dof_formula: 5525
 status: completed
 notes:
-  set_description: 'pipeline test: all four operator pairs, n_span 16 on an 8x32 plate
-    (ny = 2 n_span, matched), dt = 0.004 s, 40 steps (t = 0.16 s, about a quarter
-    of the first bending period)'
+  set_description: 'pipeline test: all six operator pairs, n_span 16 on an 8x32 plate
+    (ny = 2 n_span, matched), dt = 0.004 s, 40 steps (t = 0.16 s, about 2.5 periods
+    of the first bending mode)'
   label: RBF / CRM
   force_op: rbf
   geom_op: crm
-completed_utc: '2026-11-22T12:57:09+00:00'
+completed_utc: '2026-12-04T17:39:12+00:00'

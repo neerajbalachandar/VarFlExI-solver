@@ -1,0 +1,25 @@
+\begin{table}[t]
+\centering
+\caption{Conservation and actual interface work on the Table~3 discretisation ($n_\mathrm{span}=80$, $50\times150$ plate). $e_F=\|\sum_i\mathbf f_i-\sum_a\mathbf F_a\|/\|\sum_a\mathbf F_a\|$; $e_M$: the same for the moment about the global origin; $e_{M_y}$: pitching-moment residual about the root quarter chord over $|\sum_a F_{z,a}|\,c$ (elliptic load). $e_W=|D|/\sum_a\|\mathbf F_a\|U_a$ with $D=\mathbf F^{T}(\mathsf G-T_F^{T})\delta\mathbf q$ the work defect of the geometry map the solver uses and $U_a$ the largest displacement of panel $a$ (LE, TE, $x_a$); rigid: maximum over three translations and three infinitesimal rotations with random loads; bending $w=0.05[(y/b)^2-(y/b)^3/3]$ and twist $w=-(x-c/2)\,0.05\sin(\pi y/2b)$ with the elliptic load (static operator tests, not structural solutions). Geometry: RMS force-point displacement error [m] for the twist field, of $\mathsf G$ and of the transpose $T_F^{T}$. MC-CRM$_\ell$: consistent line load on the quarter-chord segment, P2 trace. git c0637089+, baseline \texttt{studies/common/baseline}.}
+\label{tab:wc_conservation}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccccc}
+\toprule
+Loads & Geometry & $e_F$ & $e_M$ & $e_{M_y}$ & $e_W^{\mathrm{rigid}}$ & $e_W^{\mathrm{bend}}$ & $e_W^{\mathrm{twist}}$ & RMS $\mathsf G$ [m] & RMS $T_F^{T}$ [m] \\
+\midrule
+CRM & CRM & $8.5\times10^{-15}$ & $8.8\times10^{-2}$ & $2.5\times10^{-1}$ & $1.6\times10^{-2}$ & $2.3\times10^{-4}$ & $5.0\times10^{-1}$ & $1.3\times10^{-7}$ & $1.1\times10^{-3}$ \\
+MC-CRM & CRM & $1.8\times10^{-15}$ & $4.2\times10^{-16}$ & $4.1\times10^{-16}$ & $<10^{-16}$ & $2.0\times10^{-4}$ & $2.0\times10^{-5}$ & $1.3\times10^{-7}$ & $4.0\times10^{-7}$ \\
+MC-CRM+$\mu$ & CRM & $1.6\times10^{-15}$ & $1.7\times10^{-15}$ & $3.7\times10^{-16}$ & $<10^{-16}$ & $2.0\times10^{-4}$ & $3.8\times10^{-5}$ & $1.3\times10^{-7}$ & $4.8\times10^{-8}$ \\
+MC-CRM$_\ell$ & CRM & $8.8\times10^{-16}$ & $5.3\times10^{-16}$ & $3.2\times10^{-16}$ & $1.9\times10^{-16}$ & $2.5\times10^{-4}$ & $5.3\times10^{-5}$ & $1.3\times10^{-7}$ & $1.7\times10^{-8}$ \\
+Wendland-C2 RBF & CRM & $7.2\times10^{-16}$ & $4.8\times10^{-15}$ & $8.3\times10^{-16}$ & $<10^{-16}$ & $2.5\times10^{-4}$ & $5.1\times10^{-5}$ & $1.3\times10^{-7}$ & $2.7\times10^{-7}$ \\
+MC-CRM$_\ell$ & RBF & $8.8\times10^{-16}$ & $5.3\times10^{-16}$ & $3.2\times10^{-16}$ & $1.3\times10^{-16}$ & $2.4\times10^{-4}$ & $1.1\times10^{-5}$ & $5.8\times10^{-7}$ & $1.7\times10^{-8}$ \\
+Wendland-C2 RBF & RBF & $7.2\times10^{-16}$ & $4.8\times10^{-15}$ & $8.3\times10^{-16}$ & $<10^{-16}$ & $2.5\times10^{-4}$ & $9.4\times10^{-6}$ & $5.8\times10^{-7}$ & $2.7\times10^{-7}$ \\
+MC-CRM$_\ell$ & P2 trace & $8.8\times10^{-16}$ & $5.3\times10^{-16}$ & $3.2\times10^{-16}$ & $1.5\times10^{-16}$ & $1.9\times10^{-4}$ & $4.0\times10^{-5}$ & $1.0\times10^{-7}$ & $1.7\times10^{-8}$ \\
+Wendland-C2 RBF & P2 trace & $7.2\times10^{-16}$ & $4.8\times10^{-15}$ & $8.3\times10^{-16}$ & $<10^{-16}$ & $1.9\times10^{-4}$ & $3.8\times10^{-5}$ & $1.0\times10^{-7}$ & $2.7\times10^{-7}$ \\
+\bottomrule
+\end{tabular}}
+\par\smallskip
+\footnotesize
+The former metric $(T_F^{T}\delta\mathbf q)^{T}\mathbf F-\delta\mathbf q^{T}T_F\mathbf F$ is omitted: it is an identity for every $T_F$. Chordwise camber is omitted: with one aerodynamic chordwise panel it measures a geometry-model limit, not the operators.
+\end{table}

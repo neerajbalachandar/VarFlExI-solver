@@ -39,6 +39,7 @@ kappa_shear: 0.833
 # include_quadratic_inplane_strain false for the preceding von Karman model.
 geometric_nonlinearity: true
 include_quadratic_inplane_strain: true
+rotation_model: small   # small (moderate-rotation plate, default) | finite (geometrically exact director plate; studies/finite_rotations)
 
 # Generalized-alpha (Chung-Hulbert) spectral radius at infinite frequency.
 # alpha_m/alpha_f are OLD-state weights, x_a = a*x_n + (1-a)*x_(n+1); for

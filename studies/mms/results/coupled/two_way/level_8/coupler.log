@@ -1,12 +1,12 @@
 Starting coupling server...
 Coupling config: NSTEPS=80, FORCE_RELAX=1.0, GEOM_RELAX=1.0
 Waiting for fluid and solid role handshakes...
-Solid connected from ('127.0.0.1', 41808).
-Fluid connected from ('127.0.0.1', 36416).
+Solid connected from ('127.0.0.1', 55522).
+Fluid connected from ('127.0.0.1', 43908).
 Both participants connected.
 
 --- Step 1 ---
-Transfer configuration: {'force_transfer_mode': 'crm', 'displacement_transfer_mode': 'crm', 'crm_moment_conservative': False, 'crm_minimum_active_force_weight': None, 'crm_max_moment_constraint_residual': None, 'rbf_radius': 0.03, 'rbf_neighbors': 24, 'eta_force': 0.25, 'load_time_level': 'extrapolated', 'operator_adjointness_relative_error': 1.5777321365375592e-16, 'n_structural_dof': 83525, 'crm_mixed_moment_constraint': False, 'crm_mixed_moment_fallback_panels': None, 'crm_max_abs_mixed_second_moment_m2': None, 'crm_force_operator_setup_time_s': 1.1705927599978168, 'rbf_force_operator_setup_time_s': 0.0, 'rbf_geometry_operator_setup_time_s': 0.0, 'crm_geometry_operator_setup_time_s': 0.16143984199152328, 'force_relax': 1.0, 'unsteady_force_model': 'none', 'lift_direction': [-0.08715574274765818, 0.0, 0.9961946980917455], 'drag_direction': [0.9961946980917455, 0.0, 0.08715574274765818], 'time_convention': 'row k: fluid force at fluid_time_s=(k-1)dt on the geometry of solid step k-1; solid step k integrates [t_(k-1), t_k], solid_interval_end_s=k dt'}
+Transfer configuration: {'force_transfer_mode': 'crm', 'displacement_transfer_mode': 'crm', 'crm_moment_conservative': False, 'crm_minimum_active_force_weight': None, 'crm_max_moment_constraint_residual': None, 'rbf_radius': 0.03, 'rbf_neighbors': 24, 'eta_force': 0.25, 'load_time_level': 'extrapolated', 'operator_adjointness_relative_error': 1.5777321365375592e-16, 'n_structural_dof': 83525, 'crm_mixed_moment_constraint': False, 'crm_mixed_moment_fallback_panels': None, 'line_transfer_stats': None, 'rotation_model': 'small', 'rotary_inertia': 'linear', 'crm_max_abs_mixed_second_moment_m2': None, 'crm_force_operator_setup_time_s': 1.2467785210174043, 'rbf_force_operator_setup_time_s': 0.0, 'rbf_geometry_operator_setup_time_s': 0.0, 'crm_geometry_operator_setup_time_s': 0.20198916899971664, 'force_relax': 1.0, 'unsteady_force_model': 'none', 'lift_direction': [-0.08715574274765818, 0.0, 0.9961946980917455], 'drag_direction': [0.9961946980917455, 0.0, 0.08715574274765818], 'time_convention': 'row k: fluid force at fluid_time_s=(k-1)dt on the geometry of solid step k-1; solid step k integrates [t_(k-1), t_k], solid_interval_end_s=k dt'}
 
 --- Step 2 ---
 
@@ -61,13 +61,111 @@ Transfer configuration: {'force_transfer_mode': 'crm', 'displacement_transfer_mo
 --- Step 27 ---
 
 --- Step 28 ---
-Traceback (most recent call last):
-  File "/home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/coupling/varflexi.py", line 761, in <module>
-    main()
-  File "/home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/coupling/varflexi.py", line 757, in main
-    coupler.run()
-  File "/home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/coupling/varflexi.py", line 601, in run
-    diag = self.read_json_line(solid_file, "Solid force-transfer diagnostic")
-  File "/home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/coupling/varflexi.py", line 227, in read_json_line
-    raise RuntimeError(f"{name} disconnected or sent empty line")
-RuntimeError: Solid force-transfer diagnostic disconnected or sent empty line
+
+--- Step 29 ---
+
+--- Step 30 ---
+
+--- Step 31 ---
+
+--- Step 32 ---
+
+--- Step 33 ---
+
+--- Step 34 ---
+
+--- Step 35 ---
+
+--- Step 36 ---
+
+--- Step 37 ---
+
+--- Step 38 ---
+
+--- Step 39 ---
+
+--- Step 40 ---
+
+--- Step 41 ---
+
+--- Step 42 ---
+
+--- Step 43 ---
+
+--- Step 44 ---
+
+--- Step 45 ---
+
+--- Step 46 ---
+
+--- Step 47 ---
+
+--- Step 48 ---
+
+--- Step 49 ---
+
+--- Step 50 ---
+
+--- Step 51 ---
+
+--- Step 52 ---
+
+--- Step 53 ---
+
+--- Step 54 ---
+
+--- Step 55 ---
+
+--- Step 56 ---
+
+--- Step 57 ---
+
+--- Step 58 ---
+
+--- Step 59 ---
+
+--- Step 60 ---
+
+--- Step 61 ---
+
+--- Step 62 ---
+
+--- Step 63 ---
+
+--- Step 64 ---
+
+--- Step 65 ---
+
+--- Step 66 ---
+
+--- Step 67 ---
+
+--- Step 68 ---
+
+--- Step 69 ---
+
+--- Step 70 ---
+
+--- Step 71 ---
+
+--- Step 72 ---
+
+--- Step 73 ---
+
+--- Step 74 ---
+
+--- Step 75 ---
+
+--- Step 76 ---
+
+--- Step 77 ---
+
+--- Step 78 ---
+
+--- Step 79 ---
+
+--- Step 80 ---
+Coupling finished.
+Coupling diagnostics saved at: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_8/coupling/coupling_history.csv
+Force transfer history saved at: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_8/coupling/forces_sent_received_history.jsonl
+Interface energy history saved at: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_8/coupling/interface_energy_history.csv

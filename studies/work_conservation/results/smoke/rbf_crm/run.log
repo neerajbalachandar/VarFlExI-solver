@@ -2,7 +2,7 @@ Run configuration snapshot: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studie
 /home/dysco/anaconda3/envs/fenics-env/lib/python3.10/site-packages/ufl/__init__.py:250: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
   import pkg_resources
 Fluid config: AoA=8.0 deg, U=8.0 m/s, rho=1.0, nu=1.0e-6, span=0.8, n_span=16, nsteps=40, dt=0.004, p_per_step=1, polar=disabled, vpm_sfs=none, shed_boundarylayer=false
-Run provenance: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/rbf_crm/results/fluid/_run_metadata/baseline_1795352191808913/run_metadata.json
+Run provenance: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/rbf_crm/results/fluid/_run_metadata/baseline_1796405896931041/run_metadata.json
 Shedding config: spanwise-only wing, n_span=16, wake_sphere_factor=50.0, wake_remove_every=1, wake_strength_factors=(1.0e-5,2.0), wake_sigma_factors=(0.1,5.0), estimated_particles=1353, max_particles=400000
 Connecting to coupling server at 127.0.0.1:9204...
 Fluid connected.
@@ -31,29 +31,29 @@ Fluid connected.
 -------------------------------------------------------------------------
 *************************************************************************
 START /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/rbf_crm/results/fluid/baseline_pfield
-	2026-11-22T18:26:45.325
+	2026-12-04T23:08:38.759
 *************************************************************************
 	Time step 0 out of 40	Particles: 0
 Fluid step 1/40: Particles=0, sample force=[-0.008142997075411064, 0.0, 0.08452514857342648]
 	Time step 10 out of 40	Particles: 311
-Fluid step 20/40: Particles=637, sample force=[-0.006573035665147542, -2.3999596321425882e-6, 0.07477583195110094]
-	Time step 20 out of 40	Particles: 637
-	Time step 30 out of 40	Particles: 964
-Fluid step 40/40: Particles=1287, sample force=[-0.007008853547451835, -4.458072246019487e-6, 0.07762292574577902]
+Fluid step 20/40: Particles=638, sample force=[-0.006568820232189685, -2.41036023552976e-6, 0.0748390878356324]
+	Time step 20 out of 40	Particles: 638
+	Time step 30 out of 40	Particles: 966
+Fluid step 40/40: Particles=1289, sample force=[-0.007014961505048193, -4.4567400043695985e-6, 0.07763531756161812]
 *************************************************************************
 END /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/rbf_crm/results/fluid/baseline_pfield
-	2026-11-22T18:27:09.166
+	2026-12-04T23:09:11.458
 *************************************************************************
-ELAPSED TIME: 0 hours 0 minutes 23 seconds
+ELAPSED TIME: 0 hours 0 minutes 32 seconds
 Starting coupling server...
 Coupling config: NSTEPS=40, FORCE_RELAX=1.0, GEOM_RELAX=1.0
 Waiting for fluid and solid role handshakes...
-Solid connected from ('127.0.0.1', 50142).
-Fluid connected from ('127.0.0.1', 41094).
+Solid connected from ('127.0.0.1', 49706).
+Fluid connected from ('127.0.0.1', 35040).
 Both participants connected.
 
 --- Step 1 ---
-Transfer configuration: {'force_transfer_mode': 'rbf', 'displacement_transfer_mode': 'crm', 'crm_moment_conservative': False, 'crm_minimum_active_force_weight': None, 'crm_max_moment_constraint_residual': None, 'rbf_radius': 0.07500000000000007, 'rbf_neighbors': 24, 'eta_force': 0.25, 'load_time_level': 'extrapolated', 'operator_adjointness_relative_error': 3.319006974475512e-16, 'n_structural_dof': 5525, 'crm_force_operator_setup_time_s': 0.0, 'rbf_force_operator_setup_time_s': 0.006889254989800975, 'rbf_geometry_operator_setup_time_s': 0.0, 'crm_geometry_operator_setup_time_s': 0.026705984986620024, 'force_relax': 1.0, 'unsteady_force_model': 'none', 'lift_direction': [-0.13917310096006544, 0.0, 0.9902680687415704], 'drag_direction': [0.9902680687415704, 0.0, 0.13917310096006544], 'time_convention': 'row k: fluid force at fluid_time_s=(k-1)dt on the geometry of solid step k-1; solid step k integrates [t_(k-1), t_k], solid_interval_end_s=k dt'}
+Transfer configuration: {'force_transfer_mode': 'rbf', 'displacement_transfer_mode': 'crm', 'crm_moment_conservative': False, 'crm_minimum_active_force_weight': None, 'crm_max_moment_constraint_residual': None, 'rbf_radius': 0.07500000000000007, 'rbf_neighbors': 24, 'eta_force': 0.25, 'load_time_level': 'extrapolated', 'operator_adjointness_relative_error': 3.319006974475512e-16, 'n_structural_dof': 5525, 'crm_mixed_moment_constraint': False, 'crm_mixed_moment_fallback_panels': None, 'line_transfer_stats': None, 'crm_max_abs_mixed_second_moment_m2': None, 'crm_force_operator_setup_time_s': 0.0, 'rbf_force_operator_setup_time_s': 0.0064828510221559554, 'rbf_geometry_operator_setup_time_s': 0.0, 'crm_geometry_operator_setup_time_s': 0.027989185007754713, 'force_relax': 1.0, 'unsteady_force_model': 'none', 'lift_direction': [-0.13917310096006544, 0.0, 0.9902680687415704], 'drag_direction': [0.9902680687415704, 0.0, 0.13917310096006544], 'time_convention': 'row k: fluid force at fluid_time_s=(k-1)dt on the geometry of solid step k-1; solid step k integrates [t_(k-1), t_k], solid_interval_end_s=k dt'}
 
 --- Step 2 ---
 
@@ -195,7 +195,7 @@ Solid step 18/40: geometry sent.
 Solid step 19/40: waiting for force...
 Solid step 19/40: geometry sent.
 Solid step 20/40: waiting for force...
-Transfer audit step 20: force/moment rel_err=1.245e-16/2.664e-17
+Transfer audit step 20: force/moment rel_err=1.508e-17/1.520e-16
 Solid step 20/40: geometry sent.
 Solid step 21/40: waiting for force...
 Solid step 21/40: geometry sent.
@@ -236,7 +236,7 @@ Solid step 38/40: geometry sent.
 Solid step 39/40: waiting for force...
 Solid step 39/40: geometry sent.
 Solid step 40/40: waiting for force...
-Transfer audit step 40: force/moment rel_err=3.455e-16/1.447e-16
+Transfer audit step 40: force/moment rel_err=1.151e-16/3.590e-17
 Solid solver finished.
 Solid field outputs: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/rbf_crm/results/solid/elastodynamics-results.xdmf
 Solid VTK outputs: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/rbf_crm/results/solid/plate_state.pvd, /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/rbf_crm/results/solid/membrane_stress.pvd, /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/rbf_crm/results/solid/solid_mesh.pvd

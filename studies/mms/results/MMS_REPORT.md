@@ -31,12 +31,12 @@ Methodology, expected orders and deviations from production are documented in `v
 
 | quantity | expected | pairwise observed orders | least-squares | verdict |
 |---|---|---|---|---|
-| e_u | 3 | 3.48, 3.6, 3.49 | 3.53 | PASS |
-| e_w | 3 | 3.38, 3.78, 3.93 | 3.71 | PASS |
-| e_theta_x | 3 | 3.76, 3.93, 4 | 3.9 | PASS |
-| e_theta_y | 3 | 3.45, 3.81, 3.94 | 3.74 | PASS |
-| e_w_h1 | 2 | 2.08, 1.99, 1.99 | 2.02 | PASS |
-| e_theta_h1 | 2 | 2.53, 2.86, 2.97 | 2.79 | PASS |
+| e_u | 3 | 3.36, 3.66, 3.68 | 3.58 | PASS |
+| e_w | 3 | 3.42, 3.8, 3.93 | 3.72 | PASS |
+| e_theta_x | 3 | 3.73, 3.89, 3.95 | 3.86 | PASS |
+| e_theta_y | 3 | 3.43, 3.8, 3.94 | 3.73 | PASS |
+| e_w_h1 | 2 | 2.17, 2, 1.99 | 2.05 | PASS |
+| e_theta_h1 | 2 | 2.49, 2.84, 2.91 | 2.76 | PASS |
 
 **Temporal (production: alpha_m=0.4211, alpha_f=0.4737)**
 
@@ -64,6 +64,14 @@ Methodology, expected orders and deviations from production are documented in `v
 | e_response_theta | 2 | 2.55, 2.05, -0.971 | 1.29 | FAIL |
 | e_response_u | 2 | 1.67, 1.21, 0.621 | 1.17 | FAIL |
 
+**Force transfer mc_crm_mixed (continuum target: line_at_force_point)**
+
+| quantity | expected | pairwise observed orders | least-squares | verdict |
+|---|---|---|---|---|
+| e_response_w | 2 | 2.59, 2.45, -1.32 | 1.36 | FAIL |
+| e_response_theta | 2 | 2.55, 2.05, -0.972 | 1.29 | FAIL |
+| e_response_u | 2 | 1.67, 1.21, 0.62 | 1.17 | FAIL |
+
 **Force transfer rbf (continuum target: line_at_force_point)**
 
 | quantity | expected | pairwise observed orders | least-squares | verdict |
@@ -71,6 +79,22 @@ Methodology, expected orders and deviations from production are documented in `v
 | e_response_w | 2 | 2.03, 2.01, 2 | 2.01 | PASS |
 | e_response_theta | 2 | 2.03, 2.01, 2 | 2.01 | PASS |
 | e_response_u | 2 | 2.05, 2.01, 2 | 2.02 | PASS |
+
+**Force transfer line_mccrm (continuum target: line_at_force_point)**
+
+| quantity | expected | pairwise observed orders | least-squares | verdict |
+|---|---|---|---|---|
+| e_response_w | 2 | 2.02, 2, 2 | 2.01 | PASS |
+| e_response_theta | 2 | 2.01, 2, 2 | 2.01 | PASS |
+| e_response_u | 2 | 2.03, 2.01, 2 | 2.01 | PASS |
+
+**Force transfer line_mccrm_p1 (continuum target: line_at_force_point)**
+
+| quantity | expected | pairwise observed orders | least-squares | verdict |
+|---|---|---|---|---|
+| e_response_w | 2 | 2.02, 2, 2 | 2.01 | PASS |
+| e_response_theta | 2 | 2.01, 2, 2 | 2 | PASS |
+| e_response_u | 2 | 2.02, 2.01, 2 | 2.01 | PASS |
 
 **Displacement transfer crm (production map matches interface DOFs by coordinate; the *_legacy_dofmap rows are a diagnostic of the pre-F9 node-id map, which mismatched [3, 3, 3, 3] interface nodes per level)**
 
@@ -88,14 +112,21 @@ Methodology, expected orders and deviations from production are documented in `v
 | e_le | 2 | 2.99, 2.99, 3 | 2.99 | PASS |
 | e_te | 2 | 2.99, 2.99, 3 | 2.99 | PASS |
 
-## Fluid rVPM field (standalone, free space, Eulerian grid)
-
-**Spatial (sigma = lambda h)**
+**Displacement transfer trace (fixed rbf_radius; the nodal DOF map is not used)**
 
 | quantity | expected | pairwise observed orders | least-squares | verdict |
 |---|---|---|---|---|
-| e_u | 2 | 1.19, 1.5, 1.72, 1.85 | 1.57 | PASS |
-| e_omega | 2 | 1.03, 1.39, 1.65, 1.8 | 1.48 | PASS |
+| e_le | 2 | 2.99, 2.99, 3 | 2.99 | PASS |
+| e_te | 2 | 2.99, 2.99, 3 | 2.99 | PASS |
+
+## Fluid rVPM field (standalone, free space, Eulerian grid)
+
+**Spatial (sigma ~ h^0.75; order measured against h)**
+
+| quantity | expected | pairwise observed orders | least-squares | verdict |
+|---|---|---|---|---|
+| e_u | 1.5 | 0.858, 1.05, 1.2, 1.31 | 1.11 | PASS |
+| e_omega | 1.5 | 0.735, 0.954, 1.13, 1.25 | 1.02 | PASS |
 
 **Temporal (successive-dt differences, RK3)**
 
@@ -106,42 +137,42 @@ Methodology, expected orders and deviations from production are documented in `v
 
 ## Coupled fluid-structure solver
 
-Errors are evaluated at the common time t_c = t_f - dt_0 (a fluid callback at every level); `max_t` rows use max_t ||e(t)|| / max_t ||exact(t)||. Expected order 1: explicit staggering and the backward-difference surface velocity Vkin = -(X^(n+1) - X^n)/dt are first order in dt (the load is extrapolated to the generalized-alpha stage, the geometry is interpolated to the VLM nodes, and VLM Gamma relaxation is off). `t0_*` rows (t = 0, no time step, zero surface velocity) isolate the lifting-line spatial operator, expected order 2.
+Errors are evaluated at the common time t_c = t_f - dt_0 (a fluid callback at every level); `max_t` rows use max_t ||e(t)|| / max_t ||exact(t)||. Expected order 1: explicit staggering and the backward-difference kinematic surface velocity u_kin = -(X^(n+1) - X^n)/dt are first order in dt (the load is extrapolated to the generalized-alpha stage, the geometry is interpolated to the VLM nodes, and VLM Gamma relaxation is off). `t0_*` rows (t = 0, no time step, zero surface velocity) isolate the lifting-line spatial operator, expected order 2. On the dynamic levels, circulation, force, and edge geometry can converge faster than order 1 while spatial and particle errors dominate; the plate response to the lagged load is where the first-order staggering error is most visible.
 
-Variants: `two_way` is the full problem; `prescribed_structure` imposes q*(t) exactly and isolates fluid + transfer errors; `bc_without_surface_velocity` is a NEGATIVE CONTROL: its manufactured BC omits the surface velocity (the pre-F2 production behaviour, Vkin = 0) while the fluid now includes Vkin, so its circulation and force errors are expected to plateau. A PLATEAU/FAIL verdict for that variant confirms that the fluid sees the plate velocity.
+Variants: `two_way` is the full problem; `prescribed_structure` imposes q*(t) exactly and isolates fluid + transfer errors; `bc_without_surface_velocity` is a NEGATIVE CONTROL: its manufactured BC omits the kinematic surface velocity u_kin (the pre-F2 production behaviour) while the fluid now includes u_kin, so its circulation and force errors are expected to plateau near 1%. A PLATEAU/FAIL verdict for that variant confirms that the fluid sees the plate velocity.
 
-Levels: r=1 (ok, 42s), r=2 (ok, 48s), r=4 (ok, 186s), r=8 (process failed: ['coupler', 'solid'] (exit [1, 1]), 746s)
+Levels: r=1 (ok, 56s), r=2 (ok, 62s), r=4 (ok, 210s), r=8 (ok, 1906s)
 
 **two_way: errors at t_c = t_f - dt_0 and max over time, vs 1/r**
 
 | quantity | expected | pairwise observed orders | least-squares | verdict |
 |---|---|---|---|---|
-| t0_e_gamma | 2 | 2.31, 2.33 | 2.32 | PASS |
-| t0_e_force | 2 | 2.19, 2.18 | 2.19 | PASS |
-| solid_e_w | 1 | 1.19, 1.65 | 1.42 | PASS |
-| solid_e_theta_x | 1 | 0.547, 2.21 | 1.38 | PASS |
-| solid_e_theta_y | 1 | 2.41, 2.03 | 2.22 | PASS |
-| solid_e_u | 1 | 2.16, 2.73 | 2.45 | PASS |
-| e_gamma | 1 | 2.31, 2.31 | 2.31 | PASS |
-| e_force | 1 | 2.19, 2.18 | 2.18 | PASS |
-| e_cp_geometry | 1 | 2.36, 1.61 | 1.98 | PASS |
-| e_edge_geometry | 1 | 2.14, 2.01 | 2.07 | PASS |
-| e_vvpm_cp | 1 | 0.745, 0.943 | 0.844 | PASS |
-| e_grid_u_total | 1 | 0.758, 0.762 | 0.76 | PASS |
-| e_grid_u_ring | 1 | 0.601, 0.76 | 0.681 | PASS |
-| e_grid_omega | 1 | 0.51, 0.685 | 0.597 | APPROACHING |
-| max_t e_gamma | 1 | 2.3, 2.31 | 2.31 | PASS |
-| max_t e_gamma_after_startup | 1 | 2.3, 2.31 | 2.31 | PASS |
-| max_t e_force | 1 | 2.19, 2.18 | 2.18 | PASS |
-| max_t e_force_after_startup | 1 | 2.19, 2.18 | 2.18 | PASS |
-| max_t e_cp_geometry | 1 | 2.2, 1.73 | 1.96 | PASS |
-| max_t e_cp_geometry_after_startup | 1 | 2.2, 1.73 | 1.96 | PASS |
-| max_t e_edge_geometry | 1 | 2.09, 2.04 | 2.06 | PASS |
-| max_t e_edge_geometry_after_startup | 1 | 2.09, 2.04 | 2.06 | PASS |
-| max_t solid_e_w | 1 | 1.9, 1.7 | 1.8 | PASS |
-| max_t solid_e_theta_x | 1 | 1.71, 2.04 | 1.88 | PASS |
-| max_t solid_e_theta_y | 1 | 1.84, 1.88 | 1.86 | PASS |
-| max_t solid_e_u | 1 | 2.07, 1.98 | 2.02 | PASS |
+| t0_e_gamma | 2 | 2.31, 2.33, 2.05 | 2.24 | PASS |
+| t0_e_force | 2 | 2.19, 2.18, 2.03 | 2.14 | PASS |
+| solid_e_w | 1 | 1.19, 1.65, 0.496 | 1.17 | FAIL |
+| solid_e_theta_x | 1 | 0.547, 2.21, 2.42 | 1.77 | PASS |
+| solid_e_theta_y | 1 | 2.41, 2.03, 0.529 | 1.69 | FAIL |
+| solid_e_u | 1 | 2.16, 2.73, 1.64 | 2.23 | PASS |
+| e_gamma | 1 | 2.31, 2.31, 2.02 | 2.22 | PASS |
+| e_force | 1 | 2.19, 2.18, 2.01 | 2.13 | PASS |
+| e_cp_geometry | 1 | 2.36, 1.61, 1.16 | 1.7 | PASS |
+| e_edge_geometry | 1 | 2.14, 2.01, 1.82 | 1.99 | PASS |
+| e_vvpm_cp | 1 | 0.745, 0.943, 0.969 | 0.891 | PASS |
+| e_grid_u_total | 1 | 0.758, 0.762, 0.867 | 0.792 | PASS |
+| e_grid_u_ring | 1 | 0.601, 0.76, 0.867 | 0.745 | PASS |
+| e_grid_omega | 1 | 0.51, 0.685, 0.81 | 0.67 | PASS |
+| max_t e_gamma | 1 | 2.3, 2.31, 2.01 | 2.22 | PASS |
+| max_t e_gamma_after_startup | 1 | 2.3, 2.31, 2.01 | 2.22 | PASS |
+| max_t e_force | 1 | 2.19, 2.18, 2.02 | 2.13 | PASS |
+| max_t e_force_after_startup | 1 | 2.19, 2.18, 2.02 | 2.13 | PASS |
+| max_t e_cp_geometry | 1 | 2.2, 1.73, 1.32 | 1.75 | PASS |
+| max_t e_cp_geometry_after_startup | 1 | 2.2, 1.73, 1.32 | 1.75 | PASS |
+| max_t e_edge_geometry | 1 | 2.09, 2.04, 1.94 | 2.02 | PASS |
+| max_t e_edge_geometry_after_startup | 1 | 2.09, 2.04, 1.94 | 2.02 | PASS |
+| max_t solid_e_w | 1 | 1.9, 1.7, 1.41 | 1.67 | PASS |
+| max_t solid_e_theta_x | 1 | 1.71, 2.04, 1.97 | 1.92 | PASS |
+| max_t solid_e_theta_y | 1 | 1.84, 1.88, 1.38 | 1.72 | PASS |
+| max_t solid_e_u | 1 | 2.07, 1.98, 2.08 | 2.04 | PASS |
 
 Levels: r=1 (ok, 40s), r=2 (ok, 54s), r=4 (ok, 198s)
 

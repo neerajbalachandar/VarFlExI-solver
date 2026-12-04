@@ -22,11 +22,12 @@ eta_k: 0.0001
 kappa_shear: 0.833
 geometric_nonlinearity: true
 include_quadratic_inplane_strain: true
+rotation_model: small
 alpha_inf: 0.9
 alpha_m: 0.4210526315789474
 alpha_f: 0.4736842105263158
 load_time_level: extrapolated
-newton_atol: 1e-10
+newton_atol: 1e-08
 newton_rtol: 1e-11
 newton_maxiter: 40
 nonlinear_solver: newton_linesearch

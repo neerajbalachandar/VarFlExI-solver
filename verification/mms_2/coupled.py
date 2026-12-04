@@ -125,7 +125,8 @@ def prepare_case(cfg: dict, r: int, variant: str, out_root: Path) -> dict:
     })
     solid.update({
         "nx": lev["nx"], "ny": lev["ny"], "alpha_m": am, "alpha_f": af, "force_ramp_iters": 1,
-        "newton_atol": 1.0e-10, "newton_rtol": 1.0e-11, "newton_maxiter": 40,
+        "newton_atol": float(c.get("newton_atol", 1.0e-10)),
+        "newton_rtol": 1.0e-11, "newton_maxiter": 40,
         "results_root": str(case) + "/", "output_dir": str(case / "solid") + "/", "output_run_name": run_name,
     })
     crm_moment = bool(c.get("crm_moment_conservative", False))

@@ -119,7 +119,9 @@ def spatial_study(cfg, out: Path, alpha_m, alpha_f):
     from dolfin import TestFunction, TrialFunction, assemble, derivative, split
     from solid_source import PlateMMS
     st = cfg["structural"]["spatial"]
-    T = MMSTarget.from_config(cfg)
+    cfg_spatial = copy.deepcopy(cfg)
+    cfg_spatial["target"]["structure"]["shape"] = st.get("target_shape", "twist")
+    T = MMSTarget.from_config(cfg_spatial)
     rows = []
     for nx, ny in st["meshes"]:
         t0 = time.time()
@@ -146,7 +148,10 @@ def spatial_study(cfg, out: Path, alpha_m, alpha_f):
     cols_h1 = {k: [r[k] for r in rows] for k in ("e_w_h1", "e_theta_h1")}
     ver = {k: verdict(h, v, st["expected_order_l2"]) for k, v in cols.items()}
     ver.update({k: verdict(h, v, st["expected_order_h1"]) for k, v in cols_h1.items()})
-    write_table(out / "structural_spatial.csv", "h_span", h, {**cols, **cols_h1, "abs_v": [r["abs_v"] for r in rows]},
+    projection_cols = {key: [r[key] for r in rows] for key in
+                       ("projection_e_u", "projection_e_theta_y", "projection_e_w_h1")}
+    write_table(out / "structural_spatial.csv", "h_span", h,
+                {**cols, **cols_h1, **projection_cols, "abs_v": [r["abs_v"] for r in rows]},
                 extra={"nx": [r["nx"] for r in rows], "ny": [r["ny"] for r in rows]})
     plot_convergence(out / "structural_spatial", h, {**cols, **cols_h1},
                      {"L2": st["expected_order_l2"], "H1": st["expected_order_h1"]},

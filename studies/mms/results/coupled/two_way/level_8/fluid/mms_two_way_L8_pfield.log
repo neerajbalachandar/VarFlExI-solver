@@ -23,8 +23,18 @@
 -------------------------------------------------------------------------
 *************************************************************************
 START /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_8/fluid/mms_two_way_L8_pfield
-	2026-12-04T13:13:01.399
+	2026-12-04T23:54:40.258
 *************************************************************************
 	Time step 0 out of 80	Particles: 0
 	Time step 10 out of 80	Particles: 11752
 	Time step 20 out of 80	Particles: 11752
+	Time step 30 out of 80	Particles: 11752
+	Time step 40 out of 80	Particles: 11752
+	Time step 50 out of 80	Particles: 11752
+	Time step 60 out of 80	Particles: 11752
+	Time step 70 out of 80	Particles: 11752
+*************************************************************************
+END /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_8/fluid/mms_two_way_L8_pfield
+	2026-12-05T00:25:58.366
+*************************************************************************
+ELAPSED TIME: 0 hours 31 minutes 18 seconds

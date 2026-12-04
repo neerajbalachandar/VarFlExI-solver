@@ -13,6 +13,7 @@ mesh_pvd_filename: solid_mesh.pvd
 q_pvd_filename: plate_state.pvd
 sig_pvd_filename: membrane_stress.pvd
 diag_csv_filename: solid_v18_diagnostics.csv
+field_output_every: 100
 E: 30000000000.0
 nu: 0.35
 rho_s: 1600.0

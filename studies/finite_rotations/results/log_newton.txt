@@ -1,0 +1,21 @@
+/home/dysco/anaconda3/envs/fenics-env/lib/python3.10/site-packages/ufl/__init__.py:250: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+      eps  first_order_remainder  second_order_remainder  slope_second
+0  0.1000            1031.269679               52.072677           NaN
+1  0.0300             307.505487                4.636258      2.008960
+2  0.0100             102.434305                0.514197      2.001667
+3  0.0030              30.726695                0.046254      2.000421
+4  0.0010              10.242000                0.005139      2.000120
+5  0.0003               3.072579                0.000462      2.000037
+6  0.0001               1.024191                0.000051      2.000012
+   iteration   residual_l2
+0          0  9.335653e+01
+1          1  4.106820e+02
+2          2  4.676927e+01
+3          3  1.127462e+01
+4          4  9.709531e-01
+5          5  1.865910e-02
+6          6  1.242869e-05
+7          7  1.110643e-11
+8          8  1.093770e-11
+== newton done in 3s

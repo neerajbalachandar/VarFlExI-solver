@@ -1,11 +1,14 @@
 study,quantity,finest_order,ls_order
 scalar,rel_err,2.0,1.992
-plate spatial,e_u,3.487,3.527
-plate spatial,e_w,3.928,3.706
-plate spatial,e_theta_x,4.002,3.904
-plate spatial,e_theta_y,3.941,3.74
-plate spatial,e_w_h1,1.99,2.018
-plate spatial,e_theta_h1,2.968,2.792
+plate spatial,e_u,3.681,3.579
+plate spatial,e_w,3.935,3.725
+plate spatial,e_theta_x,3.95,3.86
+plate spatial,e_theta_y,3.935,3.73
+plate spatial,e_w_h1,1.991,2.05
+plate spatial,e_theta_h1,2.915,2.756
+plate target projection,projection_e_u,2.98,2.953
+plate target projection,projection_e_theta_y,2.982,2.953
+plate target projection,projection_e_w_h1,1.994,1.984
 plate temporal,e_u,1.222,2.099
 plate temporal,e_w,1.982,1.934
 plate temporal,e_theta_y,2.003,1.999
@@ -22,21 +25,21 @@ displacement crm,e_le,1.981,1.958
 displacement crm,e_te,1.994,1.988
 displacement rbf,e_le,2.996,2.992
 displacement rbf,e_te,2.996,2.992
-vpm spatial,e_u,1.849,1.574
-vpm spatial,e_omega,1.803,1.479
+vpm spatial,e_u,1.306,1.107
+vpm spatial,e_omega,1.255,1.023
 vpm temporal,self_diff_u,2.999,2.998
 vpm temporal,self_diff_omega,2.999,2.998
-coupled two_way,t0_e_gamma,2.327,2.316
-coupled two_way,e_gamma,2.313,2.309
-coupled two_way,e_force,2.176,2.183
-coupled two_way,e_cp_geometry,1.612,1.985
-coupled two_way,e_edge_geometry,2.009,2.073
-coupled two_way,solid_e_w,1.651,1.42
-coupled two_way,solid_e_theta_y,2.033,2.221
-coupled two_way,solid_e_u,2.735,2.446
-coupled two_way,e_vvpm_cp,0.943,0.844
-coupled two_way,e_grid_u_ring,0.76,0.681
-coupled two_way,e_grid_omega,0.685,0.597
+coupled two_way,t0_e_gamma,2.052,2.238
+coupled two_way,e_gamma,2.022,2.223
+coupled two_way,e_force,2.015,2.132
+coupled two_way,e_cp_geometry,1.155,1.698
+coupled two_way,e_edge_geometry,1.817,1.99
+coupled two_way,solid_e_w,0.496,1.166
+coupled two_way,solid_e_theta_y,0.529,1.694
+coupled two_way,solid_e_u,1.645,2.234
+coupled two_way,e_vvpm_cp,0.969,0.891
+coupled two_way,e_grid_u_ring,0.867,0.745
+coupled two_way,e_grid_omega,0.81,0.67
 coupled prescribed_structure,t0_e_gamma,2.327,2.316
 coupled prescribed_structure,e_gamma,2.313,2.307
 coupled prescribed_structure,e_force,2.176,2.182

@@ -1,0 +1,40 @@
+# Coupled smoke cases for the finite-rotation plate (studies/TODO.md Sec. 2.3, last item).
+# Every case = ../common/baseline (paper Table 3) + the updates below, with the
+# recommended transfer pair (MC-CRM_l loads, P2-trace geometry).
+#   coupled_smoke     Table 3 stiffness, small deflection: small vs finite must agree
+#                     (the finite model reduces to the small one at first order).
+#   coupled_flexible  E reduced 1000x (3e7 Pa): tip deflection of order the chord and
+#                     rotations of order 0.1-0.5 rad, so the coupled run exercises finite
+#                     rotation; small vs finite differ, the interface work defect is measured.
+# Ports 9701-9704.
+study: finite_rotations
+baseline: ../common/baseline
+default_sets: [coupled_smoke]
+
+sets:
+  coupled_smoke:
+    description: "n_span 16, 8x32 plate, 40 steps of 4 ms; rotation_model small vs finite"
+    cases:
+      - name: small
+        fluid: {n_span: 16, nsteps_save: 1000}
+        solid: {nx: 8, ny: 32, rotation_model: small}
+        coupling: {comm_nspan: 16, total_time: 0.16, n_steps: 40, port: 9701,
+                   force_transfer_mode: line_mccrm, displacement_transfer_mode: trace}
+      - name: finite
+        fluid: {n_span: 16, nsteps_save: 1000}
+        solid: {nx: 8, ny: 32, rotation_model: finite}
+        coupling: {comm_nspan: 16, total_time: 0.16, n_steps: 40, port: 9702,
+                   force_transfer_mode: line_mccrm, displacement_transfer_mode: trace}
+  coupled_flexible:
+    description: "E = 3e7 Pa (1000x softer), n_span 16, 8x32 plate, 100 steps of 4 ms; small vs finite"
+    cases:
+      - name: small
+        fluid: {n_span: 16, nsteps_save: 1000}
+        solid: {nx: 8, ny: 32, rotation_model: small, E: 3.0e+7}
+        coupling: {comm_nspan: 16, total_time: 0.4, n_steps: 100, port: 9703,
+                   force_transfer_mode: line_mccrm, displacement_transfer_mode: trace}
+      - name: finite
+        fluid: {n_span: 16, nsteps_save: 1000}
+        solid: {nx: 8, ny: 32, rotation_model: finite, E: 3.0e+7}
+        coupling: {comm_nspan: 16, total_time: 0.4, n_steps: 100, port: 9704,
+                   force_transfer_mode: line_mccrm, displacement_transfer_mode: trace}

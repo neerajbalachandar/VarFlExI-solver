@@ -1,0 +1,47 @@
+{
+  "force_transfer_mode": "line_mccrm",
+  "displacement_transfer_mode": "rbf",
+  "crm_moment_conservative": false,
+  "crm_minimum_active_force_weight": null,
+  "crm_max_moment_constraint_residual": null,
+  "rbf_radius": 0.07500000000000007,
+  "rbf_neighbors": 24,
+  "eta_force": 0.25,
+  "load_time_level": "extrapolated",
+  "operator_adjointness_relative_error": 1.1803006798124773e-15,
+  "n_structural_dof": 5525,
+  "crm_mixed_moment_constraint": false,
+  "crm_mixed_moment_fallback_panels": null,
+  "line_transfer_stats": {
+    "trace_degree": 2,
+    "n_trace": 1105,
+    "n_pieces": 32,
+    "max_partition_of_unity_error": 1.1102230246251565e-16,
+    "max_first_moment_residual_m": 8.673617379884035e-18,
+    "max_abs_mixed_second_moment_m2": 2.150334308762918e-20,
+    "max_mixed_moment_over_ch": 3.5838905146048636e-18,
+    "max_second_moment_x_over_c2": 1.6718548083361533e-18,
+    "negative_weight_fraction": 0.18181818181818182,
+    "min_weight": -7.131640956793541e-17,
+    "max_abs_weight_sum": 1.0000000000000002,
+    "max_density_slope": 1.3322676295501878e-14
+  },
+  "crm_max_abs_mixed_second_moment_m2": null,
+  "crm_force_operator_setup_time_s": 0.009643641009461135,
+  "rbf_force_operator_setup_time_s": 0.0,
+  "rbf_geometry_operator_setup_time_s": 0.007581427984405309,
+  "crm_geometry_operator_setup_time_s": 0.0,
+  "force_relax": 1.0,
+  "unsteady_force_model": "none",
+  "lift_direction": [
+    -0.13917310096006544,
+    0.0,
+    0.9902680687415704
+  ],
+  "drag_direction": [
+    0.9902680687415704,
+    0.0,
+    0.13917310096006544
+  ],
+  "time_convention": "row k: fluid force at fluid_time_s=(k-1)dt on the geometry of solid step k-1; solid step k integrates [t_(k-1), t_k], solid_interval_end_s=k dt"
+}

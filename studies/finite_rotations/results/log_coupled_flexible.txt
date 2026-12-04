@@ -1,0 +1,1026 @@
+[coupled_flexible] prepared small: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small
+Run configuration snapshot: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/config and /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/run_configuration.json
+/home/dysco/anaconda3/envs/fenics-env/lib/python3.10/site-packages/ufl/__init__.py:250: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Fluid config: AoA=8.0 deg, U=8.0 m/s, rho=1.0, nu=1.0e-6, span=0.8, n_span=16, nsteps=100, dt=0.004, p_per_step=1, polar=disabled, vpm_sfs=none, shed_boundarylayer=false
+Run provenance: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/fluid/_run_metadata/baseline_1796409075382184/run_metadata.json
+Shedding config: spanwise-only wing, n_span=16, wake_sphere_factor=50.0, wake_remove_every=1, wake_strength_factors=(1.0e-5,2.0), wake_sigma_factors=(0.1,5.0), estimated_particles=3333, max_particles=400000
+Connecting to coupling server at 127.0.0.1:9703...
+Fluid connected.
+-------------------------------------------------------------------------
+
+	SOLVER SETTINGS
+		  maxparticles----> 400000
+		   formulation----> formulation_rVPM
+		       viscous----> (Symbol("*userfunction"), "FLOWVPM.Inviscid{Float64}(0.0)")
+		        kernel----> gaussianerf
+		            UJ----> UJ_fmm
+		          Uinf----> (Symbol("*userfunction"), "#152")
+		           SFS----> SFS_none
+		   integration----> rungekutta3
+		    transposed----> true
+		    relaxation----> correctedpedrizzetti
+		           fmm----> FLOWVPM.FMM(4, 50, 0.4, true, 0.001, 0.001, true, true, false, 1.0, 3)
+		        useGPU----> 0
+
+	SIMULATION SETTINGS
+		dt:			0.004
+		Runtime function:	Yes
+		Static particles:	Yes
+		nsteps_save:		1000
+
+-------------------------------------------------------------------------
+*************************************************************************
+START /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/fluid/baseline_pfield
+	2026-12-05T00:01:31.260
+*************************************************************************
+	Time step 0 out of 100	Particles: 0
+Fluid step 1/100: Particles=0, sample force=[-0.008142997075411064, 0.0, 0.08452514857342648]
+cwd = /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics
+sys.path =
+  /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/solid
+  /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics
+  /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/common
+  /home/dysco/anaconda3/envs/fenics-env/lib/python310.zip
+  /home/dysco/anaconda3/envs/fenics-env/lib/python3.10
+  /home/dysco/anaconda3/envs/fenics-env/lib/python3.10/lib-dynload
+  /home/dysco/.local/lib/python3.10/site-packages
+  /home/dysco/Neeraj/ENSTA challenge/final/submission/src/spg/src
+  /home/dysco/anaconda3/envs/fenics-env/lib/python3.10/site-packages
+Plate rotation model: small (rotary inertia: linear)
+Solid force transfer mode: line_mccrm
+Solid displacement transfer mode: trace
+CRM moment constraint: not applicable
+Line force transfer (line_mccrm): {'trace_degree': 2, 'n_trace': 1105, 'n_pieces': 32, 'max_partition_of_unity_error': 1.1102230246251565e-16, 'max_first_moment_residual_m': 8.673617379884035e-18, 'max_abs_mixed_second_moment_m2': 2.150334308762918e-20, 'max_mixed_moment_over_ch': 3.5838905146048636e-18, 'max_second_moment_x_over_c2': 1.6718548083361533e-18, 'negative_weight_fraction': 0.18181818181818182, 'min_weight': -7.131640956793541e-17, 'max_abs_weight_sum': 1.0000000000000002, 'max_density_slope': 1.3322676295501878e-14}
+Connecting solid to coupling server...
+Solid connected.
+Initial zero geometry sent.
+Solid step 1/100: waiting for force...
+Solid: received structured force payload (16x1)
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Transfer audit step 1: force/moment rel_err=2.489e-17/3.103e-17
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+	Time step 10 out of 100	Particles: 310
+Fluid step 20/100: Particles=640, sample force=[-0.006813102844970184, -0.00048811993895328965, 0.07684140563935313]
+	Time step 20 out of 100	Particles: 640
+	Time step 30 out of 100	Particles: 969
+Fluid step 40/100: Particles=1294, sample force=[-0.007026175758643329, -0.0008700546070387482, 0.07782104474049131]
+	Time step 40 out of 100	Particles: 1294
+	Time step 50 out of 100	Particles: 1619
+Fluid step 60/100: Particles=1948, sample force=[-0.007331003263394558, -0.0010875273163913181, 0.08015286151653284]
+	Time step 60 out of 100	Particles: 1948
+	Time step 70 out of 100	Particles: 2270
+Fluid step 80/100: Particles=2600, sample force=[-0.007219735165630328, -0.0012265065758043881, 0.07914308253290304]
+	Time step 80 out of 100	Particles: 2600
+	Time step 90 out of 100	Particles: 2916
+Fluid step 100/100: Particles=3240, sample force=[-0.007247180441950585, -0.0019540731047147136, 0.0795078716186787]
+*************************************************************************
+END /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/fluid/baseline_pfield
+	2026-12-05T00:02:34.500
+*************************************************************************
+ELAPSED TIME: 0 hours 1 minutes 3 seconds
+Solid step 1/100: geometry sent.
+Solid step 2/100: waiting for force...
+Solid step 2/100: geometry sent.
+Solid step 3/100: waiting for force...
+Solid step 3/100: geometry sent.
+Solid step 4/100: waiting for force...
+Solid step 4/100: geometry sent.
+Solid step 5/100: waiting for force...
+Solid step 5/100: geometry sent.
+Solid step 6/100: waiting for force...
+Solid step 6/100: geometry sent.
+Solid step 7/100: waiting for force...
+Solid step 7/100: geometry sent.
+Solid step 8/100: waiting for force...
+Solid step 8/100: geometry sent.
+Solid step 9/100: waiting for force...
+Solid step 9/100: geometry sent.
+Solid step 10/100: waiting for force...
+Solid step 10/100: geometry sent.
+Solid step 11/100: waiting for force...
+Solid step 11/100: geometry sent.
+Solid step 12/100: waiting for force...
+Solid step 12/100: geometry sent.
+Solid step 13/100: waiting for force...
+Solid step 13/100: geometry sent.
+Solid step 14/100: waiting for force...
+Solid step 14/100: geometry sent.
+Solid step 15/100: waiting for force...
+Solid step 15/100: geometry sent.
+Solid step 16/100: waiting for force...
+Solid step 16/100: geometry sent.
+Solid step 17/100: waiting for force...
+Solid step 17/100: geometry sent.
+Solid step 18/100: waiting for force...
+Solid step 18/100: geometry sent.
+Solid step 19/100: waiting for force...
+Solid step 19/100: geometry sent.
+Solid step 20/100: waiting for force...
+Transfer audit step 20: force/moment rel_err=2.215e-16/2.664e-16
+Solid step 20/100: geometry sent.
+Solid step 21/100: waiting for force...
+Solid step 21/100: geometry sent.
+Solid step 22/100: waiting for force...
+Solid step 22/100: geometry sent.
+Solid step 23/100: waiting for force...
+Solid step 23/100: geometry sent.
+Solid step 24/100: waiting for force...
+Solid step 24/100: geometry sent.
+Solid step 25/100: waiting for force...
+Solid step 25/100: geometry sent.
+Solid step 26/100: waiting for force...
+Solid step 26/100: geometry sent.
+Solid step 27/100: waiting for force...
+Solid step 27/100: geometry sent.
+Solid step 28/100: waiting for force...
+Solid step 28/100: geometry sent.
+Solid step 29/100: waiting for force...
+Solid step 29/100: geometry sent.
+Solid step 30/100: waiting for force...
+Solid step 30/100: geometry sent.
+Solid step 31/100: waiting for force...
+Solid step 31/100: geometry sent.
+Solid step 32/100: waiting for force...
+Solid step 32/100: geometry sent.
+Solid step 33/100: waiting for force...
+Solid step 33/100: geometry sent.
+Solid step 34/100: waiting for force...
+Solid step 34/100: geometry sent.
+Solid step 35/100: waiting for force...
+Solid step 35/100: geometry sent.
+Solid step 36/100: waiting for force...
+Solid step 36/100: geometry sent.
+Solid step 37/100: waiting for force...
+Solid step 37/100: geometry sent.
+Solid step 38/100: waiting for force...
+Solid step 38/100: geometry sent.
+Solid step 39/100: waiting for force...
+Solid step 39/100: geometry sent.
+Solid step 40/100: waiting for force...
+Transfer audit step 40: force/moment rel_err=6.010e-17/1.549e-16
+Solid step 40/100: geometry sent.
+Solid step 41/100: waiting for force...
+Solid step 41/100: geometry sent.
+Solid step 42/100: waiting for force...
+Solid step 42/100: geometry sent.
+Solid step 43/100: waiting for force...
+Solid step 43/100: geometry sent.
+Solid step 44/100: waiting for force...
+Solid step 44/100: geometry sent.
+Solid step 45/100: waiting for force...
+Solid step 45/100: geometry sent.
+Solid step 46/100: waiting for force...
+Solid step 46/100: geometry sent.
+Solid step 47/100: waiting for force...
+Solid step 47/100: geometry sent.
+Solid step 48/100: waiting for force...
+Solid step 48/100: geometry sent.
+Solid step 49/100: waiting for force...
+Solid step 49/100: geometry sent.
+Solid step 50/100: waiting for force...
+Solid step 50/100: geometry sent.
+Solid step 51/100: waiting for force...
+Solid step 51/100: geometry sent.
+Solid step 52/100: waiting for force...
+Solid step 52/100: geometry sent.
+Solid step 53/100: waiting for force...
+Solid step 53/100: geometry sent.
+Solid step 54/100: waiting for force...
+Solid step 54/100: geometry sent.
+Solid step 55/100: waiting for force...
+Solid step 55/100: geometry sent.
+Solid step 56/100: waiting for force...
+Solid step 56/100: geometry sent.
+Solid step 57/100: waiting for force...
+Solid step 57/100: geometry sent.
+Solid step 58/100: waiting for force...
+Solid step 58/100: geometry sent.
+Solid step 59/100: waiting for force...
+Solid step 59/100: geometry sent.
+Solid step 60/100: waiting for force...
+Transfer audit step 60: force/moment rel_err=1.363e-17/1.384e-16
+Solid step 60/100: geometry sent.
+Solid step 61/100: waiting for force...
+Solid step 61/100: geometry sent.
+Solid step 62/100: waiting for force...
+Solid step 62/100: geometry sent.
+Solid step 63/100: waiting for force...
+Solid step 63/100: geometry sent.
+Solid step 64/100: waiting for force...
+Solid step 64/100: geometry sent.
+Solid step 65/100: waiting for force...
+Solid step 65/100: geometry sent.
+Solid step 66/100: waiting for force...
+Solid step 66/100: geometry sent.
+Solid step 67/100: waiting for force...
+Solid step 67/100: geometry sent.
+Solid step 68/100: waiting for force...
+Solid step 68/100: geometry sent.
+Solid step 69/100: waiting for force...
+Solid step 69/100: geometry sent.
+Solid step 70/100: waiting for force...
+Solid step 70/100: geometry sent.
+Solid step 71/100: waiting for force...
+Solid step 71/100: geometry sent.
+Solid step 72/100: waiting for force...
+Solid step 72/100: geometry sent.
+Solid step 73/100: waiting for force...
+Solid step 73/100: geometry sent.
+Solid step 74/100: waiting for force...
+Solid step 74/100: geometry sent.
+Solid step 75/100: waiting for force...
+Solid step 75/100: geometry sent.
+Solid step 76/100: waiting for force...
+Solid step 76/100: geometry sent.
+Solid step 77/100: waiting for force...
+Solid step 77/100: geometry sent.
+Solid step 78/100: waiting for force...
+Solid step 78/100: geometry sent.
+Solid step 79/100: waiting for force...
+Solid step 79/100: geometry sent.
+Solid step 80/100: waiting for force...
+Transfer audit step 80: force/moment rel_err=2.437e-16/6.250e-16
+Solid step 80/100: geometry sent.
+Solid step 81/100: waiting for force...
+Solid step 81/100: geometry sent.
+Solid step 82/100: waiting for force...
+Solid step 82/100: geometry sent.
+Solid step 83/100: waiting for force...
+Solid step 83/100: geometry sent.
+Solid step 84/100: waiting for force...
+Solid step 84/100: geometry sent.
+Solid step 85/100: waiting for force...
+Solid step 85/100: geometry sent.
+Solid step 86/100: waiting for force...
+Solid step 86/100: geometry sent.
+Solid step 87/100: waiting for force...
+Solid step 87/100: geometry sent.
+Solid step 88/100: waiting for force...
+Solid step 88/100: geometry sent.
+Solid step 89/100: waiting for force...
+Solid step 89/100: geometry sent.
+Solid step 90/100: waiting for force...
+Solid step 90/100: geometry sent.
+Solid step 91/100: waiting for force...
+Solid step 91/100: geometry sent.
+Solid step 92/100: waiting for force...
+Solid step 92/100: geometry sent.
+Solid step 93/100: waiting for force...
+Solid step 93/100: geometry sent.
+Solid step 94/100: waiting for force...
+Solid step 94/100: geometry sent.
+Solid step 95/100: waiting for force...
+Solid step 95/100: geometry sent.
+Solid step 96/100: waiting for force...
+Solid step 96/100: geometry sent.
+Solid step 97/100: waiting for force...
+Solid step 97/100: geometry sent.
+Solid step 98/100: waiting for force...
+Solid step 98/100: geometry sent.
+Solid step 99/100: waiting for force...
+Solid step 99/100: geometry sent.
+Solid step 100/100: waiting for force...
+Transfer audit step 100: force/moment rel_err=2.356e-16/4.491e-16
+Solid solver finished.
+Solid field outputs: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/solid/elastodynamics-results.xdmf
+Starting coupling server...
+Coupling config: NSTEPS=100, FORCE_RELAX=1.0, GEOM_RELAX=1.0
+Waiting for fluid and solid role handshakes...
+Solid connected from ('127.0.0.1', 39868).
+Fluid connected from ('127.0.0.1', 44360).
+Both participants connected.
+
+--- Step 1 ---
+Transfer configuration: {'force_transfer_mode': 'line_mccrm', 'displacement_transfer_mode': 'trace', 'crm_moment_conservative': False, 'crm_minimum_active_force_weight': None, 'crm_max_moment_constraint_residual': None, 'rbf_radius': 0.03, 'rbf_neighbors': 24, 'eta_force': 0.25, 'load_time_level': 'extrapolated', 'operator_adjointness_relative_error': 1.1803006798124773e-15, 'n_structural_dof': 5525, 'crm_mixed_moment_constraint': False, 'crm_mixed_moment_fallback_panels': None, 'line_transfer_stats': {'trace_degree': 2, 'n_trace': 1105, 'n_pieces': 32, 'max_partition_of_unity_error': 1.1102230246251565e-16, 'max_first_moment_residual_m': 8.673617379884035e-18, 'max_abs_mixed_second_moment_m2': 2.150334308762918e-20, 'max_mixed_moment_over_ch': 3.5838905146048636e-18, 'max_second_moment_x_over_c2': 1.6718548083361533e-18, 'negative_weight_fraction': 0.18181818181818182, 'min_weight': -7.131640956793541e-17, 'max_abs_weight_sum': 1.0000000000000002, 'max_density_slope': 1.3322676295501878e-14}, 'rotation_model': 'small', 'rotary_inertia': 'linear', 'crm_max_abs_mixed_second_moment_m2': None, 'crm_force_operator_setup_time_s': 0.010576331027550623, 'rbf_force_operator_setup_time_s': 0.0, 'rbf_geometry_operator_setup_time_s': 0.0, 'crm_geometry_operator_setup_time_s': 0.004795373999513686, 'force_relax': 1.0, 'unsteady_force_model': 'none', 'lift_direction': [-0.13917310096006544, 0.0, 0.9902680687415704], 'drag_direction': [0.9902680687415704, 0.0, 0.13917310096006544], 'time_convention': 'row k: fluid force at fluid_time_s=(k-1)dt on the geometry of solid step k-1; solid step k integrates [t_(k-1), t_k], solid_interval_end_s=k dt'}
+
+--- Step 2 ---
+
+--- Step 3 ---
+
+--- Step 4 ---
+
+--- Step 5 ---
+
+--- Step 6 ---
+
+--- Step 7 ---
+
+--- Step 8 ---
+
+--- Step 9 ---
+
+--- Step 10 ---
+
+--- Step 11 ---
+
+--- Step 12 ---
+
+--- Step 13 ---
+
+--- Step 14 ---
+
+--- Step 15 ---
+
+--- Step 16 ---
+
+--- Step 17 ---
+
+--- Step 18 ---
+
+--- Step 19 ---
+
+--- Step 20 ---
+
+--- Step 21 ---
+
+--- Step 22 ---
+
+--- Step 23 ---
+
+--- Step 24 ---
+
+--- Step 25 ---
+
+--- Step 26 ---
+
+--- Step 27 ---
+
+--- Step 28 ---
+
+--- Step 29 ---
+
+--- Step 30 ---
+
+--- Step 31 ---
+
+--- Step 32 ---
+
+--- Step 33 ---
+
+--- Step 34 ---
+
+--- Step 35 ---
+
+--- Step 36 ---
+
+--- Step 37 ---
+
+--- Step 38 ---
+
+--- Step 39 ---
+
+--- Step 40 ---
+
+--- Step 41 ---
+
+--- Step 42 ---
+
+--- Step 43 ---
+
+--- Step 44 ---
+
+--- Step 45 ---
+
+--- Step 46 ---
+
+--- Step 47 ---
+
+--- Step 48 ---
+
+--- Step 49 ---
+
+--- Step 50 ---
+
+--- Step 51 ---
+
+--- Step 52 ---
+
+--- Step 53 ---
+
+--- Step 54 ---
+
+--- Step 55 ---
+
+--- Step 56 ---
+
+--- Step 57 ---
+
+--- Step 58 ---
+
+--- Step 59 ---
+
+--- Step 60 ---
+
+--- Step 61 ---
+
+--- Step 62 ---
+
+--- Step 63 ---
+
+--- Step 64 ---
+
+--- Step 65 ---
+
+--- Step 66 ---
+
+--- Step 67 ---
+
+--- Step 68 ---
+
+--- Step 69 ---
+
+--- Step 70 ---
+
+--- Step 71 ---
+
+--- Step 72 ---
+
+--- Step 73 ---
+
+--- Step 74 ---
+
+--- Step 75 ---
+
+--- Step 76 ---
+
+--- Step 77 ---
+
+--- Step 78 ---
+
+--- Step 79 ---
+
+--- Step 80 ---
+
+--- Step 81 ---
+
+--- Step 82 ---
+
+--- Step 83 ---
+
+--- Step 84 ---
+
+--- Step 85 ---
+
+--- Step 86 ---
+
+--- Step 87 ---
+
+--- Step 88 ---
+
+--- Step 89 ---
+
+--- Step 90 ---
+
+--- Step 91 ---
+
+--- Step 92 ---
+
+--- Step 93 ---
+
+--- Step 94 ---
+
+--- Step 95 ---
+
+--- Step 96 ---
+
+--- Step 97 ---
+
+--- Step 98 ---
+
+--- Step 99 ---
+
+--- Step 100 ---
+Coupling finished.
+Coupling diagnostics saved at: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/coupling/coupling_history.csv
+Force transfer history saved at: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/coupling/forces_sent_received_history.jsonl
+Interface energy history saved at: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/coupling/interface_energy_history.csv
+Solid VTK outputs: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/solid/plate_state.pvd, /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/solid/membrane_stress.pvd, /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/solid/solid_mesh.pvd
+CP geometry consistency data: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/solid/cp_geometry_consistency.txt
+Structural state history: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/solid/solid_state_history.csv
+ParaView time metadata: particle, static-particle, and panel collections use physical seconds in /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/fluid
+Fluid socket closed.
+Fluid v9 finished.
+Outputs: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/fluid
+Diagnostics: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/fluid/baseline_coupling_diagnostics.csv
+Aerodynamic station history: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/fluid/baseline_aerodynamic_station_history.csv
+Wake probe history: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/fluid/baseline_wake_probe_history.csv
+Force trace: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/small/results/fluid/baseline_force_payload_history.jsonl
+exit status: fluid=0 coupler=0 solid=0
+[coupled_flexible] completed small
+[coupled_flexible] prepared finite: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite
+Run configuration snapshot: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/config and /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/run_configuration.json
+/home/dysco/anaconda3/envs/fenics-env/lib/python3.10/site-packages/ufl/__init__.py:250: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+Fluid config: AoA=8.0 deg, U=8.0 m/s, rho=1.0, nu=1.0e-6, span=0.8, n_span=16, nsteps=100, dt=0.004, p_per_step=1, polar=disabled, vpm_sfs=none, shed_boundarylayer=false
+Run provenance: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/fluid/_run_metadata/baseline_1796409168184139/run_metadata.json
+Shedding config: spanwise-only wing, n_span=16, wake_sphere_factor=50.0, wake_remove_every=1, wake_strength_factors=(1.0e-5,2.0), wake_sigma_factors=(0.1,5.0), estimated_particles=3333, max_particles=400000
+Connecting to coupling server at 127.0.0.1:9704...
+Fluid connected.
+-------------------------------------------------------------------------
+
+	SOLVER SETTINGS
+		  maxparticles----> 400000
+		   formulation----> formulation_rVPM
+		       viscous----> (Symbol("*userfunction"), "FLOWVPM.Inviscid{Float64}(0.0)")
+		        kernel----> gaussianerf
+		            UJ----> UJ_fmm
+		          Uinf----> (Symbol("*userfunction"), "#152")
+		           SFS----> SFS_none
+		   integration----> rungekutta3
+		    transposed----> true
+		    relaxation----> correctedpedrizzetti
+		           fmm----> FLOWVPM.FMM(4, 50, 0.4, true, 0.001, 0.001, true, true, false, 1.0, 3)
+		        useGPU----> 0
+
+	SIMULATION SETTINGS
+		dt:			0.004
+		Runtime function:	Yes
+		Static particles:	Yes
+		nsteps_save:		1000
+
+-------------------------------------------------------------------------
+*************************************************************************
+START /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/fluid/baseline_pfield
+	2026-12-05T00:03:01.621
+*************************************************************************
+	Time step 0 out of 100	Particles: 0
+Fluid step 1/100: Particles=0, sample force=[-0.008142997075411064, 0.0, 0.08452514857342648]
+cwd = /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics
+sys.path =
+  /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/solid
+  /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics
+  /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/common
+  /home/dysco/anaconda3/envs/fenics-env/lib/python310.zip
+  /home/dysco/anaconda3/envs/fenics-env/lib/python3.10
+  /home/dysco/anaconda3/envs/fenics-env/lib/python3.10/lib-dynload
+  /home/dysco/.local/lib/python3.10/site-packages
+  /home/dysco/Neeraj/ENSTA challenge/final/submission/src/spg/src
+  /home/dysco/anaconda3/envs/fenics-env/lib/python3.10/site-packages
+Plate rotation model: finite (rotary inertia: director)
+Solid force transfer mode: line_mccrm
+Solid displacement transfer mode: trace
+CRM moment constraint: not applicable
+Line force transfer (line_mccrm): {'trace_degree': 2, 'n_trace': 1105, 'n_pieces': 32, 'max_partition_of_unity_error': 1.1102230246251565e-16, 'max_first_moment_residual_m': 8.673617379884035e-18, 'max_abs_mixed_second_moment_m2': 2.150334308762918e-20, 'max_mixed_moment_over_ch': 3.5838905146048636e-18, 'max_second_moment_x_over_c2': 1.6718548083361533e-18, 'negative_weight_fraction': 0.18181818181818182, 'min_weight': -7.131640956793541e-17, 'max_abs_weight_sum': 1.0000000000000002, 'max_density_slope': 1.3322676295501878e-14}
+Connecting solid to coupling server...
+Solid connected.
+Initial zero geometry sent.
+Solid step 1/100: waiting for force...
+Solid: received structured force payload (16x1)
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Transfer audit step 1: force/moment rel_err=2.489e-17/3.103e-17
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+Calling FFC just-in-time (JIT) compiler, this may take some time.
+	Time step 10 out of 100	Particles: 309
+Fluid step 20/100: Particles=639, sample force=[-0.0067664678651560076, -0.00048819521230925446, 0.07685076852394664]
+	Time step 20 out of 100	Particles: 639
+	Time step 30 out of 100	Particles: 965
+Fluid step 40/100: Particles=1290, sample force=[-0.007026331288900364, -0.0008698495128359374, 0.07782105834979094]
+	Time step 40 out of 100	Particles: 1290
+	Time step 50 out of 100	Particles: 1617
+Fluid step 60/100: Particles=1946, sample force=[-0.007330940907079181, -0.001087475839178241, 0.08015224521202835]
+	Time step 60 out of 100	Particles: 1946
+	Time step 70 out of 100	Particles: 2268
+Fluid step 80/100: Particles=2598, sample force=[-0.007216918452026574, -0.0012254138253510747, 0.07912773675720419]
+	Time step 80 out of 100	Particles: 2598
+	Time step 90 out of 100	Particles: 2914
+Fluid step 100/100: Particles=3239, sample force=[-0.007247449850369734, -0.001957928632608642, 0.07951106029398856]
+*************************************************************************
+END /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/fluid/baseline_pfield
+	2026-12-05T00:04:29.342
+*************************************************************************
+ELAPSED TIME: 0 hours 1 minutes 27 seconds
+Solid step 1/100: geometry sent.
+Solid step 2/100: waiting for force...
+Solid step 2/100: geometry sent.
+Solid step 3/100: waiting for force...
+Solid step 3/100: geometry sent.
+Solid step 4/100: waiting for force...
+Solid step 4/100: geometry sent.
+Solid step 5/100: waiting for force...
+Solid step 5/100: geometry sent.
+Solid step 6/100: waiting for force...
+Solid step 6/100: geometry sent.
+Solid step 7/100: waiting for force...
+Solid step 7/100: geometry sent.
+Solid step 8/100: waiting for force...
+Solid step 8/100: geometry sent.
+Solid step 9/100: waiting for force...
+Solid step 9/100: geometry sent.
+Solid step 10/100: waiting for force...
+Solid step 10/100: geometry sent.
+Solid step 11/100: waiting for force...
+Solid step 11/100: geometry sent.
+Solid step 12/100: waiting for force...
+Solid step 12/100: geometry sent.
+Solid step 13/100: waiting for force...
+Solid step 13/100: geometry sent.
+Solid step 14/100: waiting for force...
+Solid step 14/100: geometry sent.
+Solid step 15/100: waiting for force...
+Solid step 15/100: geometry sent.
+Solid step 16/100: waiting for force...
+Solid step 16/100: geometry sent.
+Solid step 17/100: waiting for force...
+Solid step 17/100: geometry sent.
+Solid step 18/100: waiting for force...
+Solid step 18/100: geometry sent.
+Solid step 19/100: waiting for force...
+Solid step 19/100: geometry sent.
+Solid step 20/100: waiting for force...
+Transfer audit step 20: force/moment rel_err=2.193e-16/6.657e-16
+Solid step 20/100: geometry sent.
+Solid step 21/100: waiting for force...
+Solid step 21/100: geometry sent.
+Solid step 22/100: waiting for force...
+Solid step 22/100: geometry sent.
+Solid step 23/100: waiting for force...
+Solid step 23/100: geometry sent.
+Solid step 24/100: waiting for force...
+Solid step 24/100: geometry sent.
+Solid step 25/100: waiting for force...
+Solid step 25/100: geometry sent.
+Solid step 26/100: waiting for force...
+Solid step 26/100: geometry sent.
+Solid step 27/100: waiting for force...
+Solid step 27/100: geometry sent.
+Solid step 28/100: waiting for force...
+Solid step 28/100: geometry sent.
+Solid step 29/100: waiting for force...
+Solid step 29/100: geometry sent.
+Solid step 30/100: waiting for force...
+Solid step 30/100: geometry sent.
+Solid step 31/100: waiting for force...
+Solid step 31/100: geometry sent.
+Solid step 32/100: waiting for force...
+Solid step 32/100: geometry sent.
+Solid step 33/100: waiting for force...
+Solid step 33/100: geometry sent.
+Solid step 34/100: waiting for force...
+Solid step 34/100: geometry sent.
+Solid step 35/100: waiting for force...
+Solid step 35/100: geometry sent.
+Solid step 36/100: waiting for force...
+Solid step 36/100: geometry sent.
+Solid step 37/100: waiting for force...
+Solid step 37/100: geometry sent.
+Solid step 38/100: waiting for force...
+Solid step 38/100: geometry sent.
+Solid step 39/100: waiting for force...
+Solid step 39/100: geometry sent.
+Solid step 40/100: waiting for force...
+Transfer audit step 40: force/moment rel_err=1.202e-16/3.082e-16
+Solid step 40/100: geometry sent.
+Solid step 41/100: waiting for force...
+Solid step 41/100: geometry sent.
+Solid step 42/100: waiting for force...
+Solid step 42/100: geometry sent.
+Solid step 43/100: waiting for force...
+Solid step 43/100: geometry sent.
+Solid step 44/100: waiting for force...
+Solid step 44/100: geometry sent.
+Solid step 45/100: waiting for force...
+Solid step 45/100: geometry sent.
+Solid step 46/100: waiting for force...
+Solid step 46/100: geometry sent.
+Solid step 47/100: waiting for force...
+Solid step 47/100: geometry sent.
+Solid step 48/100: waiting for force...
+Solid step 48/100: geometry sent.
+Solid step 49/100: waiting for force...
+Solid step 49/100: geometry sent.
+Solid step 50/100: waiting for force...
+Solid step 50/100: geometry sent.
+Solid step 51/100: waiting for force...
+Solid step 51/100: geometry sent.
+Solid step 52/100: waiting for force...
+Solid step 52/100: geometry sent.
+Solid step 53/100: waiting for force...
+Solid step 53/100: geometry sent.
+Solid step 54/100: waiting for force...
+Solid step 54/100: geometry sent.
+Solid step 55/100: waiting for force...
+Solid step 55/100: geometry sent.
+Solid step 56/100: waiting for force...
+Solid step 56/100: geometry sent.
+Solid step 57/100: waiting for force...
+Solid step 57/100: geometry sent.
+Solid step 58/100: waiting for force...
+Solid step 58/100: geometry sent.
+Solid step 59/100: waiting for force...
+Solid step 59/100: geometry sent.
+Solid step 60/100: waiting for force...
+Transfer audit step 60: force/moment rel_err=4.386e-16/4.124e-16
+Solid step 60/100: geometry sent.
+Solid step 61/100: waiting for force...
+Solid step 61/100: geometry sent.
+Solid step 62/100: waiting for force...
+Solid step 62/100: geometry sent.
+Solid step 63/100: waiting for force...
+Solid step 63/100: geometry sent.
+Solid step 64/100: waiting for force...
+Solid step 64/100: geometry sent.
+Solid step 65/100: waiting for force...
+Solid step 65/100: geometry sent.
+Solid step 66/100: waiting for force...
+Solid step 66/100: geometry sent.
+Solid step 67/100: waiting for force...
+Solid step 67/100: geometry sent.
+Solid step 68/100: waiting for force...
+Solid step 68/100: geometry sent.
+Solid step 69/100: waiting for force...
+Solid step 69/100: geometry sent.
+Solid step 70/100: waiting for force...
+Solid step 70/100: geometry sent.
+Solid step 71/100: waiting for force...
+Solid step 71/100: geometry sent.
+Solid step 72/100: waiting for force...
+Solid step 72/100: geometry sent.
+Solid step 73/100: waiting for force...
+Solid step 73/100: geometry sent.
+Solid step 74/100: waiting for force...
+Solid step 74/100: geometry sent.
+Solid step 75/100: waiting for force...
+Solid step 75/100: geometry sent.
+Solid step 76/100: waiting for force...
+Solid step 76/100: geometry sent.
+Solid step 77/100: waiting for force...
+Solid step 77/100: geometry sent.
+Solid step 78/100: waiting for force...
+Solid step 78/100: geometry sent.
+Solid step 79/100: waiting for force...
+Solid step 79/100: geometry sent.
+Solid step 80/100: waiting for force...
+Transfer audit step 80: force/moment rel_err=1.226e-16/3.132e-16
+Solid step 80/100: geometry sent.
+Solid step 81/100: waiting for force...
+Solid step 81/100: geometry sent.
+Solid step 82/100: waiting for force...
+Solid step 82/100: geometry sent.
+Solid step 83/100: waiting for force...
+Solid step 83/100: geometry sent.
+Solid step 84/100: waiting for force...
+Solid step 84/100: geometry sent.
+Solid step 85/100: waiting for force...
+Solid step 85/100: geometry sent.
+Solid step 86/100: waiting for force...
+Solid step 86/100: geometry sent.
+Solid step 87/100: waiting for force...
+Solid step 87/100: geometry sent.
+Solid step 88/100: waiting for force...
+Solid step 88/100: geometry sent.
+Solid step 89/100: waiting for force...
+Solid step 89/100: geometry sent.
+Solid step 90/100: waiting for force...
+Solid step 90/100: geometry sent.
+Solid step 91/100: waiting for force...
+Solid step 91/100: geometry sent.
+Solid step 92/100: waiting for force...
+Solid step 92/100: geometry sent.
+Solid step 93/100: waiting for force...
+Solid step 93/100: geometry sent.
+Solid step 94/100: waiting for force...
+Solid step 94/100: geometry sent.
+Solid step 95/100: waiting for force...
+Solid step 95/100: geometry sent.
+Solid step 96/100: waiting for force...
+Solid step 96/100: geometry sent.
+Solid step 97/100: waiting for force...
+Solid step 97/100: geometry sent.
+Solid step 98/100: waiting for force...
+Solid step 98/100: geometry sent.
+Solid step 99/100: waiting for force...
+Solid step 99/100: geometry sent.
+Solid step 100/100: waiting for force...
+Transfer audit step 100: force/moment rel_err=1.212e-16/3.374e-17
+Solid solver finished.
+Solid field outputs: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/solid/elastodynamics-results.xdmf
+Starting coupling server...
+Coupling config: NSTEPS=100, FORCE_RELAX=1.0, GEOM_RELAX=1.0
+Waiting for fluid and solid role handshakes...
+Solid connected from ('127.0.0.1', 34138).
+Fluid connected from ('127.0.0.1', 49486).
+Both participants connected.
+
+--- Step 1 ---
+Transfer configuration: {'force_transfer_mode': 'line_mccrm', 'displacement_transfer_mode': 'trace', 'crm_moment_conservative': False, 'crm_minimum_active_force_weight': None, 'crm_max_moment_constraint_residual': None, 'rbf_radius': 0.03, 'rbf_neighbors': 24, 'eta_force': 0.25, 'load_time_level': 'extrapolated', 'operator_adjointness_relative_error': 1.1803006798124773e-15, 'n_structural_dof': 5525, 'crm_mixed_moment_constraint': False, 'crm_mixed_moment_fallback_panels': None, 'line_transfer_stats': {'trace_degree': 2, 'n_trace': 1105, 'n_pieces': 32, 'max_partition_of_unity_error': 1.1102230246251565e-16, 'max_first_moment_residual_m': 8.673617379884035e-18, 'max_abs_mixed_second_moment_m2': 2.150334308762918e-20, 'max_mixed_moment_over_ch': 3.5838905146048636e-18, 'max_second_moment_x_over_c2': 1.6718548083361533e-18, 'negative_weight_fraction': 0.18181818181818182, 'min_weight': -7.131640956793541e-17, 'max_abs_weight_sum': 1.0000000000000002, 'max_density_slope': 1.3322676295501878e-14}, 'rotation_model': 'finite', 'rotary_inertia': 'director', 'crm_max_abs_mixed_second_moment_m2': None, 'crm_force_operator_setup_time_s': 0.014043230999959633, 'rbf_force_operator_setup_time_s': 0.0, 'rbf_geometry_operator_setup_time_s': 0.0, 'crm_geometry_operator_setup_time_s': 0.006831845996202901, 'force_relax': 1.0, 'unsteady_force_model': 'none', 'lift_direction': [-0.13917310096006544, 0.0, 0.9902680687415704], 'drag_direction': [0.9902680687415704, 0.0, 0.13917310096006544], 'time_convention': 'row k: fluid force at fluid_time_s=(k-1)dt on the geometry of solid step k-1; solid step k integrates [t_(k-1), t_k], solid_interval_end_s=k dt'}
+
+--- Step 2 ---
+
+--- Step 3 ---
+
+--- Step 4 ---
+
+--- Step 5 ---
+
+--- Step 6 ---
+
+--- Step 7 ---
+
+--- Step 8 ---
+
+--- Step 9 ---
+
+--- Step 10 ---
+
+--- Step 11 ---
+
+--- Step 12 ---
+
+--- Step 13 ---
+
+--- Step 14 ---
+
+--- Step 15 ---
+
+--- Step 16 ---
+
+--- Step 17 ---
+
+--- Step 18 ---
+
+--- Step 19 ---
+
+--- Step 20 ---
+
+--- Step 21 ---
+
+--- Step 22 ---
+
+--- Step 23 ---
+
+--- Step 24 ---
+
+--- Step 25 ---
+
+--- Step 26 ---
+
+--- Step 27 ---
+
+--- Step 28 ---
+
+--- Step 29 ---
+
+--- Step 30 ---
+
+--- Step 31 ---
+
+--- Step 32 ---
+
+--- Step 33 ---
+
+--- Step 34 ---
+
+--- Step 35 ---
+
+--- Step 36 ---
+
+--- Step 37 ---
+
+--- Step 38 ---
+
+--- Step 39 ---
+
+--- Step 40 ---
+
+--- Step 41 ---
+
+--- Step 42 ---
+
+--- Step 43 ---
+
+--- Step 44 ---
+
+--- Step 45 ---
+
+--- Step 46 ---
+
+--- Step 47 ---
+
+--- Step 48 ---
+
+--- Step 49 ---
+
+--- Step 50 ---
+
+--- Step 51 ---
+
+--- Step 52 ---
+
+--- Step 53 ---
+
+--- Step 54 ---
+
+--- Step 55 ---
+
+--- Step 56 ---
+
+--- Step 57 ---
+
+--- Step 58 ---
+
+--- Step 59 ---
+
+--- Step 60 ---
+
+--- Step 61 ---
+
+--- Step 62 ---
+
+--- Step 63 ---
+
+--- Step 64 ---
+
+--- Step 65 ---
+
+--- Step 66 ---
+
+--- Step 67 ---
+
+--- Step 68 ---
+
+--- Step 69 ---
+
+--- Step 70 ---
+
+--- Step 71 ---
+
+--- Step 72 ---
+
+--- Step 73 ---
+
+--- Step 74 ---
+
+--- Step 75 ---
+
+--- Step 76 ---
+
+--- Step 77 ---
+
+--- Step 78 ---
+
+--- Step 79 ---
+
+--- Step 80 ---
+
+--- Step 81 ---
+
+--- Step 82 ---
+
+--- Step 83 ---
+
+--- Step 84 ---
+
+--- Step 85 ---
+
+--- Step 86 ---
+
+--- Step 87 ---
+
+--- Step 88 ---
+
+--- Step 89 ---
+
+--- Step 90 ---
+
+--- Step 91 ---
+
+--- Step 92 ---
+
+--- Step 93 ---
+
+--- Step 94 ---
+
+--- Step 95 ---
+
+--- Step 96 ---
+
+--- Step 97 ---
+
+--- Step 98 ---
+
+--- Step 99 ---
+
+--- Step 100 ---
+Coupling finished.
+Coupling diagnostics saved at: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/coupling/coupling_history.csv
+Force transfer history saved at: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/coupling/forces_sent_received_history.jsonl
+Interface energy history saved at: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/coupling/interface_energy_history.csv
+Solid VTK outputs: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/solid/plate_state.pvd, /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/solid/membrane_stress.pvd, /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/solid/solid_mesh.pvd
+CP geometry consistency data: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/solid/cp_geometry_consistency.txt
+Structural state history: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/solid/solid_state_history.csv
+ParaView time metadata: particle, static-particle, and panel collections use physical seconds in /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/fluid
+Fluid socket closed.
+Fluid v9 finished.
+Outputs: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/fluid
+Diagnostics: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/fluid/baseline_coupling_diagnostics.csv
+Aerodynamic station history: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/fluid/baseline_aerodynamic_station_history.csv
+Wake probe history: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/fluid/baseline_wake_probe_history.csv
+Force trace: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/finite_rotations/results/coupled_flexible/finite/results/fluid/baseline_force_payload_history.jsonl
+exit status: fluid=0 coupler=0 solid=0
+[coupled_flexible] completed finite

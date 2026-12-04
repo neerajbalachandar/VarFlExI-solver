@@ -23,14 +23,14 @@
 -------------------------------------------------------------------------
 *************************************************************************
 START /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/rbf_rbf/results/fluid/baseline_pfield
-	2026-11-22T18:25:53.732
+	2026-12-04T23:07:30.589
 *************************************************************************
 	Time step 0 out of 40	Particles: 0
-	Time step 10 out of 40	Particles: 311
-	Time step 20 out of 40	Particles: 638
-	Time step 30 out of 40	Particles: 967
+	Time step 10 out of 40	Particles: 310
+	Time step 20 out of 40	Particles: 635
+	Time step 30 out of 40	Particles: 963
 *************************************************************************
 END /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/work_conservation/results/smoke/rbf_rbf/results/fluid/baseline_pfield
-	2026-11-22T18:26:18.292
+	2026-12-04T23:07:58.885
 *************************************************************************
-ELAPSED TIME: 0 hours 0 minutes 24 seconds
+ELAPSED TIME: 0 hours 0 minutes 28 seconds

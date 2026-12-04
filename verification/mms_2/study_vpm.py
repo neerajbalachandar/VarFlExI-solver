@@ -1,13 +1,13 @@
 """Free-space rVPM Eulerian field MMS (no wing): spatial and temporal studies.
 
 The manufactured vortex ring (target.MMSTarget) is seeded on a lattice with
-Gamma_p = omega*(x_p, 0) h^3 and sigma = lambda h, and advanced by FLOWVPM's
+Gamma_p = omega*(x_p, 0) h^3 and a refinement-dependent Gaussian core, and advanced by FLOWVPM's
 rVPM RK3 with the full-state source of fluid_mms.jl.  Velocity and vorticity
 are reconstructed on a fixed Eulerian grid around the final ring position with
 FLOWVPM's Biot-Savart / zeta kernels and compared with the exact u*, omega*.
 
-* spatial:  sigma = lambda h refined at fixed lambda and small dt; the Gaussian
-  mollification error is O(sigma^2), so the expected order is 2.
+* spatial: sigma ~ h^0.75, so h/sigma tends to zero; Gaussian smoothing
+  contributes O(h^1.5), while the quadrature error also decreases with refinement.
 * temporal: fixed lattice, dt refined; the smoothing error does not depend on
   dt, so the RK3 order is measured by successive differences of the solutions
   (order 3), alongside the errors against the exact field.
@@ -76,9 +76,14 @@ def run(cfg: dict, out: Path) -> dict:
     grid = grid_points(T, cfg, tf)
     cases = []
     sp = v["spatial"]
+    h0 = float(sp["h"][0])
+    sigma0 = float(sp["lambda"]) * h0
+    exponent = float(sp.get("sigma_exponent", 1.0))
     for h in sp["h"]:
+        sigma = sigma0 * (float(h) / h0) ** exponent
+        lam = sigma / float(h)
         n = int(round(tf / float(sp["dt"])))
-        cases.append({"label": f"spatial_h{h}", "h": h, "lambda": sp["lambda"], "dt": sp["dt"], "nsteps": n, "grid": grid})
+        cases.append({"label": f"spatial_h{h}", "h": h, "lambda": lam, "dt": sp["dt"], "nsteps": n, "grid": grid})
     tp = v["temporal"]
     for dt in tp["dts"]:
         n = int(round(tf / float(dt)))
@@ -89,16 +94,18 @@ def run(cfg: dict, out: Path) -> dict:
     rows = []
     for h in sp["h"]:
         r = results[f"spatial_h{h}"]
-        rows.append({"h": h, "sigma": sp["lambda"] * h, "particles": r["particles"], "wall_s": r["wall_s"],
+        sigma = sigma0 * (float(h) / h0) ** exponent
+        rows.append({"h": h, "sigma": sigma, "particles": r["particles"], "wall_s": r["wall_s"],
                      **_errors(T, grid, r, r["time"])})
+    h_values = [r["h"] for r in rows]
     sig = [r["sigma"] for r in rows]
     cols = {k: [r[k] for r in rows] for k in ("e_u", "e_omega", "e_u_max", "e_omega_max")}
-    ver = {k: verdict(sig, cols[k], sp["expected_order"]) for k in ("e_u", "e_omega")}
-    write_table(out / "vpm_spatial.csv", "sigma", sig, cols,
-                extra={"h": [r["h"] for r in rows], "particles": [r["particles"] for r in rows]})
-    plot_convergence(out / "vpm_spatial", sig, cols, sp["expected_order"], "sigma = lambda h [m]",
-                     f"Free-space rVPM field MMS: Eulerian-grid errors vs sigma (lambda={sp['lambda']})")
-    print_table("VPM spatial (Eulerian grid)", "sigma", sig, cols, ver)
+    ver = {k: verdict(h_values, cols[k], sp["expected_order"]) for k in ("e_u", "e_omega")}
+    write_table(out / "vpm_spatial.csv", "h", h_values, cols,
+                extra={"sigma": sig, "particles": [r["particles"] for r in rows]})
+    plot_convergence(out / "vpm_spatial", h_values, cols, sp["expected_order"], "particle spacing h [m]",
+                     f"Free-space rVPM field MMS: Eulerian-grid errors vs h (sigma ~ h^{exponent:g})")
+    print_table("VPM spatial (Eulerian grid)", "h", h_values, cols, ver)
     summary["spatial"] = {"rows": rows, "verdicts": ver}
     # temporal
     dts = [float(d) for d in tp["dts"]]

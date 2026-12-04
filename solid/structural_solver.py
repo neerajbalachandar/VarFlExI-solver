@@ -425,7 +425,12 @@ class StructuralSolver:
             ),
             added_mass_factor=self.added_mass_factor,
             added_mass_fluid_density=self.added_mass_fluid_density,
+            # small (default, moderate-rotation plate) | finite (geometrically exact
+            # director plate, studies/finite_rotations/DESIGN.md)
+            rotation_model=cfg_get(self.solid_config, "rotation_model", default="small"),
+            rotary_inertia=cfg_get(self.solid_config, "rotary_inertia", default=None),
         )
+        print(f"Plate rotation model: {self.model.rotation_model} (rotary inertia: {self.model.rotary_inertia})")
         self.model.build_residual_forms()
         self._setup_root_heave()
 
@@ -534,6 +539,8 @@ class StructuralSolver:
             # non-matching meshes (studies/work_conservation/THEORY.md).
             crm_mixed_moment_constraint=bool(cfg_get(
                 self.coupling_config, "crm_mixed_moment_constraint", default=False)),
+            # line_mccrm only: 2 = P2 trace DOFs (consistent), 1 = vertex-only diagnostic.
+            line_trace_degree=int(cfg_get(self.coupling_config, "line_trace_degree", default=2)),
             rbf_radius=cfg_get(self.coupling_config, "rbf_radius", default=0.08),
             rbf_neighbors=cfg_get(self.coupling_config, "rbf_neighbors", default=24),
             max_abs_force_component=cfg_get(
@@ -560,6 +567,8 @@ class StructuralSolver:
                 f"max constraint residual="
                 f"{self.transfer.crm_moment_operator_stats['maximum_constraint_residual']:.3e}"
             )
+        if self.transfer.line_operator is not None:
+            print(f"Line force transfer (line_mccrm): {self.transfer.line_operator.stats}")
         self.crm_transfer_matrix = self.transfer.crm_transfer_matrix
         self.crm_panel_areas = self.transfer.crm_panel_areas
         self.crm_panel_polys = self.transfer.crm_panel_polys
@@ -739,7 +748,7 @@ class StructuralSolver:
         coupler from the fluid force and the motion of its application points.
         """
         rng = np.random.default_rng(seed)
-        n_nodes = self.transfer.interface_coords.shape[0]
+        n_nodes = len(self.transfer.load_trace_dofs[0])   # = interface nodes for crm / rbf
         n_panels = len(self.eta_span_comm)
         du = rng.standard_normal((n_nodes, 3))
         F = rng.standard_normal((n_panels, 3))
@@ -1098,7 +1107,10 @@ class StructuralSolver:
                             )
                         )
                         if self.force_transfer_mode == "crm"
-                        else self.interface_coords
+                        else (np.column_stack((self.transfer.load_coords,
+                                               np.zeros(self.transfer.load_coords.shape[0])))
+                              if self.force_transfer_mode == "line_mccrm"
+                              else self.interface_coords)
                     ),
                     nodal_forces,
                     epsilon_reg=self.epsilon_reg,
@@ -1145,6 +1157,8 @@ class StructuralSolver:
                 "displacement_transfer_mode": self.displacement_transfer_mode,
                 "crm_moment_conservative": self.transfer.crm_moment_conservative,
                 "crm_mixed_moment_constraint": self.transfer.crm_mixed_moment_constraint,
+                "line_transfer_stats": (self.transfer.line_operator.stats
+                                        if self.transfer.line_operator is not None else None),
                 "crm_mixed_moment_fallback_panels": (
                     self.transfer.crm_moment_operator_stats.get("mixed_moment_fallback_panels")
                     if self.transfer.crm_moment_operator_stats is not None else None),
@@ -1161,6 +1175,8 @@ class StructuralSolver:
                 "moment_transfer_residual_vector": [float(v) for v in self.moment_transfer_residual_vectors[i_step]],
                 "pitching_moment_relative_error": float(self.pitching_moment_relative_errors[i_step]),
                 "eta_force": self.eta_force,
+                "rotation_model": self.model.rotation_model,
+                "rotary_inertia": self.model.rotary_inertia,
                 "crm_minimum_active_force_weight": (
                     self.transfer.crm_moment_operator_stats["minimum_active_weight"]
                     if self.transfer.crm_moment_operator_stats is not None else None
@@ -1186,12 +1202,8 @@ class StructuralSolver:
                 surface_strain_rms - self.initial_surface_strain_rms
             )
             t = self.time[i_step + 1]
-            u_mem, w_mem, theta_mem = split(self.model.q_old)
-            membrane_strain = (
-                self.model.nonlinear_membrane_strain(u_mem, w_mem)
-                if self.model.geometric_nonlinearity
-                else self.model.membrane_strain(u_mem)
-            )
+            # membrane strain of the active rotation model (finite: 1/2 (F^T F - I))
+            membrane_strain = self.model.membrane_strain_state(self.model.q_old)
             strain_field = project(membrane_strain, self.model.Vsig)
             stress_field = project(self.model.membrane_stress_from_strain(membrane_strain), self.model.Vsig)
             strain_values = strain_field.vector().get_local().reshape((-1, 4))

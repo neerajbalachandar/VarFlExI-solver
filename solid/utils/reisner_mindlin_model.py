@@ -3,15 +3,26 @@ import numpy as np
 
 
 from .generalized_alpha import GeneralizedAlphaIntegrator
+from .finite_rotation import ufl_director_derivatives
 
 
 class ReissnerMindlinModel:
     """Mixed Reissner--Mindlin plate model with generalized-alpha time stepping.
 
-    When ``geometric_nonlinearity`` is enabled, membrane kinematics use the
-    Green--Lagrange mid-surface metric strain.  Rotations remain the
-    independent, leading-order Reissner--Mindlin rotations: this is not a
-    geometrically exact finite-rotation shell or a materially nonlinear model.
+    ``rotation_model="small"`` (default, unchanged): when
+    ``geometric_nonlinearity`` is enabled, membrane kinematics use the
+    Green--Lagrange mid-surface metric strain, while curvature sym(grad theta),
+    shear grad(w) - theta and rotary inertia remain linear in the rotations
+    (a moderate-rotation, von Karman-type plate).
+
+    ``rotation_model="finite"``: geometrically exact (Simo--Fox type) plate with
+    the exponential-map director d(theta) of ``finite_rotation.py`` and
+    F = grad(X + u) (3x2):
+        E = 1/2 (F^T F - I),  kappa = -1/2 (F^T grad d + grad d^T F),  gamma = F^T d,
+    St. Venant--Kirchhoff resultants in (E, kappa, gamma), director rotary
+    inertia rho h^3/12 (d_tt . delta d) (``rotary_inertia="director"``).  It
+    reduces exactly to the small model at first order in theta.  See
+    studies/finite_rotations/DESIGN.md.  Not a materially nonlinear model.
 
     Credits to fenics_shells for the original Reissner--Mindlin implementation.
     """
@@ -33,6 +44,8 @@ class ReissnerMindlinModel:
         quadrature_degree=None,
         added_mass_factor=0.0,
         added_mass_fluid_density=0.0,
+        rotation_model="small",
+        rotary_inertia=None,
     ):
         self.domain = domain
         self.E = float(E)
@@ -64,6 +77,25 @@ class ReissnerMindlinModel:
         if self.added_mass_factor < 0.0 or self.added_mass_fluid_density < 0.0:
             raise ValueError("added_mass_factor and added_mass_fluid_density must be nonnegative")
         self.added_mass_enabled = self.added_mass_factor != 0.0 and self.added_mass_fluid_density != 0.0
+        self.rotation_model = str(rotation_model).strip().lower()
+        if self.rotation_model not in ("small", "finite"):
+            raise ValueError(f"rotation_model must be 'small' or 'finite', got {rotation_model!r}")
+        if self.rotation_model == "finite" and not self.geometric_nonlinearity:
+            raise ValueError("rotation_model 'finite' requires geometric_nonlinearity true")
+        if rotary_inertia is None:
+            rotary_inertia = "director" if self.rotation_model == "finite" else "linear"
+        self.rotary_inertia = str(rotary_inertia).strip().lower()
+        if self.rotary_inertia not in ("linear", "director"):
+            raise ValueError("rotary_inertia must be 'linear' or 'director'")
+        if self.rotary_inertia == "director" and self.rotation_model != "finite":
+            raise ValueError("rotary_inertia 'director' requires rotation_model 'finite'")
+        self.finite = self.rotation_model == "finite"
+        if self.finite and quadrature_degree is None:
+            # The director contains sin/cos of |theta|: FFC's automatic degree
+            # estimate would be very high. Degree 6 integrates the P2 polynomial
+            # parts exactly; its effect on the transcendental parts is checked by
+            # the MMS of studies/finite_rotations (orders 3 / 2 retained).
+            self.dx = dx(domain=domain.mesh, metadata={"quadrature_degree": 6})
 
         self._build_spaces()
         self._build_state()
@@ -178,9 +210,80 @@ class ReissnerMindlinModel:
         return self.membrane_stress_from_strain(self.nonlinear_membrane_strain(u_mem, w))
 
     def bending_moment(self, theta):
-        kap = self.curvature(theta)
+        return self.bending_moment_from_curvature(self.curvature(theta))
+
+    def bending_moment_from_curvature(self, kap):
         coeff = self.E * self.h ** 3 / (12.0 * (1.0 - self.nu ** 2))
         return coeff * ((1.0 - self.nu) * kap + self.nu * tr(kap) * self.I2)
+
+    # ------------------------------------------------ finite-rotation kinematics
+    def deformation_gradient(self, u_mem, w):
+        """F = grad(X + u) of the mid-surface map, 3x2 (reference plate in the x-y plane)."""
+        u3 = as_vector((u_mem[0], u_mem[1], w))
+        return grad(u3) + as_matrix(((1.0, 0.0), (0.0, 1.0), (0.0, 0.0)))
+
+    def finite_strains(self, q_state):
+        """(E, kappa, gamma, F, d, J, hess) of the geometrically exact plate at a state."""
+        u_mem, w, theta = self.split_state(q_state)
+        F = self.deformation_gradient(u_mem, w)
+        d, J, hess = ufl_director_derivatives(theta)
+        E = 0.5 * (F.T * F - self.I2)
+        kap = -0.5 * (F.T * grad(d) + grad(d).T * F)
+        gam = F.T * d
+        return E, kap, gam, F, d, J, hess
+
+    def finite_strain_variations(self, q_state, q_test):
+        """Gateaux derivatives (delta E, delta kappa, delta gamma) at q_state in direction q_test."""
+        E, kap, gam, F, d, J, _ = self.finite_strains(q_state)
+        du, dw, dth = self.split_state(q_test)
+        dF = grad(as_vector((du[0], du[1], dw)))
+        dd = J * dth
+        dE = sym(F.T * dF)
+        dkap = -0.5 * (dF.T * grad(d) + F.T * grad(dd) + grad(dd).T * F + grad(d).T * dF)
+        dgam = dF.T * d + F.T * dd
+        return dE, dkap, dgam
+
+    def shear_stiffness(self):
+        return self.kappa_shear * Constant(self.E / (2.0 * (1.0 + self.nu))) * self.h
+
+    def strain_energy_density(self, q_state):
+        """1/2 N:E + 1/2 M:kappa + 1/2 Q.gamma of the active rotation model."""
+        if self.finite:
+            E, kap, gam, *_ = self.finite_strains(q_state)
+        else:
+            u_mem, w, theta = self.split_state(q_state)
+            E = (self.nonlinear_membrane_strain(u_mem, w) if self.geometric_nonlinearity
+                 else self.membrane_strain(u_mem))
+            kap, gam = self.curvature(theta), self.shear_strain(theta, w)
+        return (0.5 * inner(self.membrane_stress_from_strain(E), E)
+                + 0.5 * inner(self.bending_moment_from_curvature(kap), kap)
+                + 0.5 * self.shear_stiffness() * inner(gam, gam))
+
+    def membrane_strain_state(self, q_state):
+        """Membrane strain of the active model (used by the stress/strain outputs)."""
+        u_mem, w, _ = self.split_state(q_state)
+        if self.finite:
+            return self.finite_strains(q_state)[0]
+        return self.nonlinear_membrane_strain(u_mem, w) if self.geometric_nonlinearity else self.membrane_strain(u_mem)
+
+    def curvature_state(self, q_state):
+        if self.finite:
+            return self.finite_strains(q_state)[1]
+        return self.curvature(self.split_state(q_state)[2])
+
+    def inertia_form(self, q_state, v_state, a_state, q_test):
+        """Inertial virtual work.  linear: M a.  director: translational rho h u_tt . du
+        plus rho h^3/12 (J a_theta + H[v_theta, v_theta]) . (J dtheta) at the state theta."""
+        if self.rotary_inertia == "linear":
+            return self.mass_form(a_state, q_test)
+        _, _, theta = self.split_state(q_state)
+        _, v_w, v_th = self.split_state(v_state)
+        a_u, a_w, a_th = self.split_state(a_state)
+        du, dw, dth = self.split_state(q_test)
+        _, J, hess = ufl_director_derivatives(theta)
+        d_tt = J * a_th + hess(v_th)
+        return (self.rho * self.h * (inner(a_u, du) + a_w * dw) * self.dx
+                + self.rho * self.h ** 3 / 12.0 * inner(d_tt, J * dth) * self.dx)
 
     def displacement_3d(self, q_fun):
         u_mem, w, _theta = self.split_state(q_fun)
@@ -290,6 +393,14 @@ class ReissnerMindlinModel:
 
     def internal_work_components(self, q_state, q_test):
         """Return membrane, bending, and shear contributions separately."""
+        if self.finite:
+            E, kap, gam, *_ = self.finite_strains(q_state)
+            dE, dkap, dgam = self.finite_strain_variations(q_state, q_test)
+            return {
+                "membrane": inner(self.membrane_stress_from_strain(E), dE) * self.dx,
+                "bending": inner(self.bending_moment_from_curvature(kap), dkap) * self.dx,
+                "shear": self.shear_stiffness() * inner(gam, dgam) * self.dx,
+            }
         u_mem, w, theta = self.split_state(q_state)
         delta_u, delta_w, delta_theta = self.split_state(q_test)
         if self.geometric_nonlinearity:
@@ -361,8 +472,12 @@ class ReissnerMindlinModel:
             self.integrator.average(qo_th, q_th, self.integrator.alpha_f),
         )
 
+        # Rayleigh damping stays velocity-linear with the reference operators in
+        # both rotation models (not objective under finite rigid rotation; the
+        # finite-rotation verification runs undamped, DESIGN.md).
         self.residual = (
-            self.mass_form(a_alpha, self.q_test)
+            (self.inertia_form(q_alpha, v_alpha, a_alpha, self.q_test) if self.rotary_inertia == "director"
+             else self.mass_form(a_alpha, self.q_test))
             + self.damping_form(v_alpha, self.q_test)
             # Internal force is evaluated at q_{n+alpha_f}, consistently with
             # the existing generalized-alpha displacement interpolation.
@@ -384,6 +499,8 @@ class ReissnerMindlinModel:
         self.integrator.update_fields(self.q, self.q_old, self.v_old, self.a_old)
 
     def compute_strain_energy(self):
+        if self.finite:
+            return assemble(self.strain_energy_density(self.q_old) * self.dx)
         u_mem_t, w_t, theta_t = split(self.q_old)
         if self.geometric_nonlinearity:
             eps_mem = self.nonlinear_membrane_strain(u_mem_t, w_t)
@@ -405,15 +522,19 @@ class ReissnerMindlinModel:
     def compute_surface_strain_rms(self):
         """Area RMS of the top/bottom plate-surface strain tensors."""
         u_mem, w, theta = split(self.q_old)
-        eps_mem = (
-            self.nonlinear_membrane_strain(u_mem, w)
-            if self.geometric_nonlinearity
-            else self.membrane_strain(u_mem)
-        )
-        eps_bend = 0.5 * self.h * self.curvature(theta)
+        if self.finite:
+            eps_mem = self.membrane_strain_state(self.q_old)
+            eps_bend = 0.5 * self.h * self.curvature_state(self.q_old)
+        else:
+            eps_mem = (
+                self.nonlinear_membrane_strain(u_mem, w)
+                if self.geometric_nonlinearity
+                else self.membrane_strain(u_mem)
+            )
+            eps_bend = 0.5 * self.h * self.curvature(theta)
         eps_top = eps_mem + eps_bend
         eps_bottom = eps_mem - eps_bend
-        measure = dx(domain=self.domain.mesh)
+        measure = self.dx if self.finite else dx(domain=self.domain.mesh)
         area = assemble(Constant(1.0) * measure)
         if area <= 0.0:
             raise RuntimeError("Cannot compute surface strain on a zero-area mesh")
@@ -424,6 +545,12 @@ class ReissnerMindlinModel:
         return float(np.sqrt(max(mean_square, 0.0)))
 
     def compute_kinetic_energy(self):
+        if self.rotary_inertia == "director":
+            v_u, v_w, v_th = split(self.v_old)
+            _, J, _ = ufl_director_derivatives(split(self.q_old)[2])
+            Jv = J * v_th
+            return 0.5 * assemble(self.rho * self.h * (inner(v_u, v_u) + v_w * v_w) * self.dx
+                                  + self.rho * self.h ** 3 / 12.0 * inner(Jv, Jv) * self.dx)
         return 0.5 * assemble(self.mass_form(self.v_old, self.v_old))
 
     def compute_added_mass_kinetic_energy(self):

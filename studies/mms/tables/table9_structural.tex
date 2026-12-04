@@ -1,7 +1,7 @@
 \begin{table*}[t]
 \centering
 \small
-\caption{Plate MMS (relative errors; observed order against the next-coarser level in parentheses).}
+\caption{Plate MMS (relative errors; observed order against the next-coarser level in parentheses). P2 projection errors isolate the approximation-space rates from nonlinear solve superconvergence.}
 \label{tab:mms_structural}
 \resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{%
 \begin{tabular}{lll}
@@ -22,11 +22,24 @@ scalar gen.-$\alpha$ & 0.1 & $6.96\times10^{-4}$ (--) \\
 \toprule
  & $h = b/N_y$ [m] & $u$ ($L^2$) & $w$ ($L^2$) & $\theta_x$ ($L^2$) & $\theta_y$ ($L^2$) & $w$ ($H^1$) & $\theta$ ($H^1$) \\
 \midrule
-plate, spatial & 0.05 & $4.65\times10^{-4}$ (--) & $3.66\times10^{-3}$ (--) & $2.49\times10^{-4}$ (--) & $4.71\times10^{-4}$ (--) & $1.11\times10^{-3}$ (--) & $9.13\times10^{-3}$ (--) \\
- & 0.025 & $4.18\times10^{-5}$ (3.48) & $3.52\times10^{-4}$ (3.38) & $1.83\times10^{-5}$ (3.76) & $4.31\times10^{-5}$ (3.45) & $2.62\times10^{-4}$ (2.08) & $1.58\times10^{-3}$ (2.53) \\
- & 0.0125 & $3.46\times10^{-6}$ (3.60) & $2.55\times10^{-5}$ (3.78) & $1.20\times10^{-6}$ (3.93) & $3.08\times10^{-6}$ (3.81) & $6.59\times10^{-5}$ (1.99) & $2.18\times10^{-4}$ (2.86) \\
- & 0.00625 & $3.08\times10^{-7}$ (3.49) & $1.68\times10^{-6}$ (3.93) & $7.49\times10^{-8}$ (4.00) & $2.01\times10^{-7}$ (3.94) & $1.66\times10^{-5}$ (1.99) & $2.79\times10^{-5}$ (2.97) \\
- & LS order & 3.53 & 3.71 & 3.90 & 3.74 & 2.02 & 2.79 \\
+plate, spatial & 0.05 & $5.82\times10^{-4}$ (--) & $4.03\times10^{-3}$ (--) & $3.83\times10^{-4}$ (--) & $4.03\times10^{-4}$ (--) & $9.67\times10^{-4}$ (--) & $7.79\times10^{-3}$ (--) \\
+ & 0.025 & $5.65\times10^{-5}$ (3.36) & $3.77\times10^{-4}$ (3.42) & $2.88\times10^{-5}$ (3.73) & $3.73\times10^{-5}$ (3.43) & $2.15\times10^{-4}$ (2.17) & $1.39\times10^{-3}$ (2.49) \\
+ & 0.0125 & $4.46\times10^{-6}$ (3.66) & $2.71\times10^{-5}$ (3.80) & $1.95\times10^{-6}$ (3.89) & $2.68\times10^{-6}$ (3.80) & $5.35\times10^{-5}$ (2.00) & $1.94\times10^{-4}$ (2.84) \\
+ & 0.00625 & $3.48\times10^{-7}$ (3.68) & $1.77\times10^{-6}$ (3.93) & $1.26\times10^{-7}$ (3.95) & $1.75\times10^{-7}$ (3.94) & $1.35\times10^{-5}$ (1.99) & $2.57\times10^{-5}$ (2.91) \\
+ & LS order & 3.58 & 3.72 & 3.86 & 3.73 & 2.05 & 2.76 \\
+\bottomrule
+\end{tabular}}
+\par\medskip
+\resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{%
+\begin{tabular}{lllll}
+\toprule
+ & $h = b/N_y$ [m] & P2 projection $u$ ($L^2$) & P2 projection $\theta_y$ ($L^2$) & P2 projection $w$ ($H^1$) \\
+\midrule
+target projection (spatial order check) & 0.05 & $8.10\times10^{-5}$ (--) & $7.92\times10^{-6}$ (--) & $8.36\times10^{-4}$ (--) \\
+ & 0.025 & $1.07\times10^{-5}$ (2.92) & $1.05\times10^{-6}$ (2.92) & $2.13\times10^{-4}$ (1.97) \\
+ & 0.0125 & $1.38\times10^{-6}$ (2.96) & $1.35\times10^{-7}$ (2.96) & $5.38\times10^{-5}$ (1.99) \\
+ & 0.00625 & $1.75\times10^{-7}$ (2.98) & $1.71\times10^{-8}$ (2.98) & $1.35\times10^{-5}$ (1.99) \\
+ & LS order & 2.95 & 2.95 & 1.98 \\
 \bottomrule
 \end{tabular}}
 \par\medskip
