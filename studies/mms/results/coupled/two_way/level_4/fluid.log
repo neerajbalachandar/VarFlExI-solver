@@ -2,9 +2,9 @@
 └ @ FLOWUnsteady ~/.julia/packages/FLOWUnsteady/ljfkP/src/FLOWUnsteady_simulation.jl:198
 Fluid config: AoA=5.0 deg, U=15.0 m/s, rho=1.225, nu=1.0e-6, span=0.8, n_span=32, nsteps=40, dt=0.00075, p_per_step=0, polar=disabled, vpm_sfs=none, shed_boundarylayer=false
 MMS active: manifest /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_4/mms_manifest.json
-Run provenance: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_4/fluid/_run_metadata/mms_two_way_L4_1796367638462778/run_metadata.json
+Run provenance: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_4/fluid/_run_metadata/mms_two_way_L4_1796369961476974/run_metadata.json
 Shedding config: spanwise-only wing, n_span=32, wake_sphere_factor=50.0, wake_remove_every=1, wake_strength_factors=(1.0e-5,2.0), wake_sigma_factors=(0.1,5.0), estimated_particles=1312, max_particles=400000
-Connecting to coupling server at 127.0.0.1:49359...
+Connecting to coupling server at 127.0.0.1:40801...
 Fluid connected.
 -------------------------------------------------------------------------
 
@@ -31,7 +31,7 @@ Fluid connected.
 -------------------------------------------------------------------------
 *************************************************************************
 START /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_4/fluid/mms_two_way_L4_pfield
-	2026-12-04T12:30:48.761
+	2026-12-04T13:09:31.150
 *************************************************************************
 	Time step 0 out of 40	Particles: 0
 MMS: seeded 4224 rVPM particles (h=0.015, sigma=0.0195, vol=3.375e-6)
@@ -43,9 +43,9 @@ Fluid step 20/40: Particles=4224, sample force=[-4.373098366288886e-5, 2.0145983
 Fluid step 40/40: Particles=4224, sample force=[-4.256764479077655e-5, 3.1237821797479883e-12, 0.0004000324384312181]
 *************************************************************************
 END /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_4/fluid/mms_two_way_L4_pfield
-	2026-12-04T12:33:39.670
+	2026-12-04T13:12:15.129
 *************************************************************************
-ELAPSED TIME: 0 hours 2 minutes 50 seconds
+ELAPSED TIME: 0 hours 2 minutes 43 seconds
 ParaView time metadata: particle, static-particle, and panel collections use physical seconds in /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_4/fluid/
 MMS RK3 stage history: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_4/fluid/mms_two_way_L4_mms_rk3_stage_history.csv
 Fluid socket closed.

@@ -110,7 +110,7 @@ Errors are evaluated at the common time t_c = t_f - dt_0 (a fluid callback at ev
 
 Variants: `two_way` is the full problem; `prescribed_structure` imposes q*(t) exactly and isolates fluid + transfer errors; `bc_without_surface_velocity` is a NEGATIVE CONTROL: its manufactured BC omits the surface velocity (the pre-F2 production behaviour, Vkin = 0) while the fluid now includes Vkin, so its circulation and force errors are expected to plateau. A PLATEAU/FAIL verdict for that variant confirms that the fluid sees the plate velocity.
 
-Levels: r=1 (ok, 36s), r=2 (ok, 48s), r=4 (ok, 196s)
+Levels: r=1 (ok, 42s), r=2 (ok, 48s), r=4 (ok, 186s), r=8 (process failed: ['coupler', 'solid'] (exit [1, 1]), 746s)
 
 **two_way: errors at t_c = t_f - dt_0 and max over time, vs 1/r**
 

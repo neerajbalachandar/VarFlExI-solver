@@ -1,16 +1,16 @@
 {
   "config_snapshots": {
     "coupling": {
-      "sha256": "5d38ce958875e99a5226b58907158c97223bb571c755ec846c197c5da6b23871",
-      "path": "_run_metadata/mms_two_way_L4_1796367638462778/coupling_params.yaml"
+      "sha256": "b2475d72f485bd80b159e6357db9c75a1f61410247c9ece43ad42451d4b115ca",
+      "path": "_run_metadata/mms_two_way_L4_1796369961476974/coupling_params.yaml"
     },
     "fluid": {
       "sha256": "91a239c0316fa0c76c24dd755eb8ef10191a86f89ca62bf8ae2e3ad3b2bce053",
-      "path": "_run_metadata/mms_two_way_L4_1796367638462778/fluid_params.yaml"
+      "path": "_run_metadata/mms_two_way_L4_1796369961476974/fluid_params.yaml"
     },
     "solid": {
       "sha256": "83f7fe8c96425b15b057d2bae8196cfa41dde9aff7d8987cb261bf8c69787a18",
-      "path": "_run_metadata/mms_two_way_L4_1796367638462778/solid_params.yaml"
+      "path": "_run_metadata/mms_two_way_L4_1796369961476974/solid_params.yaml"
     }
   },
   "effective": {
@@ -105,9 +105,9 @@
     "dynamic_particle_prefix": "mms_two_way_L4_pfield",
     "core_spreading_beta": 1.0
   },
-  "run_id": "1796367638462778",
-  "created_utc": "2026-12-04T07:00:38.518",
-  "created_unix": 1.796367638553081e9,
+  "run_id": "1796369961476974",
+  "created_utc": "2026-12-04T07:39:21.531",
+  "created_unix": 1.796369961563558e9,
   "run_name": "mms_two_way_L4",
   "schema_version": 1
 }

@@ -1,7 +1,7 @@
 total_time: 0.03
 n_steps: 40
 host: 127.0.0.1
-port: 49359
+port: 40801
 comm_nspan: 32
 audit_transfer_metrics: true
 span_sampling_mode: midpoint

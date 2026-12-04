@@ -1,25 +1,25 @@
 {
   "config_snapshots": {
     "coupling": {
-      "sha256": "6c954d0eb07d69788ec347cb76e3185b97bc011de062c6fbaae809bf3da6493d",
-      "path": "_run_metadata/mms_two_way_L1_1796367541343908/coupling_params.yaml"
+      "sha256": "b43a4668c1c40f167118cae54b8aa44fee97af22fc8d2e4bd1f0a65b7acf50c4",
+      "path": "_run_metadata/mms_two_way_L2_1796369905797410/coupling_params.yaml"
     },
     "fluid": {
-      "sha256": "a75f69af66eb66e9d896dad4b752e5658fd051e660776adaf9fdc206ba4db9bd",
-      "path": "_run_metadata/mms_two_way_L1_1796367541343908/fluid_params.yaml"
+      "sha256": "08f30ef74198a73a8614089d88253785083024572a2eb7980890ab73d2c9847c",
+      "path": "_run_metadata/mms_two_way_L2_1796369905797410/fluid_params.yaml"
     },
     "solid": {
-      "sha256": "e2071796d1cd33711957f4a8c60d7ac855a7ede91b75d06e0c7933b6a9fb7153",
-      "path": "_run_metadata/mms_two_way_L1_1796367541343908/solid_params.yaml"
+      "sha256": "e54304c0f9dfc9ad5a973d0d632df29d2fc87865e19fbf6859e87e50b8c0c989",
+      "path": "_run_metadata/mms_two_way_L2_1796369905797410/solid_params.yaml"
     }
   },
   "effective": {
-    "sigma_vpm_overwrite": 0.095625,
+    "sigma_vpm_overwrite": 0.0478125,
     "nu": 1.0e-6,
     "viscous_scheme": "None",
     "unsteady_force_model": "none",
-    "n_span": 8,
-    "dt": 0.003,
+    "n_span": 16,
+    "dt": 0.0015,
     "p_per_step": 0,
     "lambda_vpm": 2.125,
     "lift_direction": [
@@ -43,11 +43,11 @@
     "vinf": 15.0,
     "root_chord": 0.12,
     "twist_root": 0.0,
-    "static_particle_prefix": "mms_two_way_L1_staticpfield",
+    "static_particle_prefix": "mms_two_way_L2_staticpfield",
     "force_application_eta_chord": 0.25,
     "twist_tip": 0.0,
     "mms": {
-      "manifest": "/home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_1/mms_manifest.json",
+      "manifest": "/home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_2/mms_manifest.json",
       "shedding": false,
       "particle_pruning": false,
       "vpm_relaxation": "none",
@@ -67,7 +67,7 @@
       "p": 4,
       "relative_tolerance": 0.001
     },
-    "nsteps": 10,
+    "nsteps": 20,
     "aoa_deg": 5.0,
     "freestream": {
       "wavenumber": [
@@ -102,12 +102,12 @@
     "unsteady_shedcrit": 1.0e-10,
     "rho": 1.225,
     "tip_chord": 0.12,
-    "dynamic_particle_prefix": "mms_two_way_L1_pfield",
+    "dynamic_particle_prefix": "mms_two_way_L2_pfield",
     "core_spreading_beta": 1.0
   },
-  "run_id": "1796367541343908",
-  "created_utc": "2026-12-04T06:59:01.398",
-  "created_unix": 1.79636754143595e9,
-  "run_name": "mms_two_way_L1",
+  "run_id": "1796369905797410",
+  "created_utc": "2026-12-04T07:38:25.851",
+  "created_unix": 1.796369905883618e9,
+  "run_name": "mms_two_way_L2",
   "schema_version": 1
 }

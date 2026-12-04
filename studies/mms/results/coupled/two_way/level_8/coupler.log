@@ -1,0 +1,73 @@
+Starting coupling server...
+Coupling config: NSTEPS=80, FORCE_RELAX=1.0, GEOM_RELAX=1.0
+Waiting for fluid and solid role handshakes...
+Solid connected from ('127.0.0.1', 41808).
+Fluid connected from ('127.0.0.1', 36416).
+Both participants connected.
+
+--- Step 1 ---
+Transfer configuration: {'force_transfer_mode': 'crm', 'displacement_transfer_mode': 'crm', 'crm_moment_conservative': False, 'crm_minimum_active_force_weight': None, 'crm_max_moment_constraint_residual': None, 'rbf_radius': 0.03, 'rbf_neighbors': 24, 'eta_force': 0.25, 'load_time_level': 'extrapolated', 'operator_adjointness_relative_error': 1.5777321365375592e-16, 'n_structural_dof': 83525, 'crm_mixed_moment_constraint': False, 'crm_mixed_moment_fallback_panels': None, 'crm_max_abs_mixed_second_moment_m2': None, 'crm_force_operator_setup_time_s': 1.1705927599978168, 'rbf_force_operator_setup_time_s': 0.0, 'rbf_geometry_operator_setup_time_s': 0.0, 'crm_geometry_operator_setup_time_s': 0.16143984199152328, 'force_relax': 1.0, 'unsteady_force_model': 'none', 'lift_direction': [-0.08715574274765818, 0.0, 0.9961946980917455], 'drag_direction': [0.9961946980917455, 0.0, 0.08715574274765818], 'time_convention': 'row k: fluid force at fluid_time_s=(k-1)dt on the geometry of solid step k-1; solid step k integrates [t_(k-1), t_k], solid_interval_end_s=k dt'}
+
+--- Step 2 ---
+
+--- Step 3 ---
+
+--- Step 4 ---
+
+--- Step 5 ---
+
+--- Step 6 ---
+
+--- Step 7 ---
+
+--- Step 8 ---
+
+--- Step 9 ---
+
+--- Step 10 ---
+
+--- Step 11 ---
+
+--- Step 12 ---
+
+--- Step 13 ---
+
+--- Step 14 ---
+
+--- Step 15 ---
+
+--- Step 16 ---
+
+--- Step 17 ---
+
+--- Step 18 ---
+
+--- Step 19 ---
+
+--- Step 20 ---
+
+--- Step 21 ---
+
+--- Step 22 ---
+
+--- Step 23 ---
+
+--- Step 24 ---
+
+--- Step 25 ---
+
+--- Step 26 ---
+
+--- Step 27 ---
+
+--- Step 28 ---
+Traceback (most recent call last):
+  File "/home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/coupling/varflexi.py", line 761, in <module>
+    main()
+  File "/home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/coupling/varflexi.py", line 757, in main
+    coupler.run()
+  File "/home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/coupling/varflexi.py", line 601, in run
+    diag = self.read_json_line(solid_file, "Solid force-transfer diagnostic")
+  File "/home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/coupling/varflexi.py", line 227, in read_json_line
+    raise RuntimeError(f"{name} disconnected or sent empty line")
+RuntimeError: Solid force-transfer diagnostic disconnected or sent empty line

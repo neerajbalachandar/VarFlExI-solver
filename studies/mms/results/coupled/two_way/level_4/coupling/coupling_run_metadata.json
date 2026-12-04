@@ -13,10 +13,10 @@
   "crm_mixed_moment_constraint": false,
   "crm_mixed_moment_fallback_panels": null,
   "crm_max_abs_mixed_second_moment_m2": null,
-  "crm_force_operator_setup_time_s": 0.3411359510209877,
+  "crm_force_operator_setup_time_s": 0.286336744989967,
   "rbf_force_operator_setup_time_s": 0.0,
   "rbf_geometry_operator_setup_time_s": 0.0,
-  "crm_geometry_operator_setup_time_s": 0.05574603599961847,
+  "crm_geometry_operator_setup_time_s": 0.0629045890236739,
   "force_relax": 1.0,
   "unsteady_force_model": "none",
   "lift_direction": [

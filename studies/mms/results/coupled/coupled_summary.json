@@ -9,7 +9,7 @@
           "solid": 0,
           "fluid": 0
         },
-        "wall_s": 36.03147554397583
+        "wall_s": 42.0418586730957
       },
       {
         "r": 2,
@@ -19,7 +19,7 @@
           "solid": 0,
           "fluid": 0
         },
-        "wall_s": 48.04984951019287
+        "wall_s": 48.04889678955078
       },
       {
         "r": 4,
@@ -29,7 +29,17 @@
           "solid": 0,
           "fluid": 0
         },
-        "wall_s": 196.19525790214539
+        "wall_s": 186.17620015144348
+      },
+      {
+        "r": 8,
+        "status": "process failed: ['coupler', 'solid'] (exit [1, 1])",
+        "exit_codes": {
+          "coupler": 1,
+          "solid": 1,
+          "fluid": 1
+        },
+        "wall_s": 745.7440996170044
       }
     ],
     "scale": [

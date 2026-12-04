@@ -1,8 +1,8 @@
 total_time: 0.03
-n_steps: 10
+n_steps: 20
 host: 127.0.0.1
-port: 44483
-comm_nspan: 8
+port: 57645
+comm_nspan: 16
 audit_transfer_metrics: true
 span_sampling_mode: midpoint
 custom_span_stride: null
@@ -21,4 +21,4 @@ force_change_warning_relative: 0.5
 force_change_warning_interval: 20
 epsilon_reg: 1e-16
 debug_io: null
-results_root: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_1/
+results_root: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/two_way/level_2/
