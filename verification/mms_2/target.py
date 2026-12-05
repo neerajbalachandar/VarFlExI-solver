@@ -19,6 +19,11 @@ Manufactured unknowns
   reconstruction keeps the bound vortex straight and fixed.  This avoids the
   logarithmically divergent self-induction of a curved line vortex, which has
   no convergent lifting-line limit.
+  Finite-rotation targets (`finite_twist`, `finite_twist_cosine`; used with the
+  solid rotation_model finite): chord sections rotate rigidly by
+  phi(y,t) = theta0 Z(y/b) S(t) about x_bv, u* = (x-x_bv)(cos phi - 1) +
+  a_u (x-x_bv) Z S, w* = -(x-x_bv) sin phi (still linear in x), and th* makes the
+  director normal to the deformed surface plus eps_s psi S.  Not separable in t.
   The standalone spatial structural study may select `twist_cosine`, replacing
   `(y/b)^2` in both spanwise fields by `1 - cos(pi*y/(2b))` to avoid an
   accidentally P2-exact spatial target while preserving the straight bound line.
@@ -63,6 +68,9 @@ FOUR_PI = 4.0 * math.pi
 # --------------------------------------------------------------------------
 # Configuration
 # --------------------------------------------------------------------------
+FINITE_SHAPES = ("finite_twist", "finite_twist_cosine")
+
+
 def load_config(path: Path | str | None = None) -> dict:
     path = Path(path) if path is not None else HERE / "mms_config.yaml"
     with open(path, encoding="utf-8") as stream:
@@ -202,6 +210,8 @@ class MMSTarget:
         b, c, xb = self.span, self.chord, self.x_bv
         eta = y / b
         th0, au, eps = float(st["theta0"]), float(st["a_u"]), float(st["eps_shear"])
+        if st.get("shape") in FINITE_SHAPES:
+            raise ValueError("finite targets are not separable: use plate_state(x, y, t, k)")
         if st.get("shape", "twist") == "p2_bending":
             # Exactly representable by the P2 mixed element (temporal study).
             w = th0 * b * eta ** 2
@@ -227,7 +237,65 @@ class MMSTarget:
         psi_y = eta ** 2 * np.cos(math.pi * x / c)
         return np.array([u, v, w, w_x + eps * psi_x, w_y + eps * psi_y])
 
+    def _span_profile(self, eta):
+        b = self.span
+        if self.structure.get("shape") == "finite_twist":
+            return eta ** 2, 2.0 * eta / b
+        return 1.0 - np.cos(0.5 * math.pi * eta), 0.5 * math.pi / b * np.sin(0.5 * math.pi * eta)
+
+    def _finite_state(self, x, y, t, k=0):
+        """k-th time derivative (k <= 2) of the finite target (u, v, w, theta_x, theta_y)."""
+        st = self.structure
+        x = np.asarray(x, dtype=float); y = np.asarray(y, dtype=float)
+        th0, au, eps = float(st["theta0"]), float(st["a_u"]), float(st["eps_shear"])
+        eta = y / self.span
+        Z, Z_y = self._span_profile(eta)
+        xr = x - self.x_bv
+        S = [self.S(t, j) for j in range(3)]
+        phi = [th0 * Z * S[j] for j in range(3)]           # phi, phi_t, phi_tt
+        c, s_ = np.cos(phi[0]), np.sin(phi[0])
+        # g = cos(phi) - 1, h = -sin(phi) and their time derivatives
+        g = [c - 1.0, -s_ * phi[1], -c * phi[1] ** 2 - s_ * phi[2]]
+        h = [-s_, -c * phi[1], s_ * phi[1] ** 2 - c * phi[2]]
+        if k > 2:
+            raise ValueError(k)
+        u = xr * g[k] + au * xr * Z * S[k]
+        w = xr * h[k]
+        if k == 0:
+            th = self._finite_theta(x, y, t)
+        else:   # theta derivatives (not used by the fluid): central differences in t
+            dt = 1.0e-5
+            if k == 1:
+                th = (self._finite_theta(x, y, t + dt) - self._finite_theta(x, y, t - dt)) / (2 * dt)
+            else:
+                th = (self._finite_theta(x, y, t + dt) - 2 * self._finite_theta(x, y, t)
+                      + self._finite_theta(x, y, t - dt)) / dt ** 2
+        return np.array([u, 0.0 * x, w, th[0], th[1]])
+
+    def _finite_theta(self, x, y, t):
+        """theta with director = unit normal of the deformed surface, plus eps_s psi S."""
+        st = self.structure
+        th0, au, eps = float(st["theta0"]), float(st["a_u"]), float(st["eps_shear"])
+        eta = y / self.span
+        Z, Z_y = self._span_profile(eta)
+        xr = x - self.x_bv
+        S = self.S(t)
+        phi, phi_y = th0 * Z * S, th0 * Z_y * S
+        u_x = np.cos(phi) - 1.0 + au * Z * S
+        u_y = -xr * np.sin(phi) * phi_y + au * xr * Z_y * S
+        w_x, w_y = -np.sin(phi), -xr * np.cos(phi) * phi_y
+        F1 = np.stack(np.broadcast_arrays(1.0 + u_x, 0.0 * u_x, w_x), axis=-1)
+        F2 = np.stack(np.broadcast_arrays(u_y, 1.0 + 0.0 * u_y, w_y), axis=-1)
+        n = np.cross(F1, F2)
+        r = np.hypot(n[..., 0], n[..., 1])
+        ratio = np.where(r > 1e-14, np.arctan2(r, n[..., 2]) / np.where(r > 1e-14, r, 1.0), 1.0 / n[..., 2])
+        c = self.chord
+        return np.array([-n[..., 0] * ratio + eps * eta ** 2 * np.sin(math.pi * x / c) * S,
+                         -n[..., 1] * ratio + eps * eta ** 2 * np.cos(math.pi * x / c) * S])
+
     def plate_state(self, x, y, t, k=0):
+        if self.structure.get("shape") in FINITE_SHAPES:
+            return self._finite_state(x, y, t, k)
         return self.plate_shape(x, y) * self.S(t, k)
 
     def surface_point(self, x, y, t, k=0):

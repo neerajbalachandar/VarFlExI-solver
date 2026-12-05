@@ -11,13 +11,17 @@ This study runs it on the paper baseline: `mms_config.yaml` is a copy of
 * the standalone structural spatial target and rVPM spatial refinement path used
   for the paper figures. The spatial plate test uses a cosine span profile;
   coupled and temporal studies retain the original twist target.
+* `structural.finite` and the coupled variant `two_way_finite`: the same studies with the geometrically
+  exact plate (`rotation_model: finite`) on a finite-twist target (rotations up to 1.2 rad standalone,
+  0.64 rad coupled); see "Finite rotations" in `verification/mms_2/README.md`.
 
 ```bash
 ./run.sh scalar        # scalar generalized-alpha check                     seconds
-./run.sh structural    # plate: static nonlinear spatial + dynamic temporal  ~3 min
+./run.sh structural    # plate: spatial + temporal, small and finite rotations ~25 min
+./run.sh finite        # finite rotations only: plate spatial + temporal, coupled two_way_finite r = 1..8  ~1.5-2 h
 ./run.sh transfer      # CRM / MC-CRM / RBF force and displacement transfer  ~2 min
 ./run.sh vpm           # free-space rVPM field (Julia, direct sums)          ~20-40 min
-./run.sh coupled       # two-way r = 1,2,4,8; other variants r = 1,2,4
+./run.sh coupled       # all variants r = 1,2,4,8 (two_way, prescribed_structure, bc_without_surface_velocity, two_way_finite)
 ./run.sh coupled --levels 1,2,4,8 --variants two_way    # explicitly run paper's two-way path
 ./run.sh selftest      # analytic identities, Julia/Python agreement          ~2 min
 ./run.sh all           # all of the above

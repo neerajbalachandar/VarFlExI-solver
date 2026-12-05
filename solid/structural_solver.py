@@ -110,7 +110,9 @@ class StructuralSolver:
         with open(manifest_path, encoding="utf-8") as stream:
             manifest = json.load(stream)
         self.mms_manifest = manifest
-        self.mms_variant = str(manifest.get("variant", "two_way"))
+        # base behaviour (two_way | prescribed_structure | bc_without_surface_velocity) of
+        # derived variants such as two_way_finite (coupled.py variant_overrides)
+        self.mms_variant = str(manifest.get("base_variant", manifest.get("variant", "two_way")))
         target = MMSTarget.from_manifest(manifest["target"])
         load_mode = manifest["solid"]["load_mode"]
         self.mms_target = PlateMMS(target, self.model, self.solid_config,

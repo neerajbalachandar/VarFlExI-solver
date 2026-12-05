@@ -7,6 +7,9 @@
 #   ./run.sh --analyse-only [--sets smoke,operators]    # figures/ + tables/ from results/
 #   ./run.sh all                                        # operator + coupled smoke + analysis
 #   ./run.sh paper [--shard I/N --port P]               # operator + coupled set operators + analysis
+# Disk: particle-field snapshots (HDF5, visualisation / optional wake_field.py only; no paper item
+# reads them) are written every NSTEPS_SAVE steps in the paper target (default 500; ~0.2 kB per
+# particle per snapshot, the Table 3 wake reaches ~2e5 particles). NSTEPS_SAVE=40 restores dense output.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
@@ -40,7 +43,8 @@ case "$cmd" in
       prev="$a"
     done
     if [ "$shard0" -eq 1 ]; then python operator_verification.py; fi
-    python ../common/run_study.py --set operators --resume --keep-going "$@" \
+    python ../common/run_study.py --set operators --resume --keep-going \
+      --override fluid.nsteps_save="${NSTEPS_SAVE:-500}" "$@" \
       || echo "[work_conservation] some operator pairs failed; see results/operators/<pair>/run.log" >&2
     python analysis/work_conservation_analysis.py
     ;;

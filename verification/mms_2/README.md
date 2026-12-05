@@ -134,6 +134,9 @@ the solver.
 |---|---|---|---|
 | structural spatial | mesh 4×16 → 32×128, static nonlinear | L2 / H1 of each field | 3 / 2 |
 | structural temporal | dt, P2-exact target (zero spatial error) | L2 at final time | 2 |
+| structural spatial, finite rotations | mesh 4×16 → 32×128, static, `rotation_model: finite`, rotations to 1.2 rad | L2 / H1 of each field | 3 / 2 |
+| structural temporal, finite rotations | dt on a fixed 16×64 mesh, Ω = 4·10⁴ rad/s, undamped | successive-dt differences (and L2 vs q*) | 2 |
+| coupled `two_way_finite` | as coupled, solid `rotation_model: finite`, rotations to 0.64 rad | as coupled | 1 |
 | scalar gen-α | dt | relative error | 2 |
 | transfer (force) | n_span, mesh | plate response to transferred vs continuum load | 2 |
 | transfer (displacement) | n_span, mesh | LE/TE station displacement | 2 |
@@ -166,6 +169,46 @@ Variants:
   the kinematic surface velocity `u_kin` (the pre-F2 production behaviour).
   The fluid includes `u_kin`, so this variant must plateau; the finest two
   levels are near 1% in Γ. Before the fix it was the only variant that converged.
+
+## Finite rotations
+
+* **Why.** The small-rotation MMS (θ0 = 0.02 rad, `rotation_model: small`) verifies only the
+  moderate-rotation plate. The geometrically exact plate has its own:
+  * strain measures: E = (FᵀF − I)/2, κ = −(Fᵀ∇d + ∇dᵀF)/2, γ = Fᵀd;
+  * director d(θ);
+  * director rotary inertia.
+  These terms vanish, or are invisible, at θ0 = 0.02. `structural.finite` and the coupled variant
+  `two_way_finite` verify them at rotations of order 1 rad.
+* **Target** (`finite_twist`, `finite_twist_cosine`). Chord sections rotate rigidly by
+  φ = θ0 Z(y/b) S(t) about x_bv:
+  * u = (x − x_bv)(cos φ − 1) + a_u (x − x_bv) Z S, v = 0, w = −(x − x_bv) sin φ.
+  * u and w stay linear in x, so the fluid's bound vortex stays straight, as in the small target.
+  * θ puts the director on the unit normal of the deformed surface (θ = −(n_xy/n_z) atan(|n_xy|/n_z)/(|n_xy|/n_z)),
+    plus ε_s ψ S, so that the transverse shear is small but nonzero.
+  * The target is not separable in time, so `solid_source.py` differentiates it with respect to a UFL
+    time variable. The gradients inside θ are written analytically, because UFL's `diff` does not
+    pass through `grad`.
+  * `target.py` and `fluid_mms.jl` carry the same u, w with their time derivatives.
+* **Independent source.** `PlateMMS.internal_finite` is the UFL derivative of the strain energy
+  ψ(E, κ, γ) with respect to (∇u, ∇w, θ, ∇θ). Production writes δE, δκ, δγ by hand.
+  * The director is built by the Rodrigues formula with its own series.
+  * The rotary inertia uses the exact ∂²d(θ*(t))/∂t² (production: J a + H[v, v] at the generalized-α stage).
+  * At the exact state, both agree with the production forms to round-off (1e-15).
+* **Term visibility.** A defect is only detectable where its term is a visible part of the source.
+  `PlateMMS.term_visibility` reports:
+  * |s − s_small|/|s| per block: the part of the source that only the finite terms produce;
+  * the rotary and director-specific inertia shares of the θ block.
+
+  These go to `structural_summary.json`, `coupled/two_way_finite/term_visibility.json` and the report.
+  * At the paper frequency (Ω = 40 rad/s), the rotary inertia is 1.5e-7 of the θ source. This is true
+    for the small model too.
+  * The finite temporal study therefore uses Ω = 4·10⁴ rad/s without Rayleigh damping. The rotary
+    inertia is then ~15 % of the θ source, and its director-specific part ~0.4 %.
+  * The damping operator is linear, the same in both models, and verified by the small-model
+    temporal study.
+* **Spatial error in the temporal study.** The finite target is not P2-exact. The temporal study
+  therefore also reports successive-dt differences on its fixed mesh, in which the spatial error
+  cancels.
 
 ## Settings that differ from production (and why)
 

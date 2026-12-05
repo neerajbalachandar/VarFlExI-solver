@@ -613,7 +613,7 @@ else:
 # ## MMS: Table 7 (observed orders), Fig. 5, Table 9 (reconstruction), Table 11 (parameters)
 
 # %%
-from fig5_plot import ls_order, plot_fig5  # noqa: E402
+from fig5_plot import ls_order, plot_fig5, plot_fig5_finite  # noqa: E402
 
 MMS_CFG = yload(STUDIES / "mms" / "mms_config.yaml")
 MMS_RES = ROOT / MMS_CFG.get("output_dir", "studies/mms/results")
@@ -679,6 +679,27 @@ def table7_mms() -> Path | None:
         ["Control cases", rf"Prescribed-structure circulation: {_o(pr, 'x', 'e_gamma')}; surface velocity omitted: "
          rf"{_o(ng, 'x', 'e_gamma')}"],
     ]
+    # Finite rotations (rotation_model finite, geometrically exact director plate)
+    spf = _rd("structural/structural_spatial_finite.csv")
+    tmf = _rd("structural/structural_temporal_finite_production_alpha_selfconvergence.csv")
+    twf = _coupled("two_way_finite")
+    if twf is not None:
+        twf["x"] = 1.0 / twf["r"]
+    if spf is not None or tmf is not None:
+        rot = ""
+        if spf is not None and "max_rotation_rad" in spf:
+            rot = f" (rotations up to {float(spf['max_rotation_rad'].max()):.2f} rad)"
+        rows.append(["Structural, finite rotations",
+                     rf"Plate spatial $L^2$ ($u_0$, $w$, $\theta_x$, $\theta_y$){rot}: {_o(spf, 'h_span', 'e_u')}, "
+                     rf"{_o(spf, 'h_span', 'e_w')}, {_o(spf, 'h_span', 'e_theta_x')}, {_o(spf, 'h_span', 'e_theta_y')}; "
+                     rf"$H^1$ ($w$, $\boldsymbol\theta$): {_o(spf, 'h_span', 'e_w_h1')}, {_o(spf, 'h_span', 'e_theta_h1')}; "
+                     rf"temporal, successive-$\Delta t$ differences ($u_0$, $w$, $\theta_x$, $\theta_y$): "
+                     rf"{_o(tmf, 'dt', 'd_u')}, {_o(tmf, 'dt', 'd_w')}, {_o(tmf, 'dt', 'd_theta_x')}, {_o(tmf, 'dt', 'd_theta_y')}"])
+    if twf is not None:
+        rows.append([f"Coupled, two-way, finite rotations ({lv(twf)})",
+                     rf"Circulation, panel force: {_o(twf, 'x', 'e_gamma')}, {_o(twf, 'x', 'e_force')}; "
+                     rf"plate ($w$, $\theta_x$, $\theta_y$, $u_0$): {_o(twf, 'x', 'solid_e_w')}, {_o(twf, 'x', 'solid_e_theta_x')}, "
+                     rf"{_o(twf, 'x', 'solid_e_theta_y')}, {_o(twf, 'x', 'solid_e_u')}"])
     p = TAB / "table7_mms_orders.tex"
     lines = ["\\begin{table*}[t]", "\\centering",
              "\\caption{Least-squares observed orders in the MMS studies (all refinement levels).}",
@@ -696,6 +717,12 @@ if paths:
     done("Fig. 5 (MMS convergence)", paths[0])
 else:
     skip("Fig. 5 (MMS convergence)", "fig5_mms", FIG, "no MMS results")
+paths = plot_fig5_finite(MMS_RES, FIG) if MMS_RES.is_dir() else []
+if paths:
+    done("Fig. 5b (MMS, finite rotations)", paths[0])
+else:
+    skip("Fig. 5b (MMS, finite rotations)", "fig5b_mms_finite", FIG,
+         "run studies/mms ./run.sh finite (structural finite parts + coupled two_way_finite)")
 
 
 def table9_reconstruction() -> Path | None:
@@ -773,6 +800,21 @@ def table11_mms_params() -> Path | None:
         note = (r" The plate spatial study uses $\Theta(y)=\theta_0[1-\cos(\pi y/2b)]$ (in $\hat w$ and $\hat u_0$) so "
                 r"that the target is not exactly representable by P2; the coupled study uses $\Theta(y)=\theta_0(y/b)^2$; "
                 r"the temporal study uses a P2-exact bending field $\hat w=\theta_0 b(y/b)^2$.")
+    fin = MMS_CFG.get("structural", {}).get("finite")
+    fcv = MMS_CFG.get("coupled", {}).get("variant_overrides", {}).get("two_way_finite", {}).get("structure")
+    if fin:
+        fs, ft = {**fin.get("structure", {}), **fin["spatial"].get("structure", {})}, \
+            {**st, **fin.get("structure", {}), **fin["temporal"].get("structure", {})}
+        note += (r" Finite-rotation MMS (geometrically exact director plate): chord sections rotate rigidly by "
+                 r"$\phi=\theta_0 Z(y/b)S(t)$ about $x_{bv}$, $\hat u_0=(x-x_{bv})(\cos\phi-1)+a_u(x-x_{bv})ZS$, "
+                 r"$\hat w=-(x-x_{bv})\sin\phi$, and $\boldsymbol\theta$ places the director on the normal of the "
+                 r"deformed surface plus $\epsilon_s\boldsymbol\psi S$; "
+                 f"spatial: $\\theta_0$ = {fs.get('theta0'):g} rad, $a_u$ = {sci(fs.get('a_u'))}, "
+                 f"$\\epsilon_s$ = {sci(fs.get('eps_shear'))} rad, at $S=2$; temporal: $\\omega_q$ = {ft.get('omega'):g} "
+                 r"rad s$^{-1}$ without Rayleigh damping, so that the rotary inertia enters the source")
+        if fcv:
+            note += f"; coupled: $\\theta_0$ = {fcv.get('theta0'):g} rad"
+        note += "."
     return write_tex("table11_mms_parameters", "llll", ["Parameter", "Value", "Parameter", "Value"], rows,
                      "Parameters of the manufactured solution, Eqs.~(52)--(54)." + note, "tab:mms_parameters")
 

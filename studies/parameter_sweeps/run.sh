@@ -8,6 +8,9 @@
 #   ./run.sh --analyse-only [--sets smoke,conv_dt]   # figures/ + tables/ from results/
 #
 # Everything except --analyse-only is passed to ../common/run_study.py.
+# Disk: particle-field snapshots (HDF5, visualisation / optional wake_field.py only; no paper item
+# reads them) are written every NSTEPS_SAVE steps in the paper target (default 500; ~0.2 kB per
+# particle per snapshot, the Table 3 wake reaches ~2e5 particles). NSTEPS_SAVE=40 restores dense output.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
@@ -25,7 +28,8 @@ export MPLBACKEND="${MPLBACKEND:-Agg}"
 if [ "${1:-}" = "paper" ]; then
   shift
   python ../common/run_study.py --set conv_dt --set conv_dt_fixed_sigma --set conv_nspan --set conv_pps \
-    --set conv_solid_mesh --set physical_stiffness --resume --keep-going "$@" \
+    --set conv_solid_mesh --set physical_stiffness --resume --keep-going \
+    --override fluid.nsteps_save="${NSTEPS_SAVE:-500}" "$@" \
     || echo "[parameter_sweeps] some cases failed; see results/<set>/<case>/run.log" >&2
   python analysis/sensitivity_analysis.py
   exit 0

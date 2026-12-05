@@ -24,6 +24,7 @@ be updated; **TO RUN** = simulations not run yet (command in `studies/COMMANDS.m
 | (new) time-complexity figure, Sec. 5.1 | `figures/fig_time_complexity.pdf` | TO RUN | `paper_table6/`, `particle_growth/` |
 | Table 7 MMS orders | `tables/table7_mms_orders.tex` | CHANGES | `mms/results/` |
 | Fig. 5 MMS | `figures/fig5_mms.pdf` | CHANGES (regenerated) | `mms/results/` |
+| (new) Fig. 5b MMS, finite rotations | `figures/fig5b_mms_finite.pdf` | TO RUN (`mms/run.sh finite`) | `mms/results/structural/*_finite*`, `coupled/two_way_finite/` |
 | Table 8 sweep ranges | `tables/table8_sweeps.tex` | OK | `parameter_sweeps/cases.yaml` |
 | (legacy) Table 8b sweep QoIs | `tables/table8b_sweep_qois.tex` | DROPPED (revision plan 23) | `parameter_sweeps/results/paper_*` |
 | (legacy) Fig. 6 tip displacement vs dt | `figures/fig6_dt_tip_displacement.pdf` | DROPPED (replaced by Fig. A1; drawn only if paper_* is run) | `parameter_sweeps/results/paper_dt/` |
@@ -176,6 +177,22 @@ has the fourth level.
 * **Transfer:** RBF on the P2 trace (`rbf_source_space: p2_trace`) in Table 4, Table 7 and the MMS.
 * **Cost (P3):** Table 6b exponents from the scaling sets only.
 * **MMS (P4):** coupled levels r = 1, 2, 4, 8 for all three variants.
+* **MMS, finite rotations (new):** the paper MMS now also verifies the geometrically exact plate
+  (`rotation_model: finite`). Before this, it used only the small-rotation model at theta0 = 0.02 rad, so
+  it did not verify the finite model. The `finite_rotations/verify.py` MMS builds its source from the
+  production forms themselves, so it checks convergence but not the transcription.
+  * Structural: spatial (static, rotations up to 1.2 rad) and temporal (successive-dt differences;
+    Omega = 4e4 rad/s, no damping, so that the director rotary inertia carries ~15 % of the
+    rotation-equation source).
+  * Coupled: variant `two_way_finite`, rotations up to 0.64 rad.
+  * The source is an independent transcription: energy derivative, Rodrigues director, exact d_tt.
+  * Each run writes term-visibility ratios, i.e. the share of the source that only the finite terms
+    produce.
+  * Outputs: new rows in Table 7, new blocks in Table 9, a note in Table 11, new Fig. 5b
+    (`fig5b_mms_finite`).
+  * Command: `studies/mms/run.sh finite` (or `paper`).
+  * Paper text to update: Sec. 6-7 (the MMS covers both rotation models); the finite-rotation section
+    can cite Table 7 / Fig. 5b.
 
 ## Decisions for the authors before the long runs
 1. Heathcote plate properties: keep the study presets, or something else? (Table 5, Figs. 3-4.)
