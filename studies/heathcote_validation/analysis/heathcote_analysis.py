@@ -651,6 +651,8 @@ def sensitivity_table(results: list[Result]) -> pd.DataFrame:
 
 def summary_csv(results: list[Result]) -> pd.DataFrame:
     df = pd.DataFrame([{k: v for k, v in r.info.items() if k != "tip_harmonic"} for r in results])
+    if df.empty:
+        return df
     TAB.mkdir(parents=True, exist_ok=True)
     df.to_csv(TAB / "heathcote_cases_summary.csv", index=False)
     return df

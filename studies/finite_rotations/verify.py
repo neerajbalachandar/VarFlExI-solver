@@ -41,7 +41,7 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "solid"))
-OUT = HERE / "results"
+OUT = HERE / "results" / "verify"   # the coupled runs go to results/<set>/<case>/
 
 from dolfin import (  # noqa: E402
     Constant, DirichletBC, Expression, Function, Measure, MeshFunction, SpatialCoordinate, TestFunction,

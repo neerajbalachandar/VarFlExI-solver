@@ -35,7 +35,7 @@ be updated; **TO RUN** = simulations not run yet (command in `studies/COMMANDS.m
 | Table 11 MMS parameters | `tables/table11_mms_parameters.tex` | CHANGES (caption) | `mms/mms_config.yaml` |
 | (new) Table 4b work defect under refinement | `tables/table4b_wc_refinement.tex` | OK (copied) | `work_conservation/tables/wc_table2_refinement.*` |
 | (new) Table 4c force-transfer consistency | `tables/table4c_wc_consistency.tex` | OK (copied) | `work_conservation/tables/wc_table4_consistency.*` |
-| (new) Table 4d coupled energy balance | `tables/table4d_wc_coupled.tex` | TO RUN (smoke only now) | `work_conservation/results/operators/` |
+| (new) Table 4d coupled energy balance | `tables/table4d_wc_coupled.tex` | TO RUN | `work_conservation/results/operators/` |
 | (new) Fig. 4b Heathcote phase lag (cf. Heathcote Fig. 5b) | `figures/fig4b_heathcote_phase_lag.pdf` | TO RUN | `heathcote_validation/results/fig4_kg_sweep/`, `fig3_kg182/` |
 | (new) Heathcote ramp independence | `figures/fig_heathcote_ramp.pdf` | TO RUN | `heathcote_validation/results/ramp/` |
 | (new) Table 5b R and phase vs experiment (GCI bands) | `tables/table5b_heathcote_results.tex` | TO RUN | Heathcote paper sets |

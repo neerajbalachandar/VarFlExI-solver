@@ -109,7 +109,7 @@ shape functions.
   *Status (done):* done (all families, levels 10-160 + Table 3 mesh, Julia replica 9.6e-17).
 - [ ] Run the coupled work-conservation smoke set, then the Table-3
   `operators` set after smoke passes.
-  *Status (open, run pending):* smoke done (8 pairs). The Table 3 `operators` set now has 9 pairs (incl.
+  *Status (open, run pending):* smoke passed (8 pairs; outputs removed 2026-12-06). The Table 3 `operators` set now has 9 pairs (incl.
   `rbf_p2_rbf_p2`); run with `cd studies/work_conservation && ./run.sh paper` (about 16-18 h; COMMANDS.md, P-section).
 - [x] Compare against CRM, MC-CRM+\(\mu\), and Wendland-C2 RBF.  Exclude the
   retired Shepard-type filter from new runs, figures, tables, and paper claims.

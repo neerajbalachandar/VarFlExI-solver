@@ -28,7 +28,9 @@ cd studies/work_conservation    && ./run.sh all                                &
 cd studies/time_complexity      && ./run.sh                                    && cd ../..   # default = smoke
 cd studies/parameter_sweeps     && ./run.sh --set smoke && ./run.sh --analyse-only --sets smoke && cd ../..
 cd studies/heathcote_validation && ./run.sh --set smoke && ./run.sh --analyse-only && cd ../..
+studies/clean_smoke.sh --yes     # then remove every smoke output again (results, smoke-only tables)
 ```
+Where every result lives: `studies/RESULTS_INDEX.md`.
 
 ### 0.3 Running cases in parallel
 `run_study.py` runs the cases of a set one after another. To use more cores,

@@ -17,7 +17,7 @@
 * **Shear.** $\gamma=\nabla w-\boldsymbol\theta$, linear.
 * **Rotary inertia.** $\rho h^3/12\,\ddot{\boldsymbol\theta}\cdot\delta\boldsymbol\theta$.
 
-This is a moderate-rotation (von Kármán-type) plate. A rigid rotation of the whole plate by angle $\alpha$ about an in-plane axis gives a spurious shear strain of order $\alpha$. The patch test measures $|\gamma|_{\rm rms}=2.1\times10^{-2}$ at 0.5 rad and $2.9$ at 3 rad (`results/patch.csv`).
+This is a moderate-rotation (von Kármán-type) plate. A rigid rotation of the whole plate by angle $\alpha$ about an in-plane axis gives a spurious shear strain of order $\alpha$. The patch test measures $|\gamma|_{\rm rms}=2.1\times10^{-2}$ at 0.5 rad and $2.9$ at 3 rad (`results/verify/patch.csv`).
 
 * **Tangent.** UFL `derivative` of the generalized-α residual, so it is exact for this residual.
 * **Nonlinear solve** (`solid/structural_solver.py` `_solve_newton_step`).
@@ -64,7 +64,7 @@ Geometrically exact director plate (Simo–Fox type), total-Lagrangian.
 * **Objectivity.**
   * A uniform rigid rotation is represented exactly (constant $\boldsymbol\theta$, affine $\mathbf u$), so the strains vanish to round-off. This is the patch test.
   * For a rigid rotation superposed on a non-uniform state, the rotated rotation-vector field is a nonlinear function of the original one. Its P2 interpolant is not the rotation of the interpolant (the Crisfield–Jelenić issue of total-Lagrangian rotation interpolation).
-  * Energy invariance therefore holds to interpolation accuracy and converges under refinement. It is measured in `results/objectivity_energy.csv`. The body-frame response of a rotated cantilever problem is measured in `objectivity_body_frame.csv`.
+  * Energy invariance therefore holds to interpolation accuracy and converges under refinement. It is measured in `results/verify/objectivity_energy.csv`. The body-frame response of a rotated cantilever problem is measured in `objectivity_body_frame.csv`.
 * **Damping.** Rayleigh damping uses the reference mass and stiffness in both models, so it is velocity-linear but not objective under finite rigid rotation. The verification runs undamped. The production plates are clamped, so they have no rigid rotation.
 
 ## 4. Coupling paths
