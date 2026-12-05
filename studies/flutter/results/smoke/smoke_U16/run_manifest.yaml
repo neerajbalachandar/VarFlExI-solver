@@ -1,0 +1,73 @@
+run_id: 16a3418d6807456fb2b680781b95a01c
+created_utc: '2026-12-05T14:56:10+00:00'
+study_name: smoke
+case_name: smoke_U16
+run_dir: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/flutter/results/smoke/smoke_U16
+baseline_config_dir: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/common/baseline
+run_config_dir: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/flutter/results/smoke/smoke_U16/config
+launch:
+  command:
+  - bash
+  - run.sh
+  env:
+    VARFLEXI_CONFIG_DIR: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/flutter/results/smoke/smoke_U16/config
+git:
+  commit: e46d1ed67b4a8ec3aca4affb19e2293492951825
+  dirty_worktree: true
+updates:
+  fluid:
+    vinf: 16.0
+    aoa_deg: 2.0
+    n_span: 12
+    sphere_factor: 12.5
+    nsteps_save: 100000
+  solid:
+    E: 20000000.0
+    nx: 6
+    ny: 24
+  coupling:
+    comm_nspan: 12
+    total_time: 0.2
+    n_steps: 100
+    port: 9801
+realised:
+  fluid:
+    vinf: 16.0
+    aoa_deg: 2.0
+    n_span: 12
+    sphere_factor: 12.5
+    nsteps_save: 100000
+    save_directory: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/flutter/results/smoke/smoke_U16/results/fluid
+  solid:
+    E: 20000000.0
+    nx: 6
+    ny: 24
+    results_root: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/flutter/results/smoke/smoke_U16/results
+  coupling:
+    comm_nspan: 12
+    total_time: 0.2
+    n_steps: 100
+    port: 9801
+    results_root: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/flutter/results/smoke/smoke_U16/results
+derived:
+  dt_s: 0.002
+  particle_release_spacing_m: 0.032
+  sigma_vpm_m: 0.068
+  c_ref_m: 0.12
+  sigma_vpm_over_c_ref: 0.5666666666666668
+  reynolds_c_ref: 1920000.0
+  n_span: 12
+  solid_mesh_nx_ny:
+  - 6
+  - 24
+  n_structural_dof_formula: 3185
+status: completed
+notes:
+  set_description: 'pipeline check: U = 16 m/s, 0.2 s, n_span 12, 6x24 plate: NOT
+    a result'
+  U_m_s: 16.0
+  E_Pa: 20000000.0
+  aoa_deg: 2.0
+  dt: 0.002
+  role: u_sweep
+completed_utc: '2026-12-05T14:57:16+00:00'

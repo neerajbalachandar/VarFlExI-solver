@@ -469,7 +469,7 @@ def fig_tip(cases: list[CaseData], meta: dict[str, Any], outdir: Path) -> list[P
     ax.set_xlabel(r"$tU_\infty/c_\mathrm{ref}$")
     ax.set_ylabel(r"$s_\mathrm{tip}/c_\mathrm{ref}$")
     ax.legend(loc="best")
-    paths.append(vp.savefig(fig, outdir / "tip_history"))
+    paths.append(vp.save_diagnostic(fig, outdir / "tip_history"))
     plt.close(fig)
 
     n = len(drawn)
@@ -484,7 +484,7 @@ def fig_tip(cases: list[CaseData], meta: dict[str, Any], outdir: Path) -> list[P
         ax.set_title(st["label"])
         ax.set_xlabel(r"$tU_\infty/c_\mathrm{ref}$")
     axes[0][0].set_ylabel(r"$s_\mathrm{tip}/c_\mathrm{ref}$")
-    paths.append(vp.savefig(fig, outdir / "tip_history_panels"))
+    paths.append(vp.save_diagnostic(fig, outdir / "tip_history_panels"))
     plt.close(fig)
     return paths
 
@@ -540,7 +540,7 @@ def fig_aero(cases: list[CaseData], meta: dict[str, Any], outdir: Path) -> list[
         ax.text(0.02, 0.95, f"({tag})", transform=ax.transAxes, va="top")
     axes[0, 0].legend(loc="lower right", fontsize=6)
     fig.tight_layout()
-    p = vp.savefig(fig, outdir / "aero")
+    p = vp.save_diagnostic(fig, outdir / "aero")
     plt.close(fig)
     return [p]
 
@@ -600,7 +600,7 @@ def fig_convergence(cases: list[CaseData], table: pd.DataFrame, meta: dict[str, 
     for ax in list(axes.flat)[len(usable):]:
         ax.axis("off")
     fig.tight_layout()
-    p = vp.savefig(fig, outdir / "convergence")
+    p = vp.save_diagnostic(fig, outdir / "convergence")
     plt.close(fig)
     return [p]
 
@@ -626,7 +626,7 @@ def fig_qoi_vs_param(cases: list[CaseData], meta: dict[str, Any], outdir: Path) 
     for ax in list(axes.flat)[len(qs):]:
         ax.axis("off")
     fig.tight_layout()
-    p = vp.savefig(fig, outdir / "qoi_vs_parameter")
+    p = vp.save_diagnostic(fig, outdir / "qoi_vs_parameter")
     plt.close(fig)
     return [p]
 
@@ -749,7 +749,7 @@ def analyse_set(spec: dict[str, Any], set_name: str, results_root: Path, figures
         made += fig_qoi_vs_param(cases, meta, outdir)
     if verbose:
         print(qt[["case", "status"] + list(QOIS)].to_string(index=False))
-        for p in made:
+        for p in [m for m in made if m is not None]:
             print(f"  wrote {p.relative_to(STUDY_DIR) if p.is_relative_to(STUDY_DIR) else p}")
     return cases, meta
 

@@ -21,7 +21,7 @@ julia --project=.. -e 'using FLOWUnsteady'                      # loads without 
 
 ### 0.2 Smoke tests of every study (each a few minutes; run them one after another)
 They check the full pipeline: configs → run.sh → outputs → analysis → figures.
-Smoke figures are watermarked or written to `figures/smoke/` and are **not results**.
+Smoke figures are not saved; `cd studies/paper && ./run.sh --smoke /tmp/paper_smoke` draws every paper figure from the smoke sets (watermarked) to test the plotting.
 ```bash
 cd studies/mms                  && ./run.sh selftest && ./run.sh scalar        && cd ../..
 cd studies/work_conservation    && ./run.sh all                                && cd ../..   # operator + smoke + analysis
@@ -48,6 +48,103 @@ only CSV files.
 
 ---
 
+## P. Paper revision: every run in one go (CMAME revision plan; TODO.md section 4)
+
+Each study has a `paper` target. All targets are resumable (`--resume`), so the same command restarts an interrupted run. Then `studies/paper/run.sh` writes **all** paper figures and tables, and nothing else:
+
+- figures: `studies/paper/figures/*.pdf|png`;
+- tables: `studies/paper/tables/*.tex|csv`;
+- `tables/paper_results_report.md` lists every item as written or skipped, with the reason.
+
+Study analyses save figures only with `VARFLEXI_DIAGNOSTICS=1`.
+
+Coupling ports must be unique among processes running at the same time. The ports below never collide (MMS picks free ports itself).
+
+Machine: 12 cores, 62 GB. Keep the concurrent coupled processes at 10 or fewer, with 1 thread each (`env.sh` sets that).
+
+```bash
+source studies/common/env.sh
+
+# ---- Phase A: verification and short runs (~3-4 h; one after another, or each in its own terminal)
+cd studies/mms               && ./run.sh paper            && cd ../..  # P4 + RBF-P2: selftest, structural, transfer (incl. rbf_p2),
+                                                                       #   diagnostics, vpm, coupled r = 1,2,4,8 x 3 variants (~2-3 h)
+cd studies/finite_rotations  && ./run.sh paper            && cd ../..  # coupled smoke/flexible/finite-range (6 cases, ~1 h) + gate table
+cd studies/flutter           && ./run.sh pk               && cd ../..  # linear p-k (~1 min)
+
+# ---- Phase B: long runs, all at the same time (separate terminals / tmux windows; 10 processes)
+# B1 Heathcote (P0): stability candidates -> 6T confirmation -> analysis -> paper sets with the fix
+#    (HC_FIX=inner5 default: --override fluid.inner_gamma_iterations=5 --override fluid.relaxation=1.0;
+#     HC_FIG4=full for the whole 10-point Fig. 4 sweep instead of kG 0.5/0.9/1.3 + 1.82)
+cd studies/heathcote_validation
+./run.sh all --shard 0/4 --port 9501      # terminal 1
+./run.sh all --shard 1/4 --port 9502      # terminal 2
+./run.sh all --shard 2/4 --port 9503      # terminal 3
+./run.sh all --shard 3/4 --port 9504      # terminal 4
+#    (or in stages: ./run.sh stability ...; ./run.sh confirm ...; ./run.sh --analyse-only;
+#     check tables/heathcote_stability_candidates.csv; ./run.sh paper ...)
+# B2 work conservation (P2): operator verification (9 pairs incl. rbf_p2) + Table 3 coupled `operators` set
+cd studies/work_conservation
+./run.sh paper --shard 0/2 --port 9601 --balance   # terminal 5
+./run.sh paper --shard 1/2 --port 9602 --balance   # terminal 6
+# B3 Appendix A (P5): conv_dt, conv_dt_fixed_sigma, conv_nspan, conv_pps, conv_solid_mesh, physical_stiffness
+cd studies/parameter_sweeps
+./run.sh paper --shard 0/3 --port 9311 --balance   # terminal 7
+./run.sh paper --shard 1/3 --port 9312 --balance   # terminal 8
+./run.sh paper --shard 2/3 --port 9313 --balance   # terminal 9
+./run.sh --analyse-only                   # after all three shards finished
+# B4 aeroelastic U-sweep (P1)
+cd studies/flutter
+./run.sh paper --port 9801                # terminal 10 (8 cases; or --shard 0/2 + 1/2 on 9801/9802)
+
+# ---- Phase C: cost (P3), on an otherwise idle machine, after phase B
+cd studies/time_complexity && ./run.sh paper --cpu-list 2-5 && cd ../..   # Table 6, Table 6b, figure (~8-15 h)
+
+# ---- Phase D: every paper figure and table
+cd studies/paper && ./run.sh              # executes paper_results.ipynb; see tables/paper_results_report.md
+```
+
+`--balance` assigns the cases to shards by estimated cost, longest first, instead of taking every N-th case. It is used by the Heathcote targets internally. All shards of one target must get the same arguments apart from `--shard` and `--port`.
+
+Failed cases do not stop a target (`--keep-going`). Stability candidates and flutter speeds that failed are not rerun on restart (`--skip-failed`): their failure is the result.
+
+The `paper` targets run the study analysis at the end of each shard, so the last shard to finish leaves the complete tables. `./run.sh --analyse-only` in any study recomputes them from `results/`.
+
+The work-conservation and finite-rotation `paper` targets re-run the operator verification and the gate analysis; both are cheap.
+
+**Wall time** (single thread per process; estimates from the smoke and calibration runs):
+
+| run | cases | single process | as sharded above |
+|---|---|---|---|
+| A: MMS `paper` | 4 studies, coupled r = 8 | ~2-3 h | – |
+| A: finite rotations `paper` | 6 | ~1 h | – |
+| B1: Heathcote `stability` | 20 | ~27 h | ~7 h |
+| B1: Heathcote `stability_confirm` | 2 | ~12 h | ~6 h |
+| B1: Heathcote `fig3_kg182` | 2 | ~36 h | – |
+| B1: Heathcote `resolution` | 3 | ~120 h (the fine level alone is ~105 h) | – |
+| B1: Heathcote `ramp` | 3 | ~40 h | – |
+| B1: Heathcote `sphere_sensitivity` | 1 | ~8 h | – |
+| B1: Heathcote reduced Fig. 4 | 6 | ~270 h | – |
+| B1: Heathcote total (stability + confirm + paper sets) | – | ~500 h | ~5.5 days (balanced: ~117 h of paper sets per shard) |
+| B2: work conservation `operators` | 9 | ~100 h (10-15 h per case) | ~2-2.5 days |
+| B3: `conv_*` + `physical_stiffness` | 18 | ~140 h | ~2 days |
+| B4: flutter `u_sweep` | 8 | ~5-15 h | – |
+| C: time complexity | – | ~8-15 h | – |
+| D: paper notebook | – | ~2 min | – |
+
+- The Heathcote paper-set times are the README figures at 0.7 ms per particle; the inner Gamma iteration adds a few per cent.
+- The Heathcote paper sets start only after the shard's stability/confirm runs. The check of the fix's result is advisory: a warning is printed if `inner5_r1.0` has not passed in `tables/heathcote_stability_candidates.csv`.
+
+**Decisions that change what is run** (defaults in brackets):
+
+- Heathcote fluid fix [`HC_FIX=inner5`].
+- Fig. 4 extent [`HC_FIG4=reduced`].
+- Heathcote plate properties: approximate presets, see the heathcote README.
+- Production transfer operator: decided from B2.
+- `rotation_model` [small].
+- Flutter case: the homogeneous plate diverges first; see the flutter README.
+
+---
+
 ## 1. Paper Sec. 3.3–3.5 and 4.1: interface work and load-transfer consistency
 Order matters: the consistency table reads the MMS transfer results.
 ```bash
@@ -62,14 +159,13 @@ cd studies/work_conservation
 ./run.sh operator                          # offline verification, all operators x geometry maps x mesh families (~15 min)
 ./run.sh coupled --set smoke --resume      # 8 operator pairs, small case (~25 min)
 ./run.sh coupled --set operators --resume  # 8 coupled runs at the Table 3 discretisation, 1.5 s each (~2 h each, ~16 h; shard with --shard/--port)
-./run.sh --analyse-only                    # figures/ (a)-(e), tables/wc_table1..4_*.tex
+./run.sh --analyse-only                    # tables/wc_table1..4_*.tex (figures only with VARFLEXI_DIAGNOSTICS=1)
 cd ../..
 ```
 Paper material:
 * `tex/work_conservation_section.tex`: the section (definitions, metrics, results, geometry transfer).
 * `tex/appendix_interface_work.tex`: the full derivation.
 * `tables/wc_table1_conservation.tex`, `wc_table2_refinement.tex`, `wc_table3_coupled.tex`, `wc_table4_consistency.tex`.
-* `figures/`.
 
 `wc_table3_coupled.tex` is labelled SMOKE until the `operators` set has completed.
 
@@ -80,7 +176,7 @@ cd studies/finite_rotations
 ./run.sh verify all                         # patch, objectivity, rollup, cantilever, mms_spatial, mms_temporal, newton (~10 min)
 ./run.sh coupled --set coupled_smoke --resume      # small vs finite, line_mccrm + trace (~10 min)
 ./run.sh coupled --set coupled_flexible --resume   # E = 3e7, larger deflection (~20 min)
-./run.sh --analyse-only                     # figures/finite_rotation_*.pdf, tables/finite_rotation_gate.{md,tex,csv}
+./run.sh --analyse-only                     # tables/finite_rotation_gate.{md,tex,csv} (figures only with VARFLEXI_DIAGNOSTICS=1)
 cd ../work_conservation && ./run.sh operator && ./run.sh --analyse-only   # finite modes frot_x/y/z, f_roll in Table 1 metrics
 cd ../..
 ```
@@ -135,7 +231,7 @@ decision) and the cost of each set.
 cd studies/mms
 ./run.sh all                                        # selftest, scalar, structural, transfer, vpm, coupled (two_way r = 1,2,4,8; other variants r = 1,2,4)
 ./run.sh coupled --levels 1,2,4,8 --variants two_way   # rerun only the two-way coupled levels
-./run.sh --analyse-only                             # figures/fig5_mms.pdf (+ fig5a-d), tables/table7..12_*.tex
+./run.sh --analyse-only                             # tables/table7..12_*.tex; Fig. 5 -> studies/paper/figures (paper notebook)
 cd ../..
 ```
 
@@ -162,9 +258,7 @@ cd ../..
 ---
 
 ## Suggested schedule
-1. Step 0 (smoke tests) — 30 min.
-2. MMS (step 4) and the offline work-conservation proof (step 1, `operator`) — ~1 h. These verify the code before any physics result is used.
-3. Time complexity (step 2) overnight on an idle machine — ~15 h.
-4. Then, in parallel shards: Heathcote `fig3_kg182` + `resolution` + `ramp`, work-conservation `operators`, and the `conv_*` sweeps.
-5. Heathcote `fig4_kg_sweep` last (the longest set).
-6. `--analyse-only` in each folder; copy `figures/*.pdf` and `tables/*.tex` into the manuscript.
+Use section P above: phase A (verification, ~3-4 h), then phase B in 10 parallel processes (Heathcote
+`all` x 4, work conservation x 2, Appendix A x 3, flutter x 1; ~5-6 days, bounded by the Heathcote
+`resolution` fine level and kG 0.5), then phase C (time complexity, idle machine), then phase D
+(`cd studies/paper && ./run.sh`). Sections 1-5 are the per-study details.

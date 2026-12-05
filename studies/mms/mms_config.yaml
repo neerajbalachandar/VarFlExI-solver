@@ -65,8 +65,8 @@ structural:
 transfer:
   levels: [8, 16, 32, 64]      # n_span; solid mesh nx = n/2, ny = 2n
   load_time: 0.02
-  modes: [crm, mc_crm, mc_crm_mixed, rbf, line_mccrm, line_mccrm_p1]   # line_mccrm_p1 = vertex-only diagnostic
-  displacement_modes: [crm, rbf, trace]   # trace = exact P2 evaluation at the stations
+  modes: [crm, mc_crm, mc_crm_mixed, rbf, rbf_p2, line_mccrm, line_mccrm_p1]   # line_mccrm_p1 = vertex-only diagnostic; rbf_p2 = RBF on the P2 trace
+  displacement_modes: [crm, rbf, rbf_p2, trace]   # trace = exact P2 evaluation at the stations; rbf_p2 = RBF over the P2 trace nodes
 
 vpm:                           # standalone free-space rVPM field MMS
   final_time: 0.006
@@ -87,10 +87,11 @@ vpm:                           # standalone free-space rVPM field MMS
 coupled:
   final_time: 0.03
   base: {n_span: 8, nx: 4, ny: 16, dt: 0.003, h: 0.03}
-  levels: [1, 2, 4]            # refinement factor r: n_span,nx,ny * r; dt / r; h / sqrt(r)
-  variant_levels:
-    two_way: [1, 2, 4, 8]       # fourth refinement level for the full coupling
-    bc_without_surface_velocity: [1, 2, 4]
+  levels: [1, 2, 4, 8]         # refinement factor r: n_span,nx,ny * r; dt / r; h / sqrt(r)
+  variant_levels:               # revision plan P4: r = 8 for every variant (~32 min per variant at r = 8)
+    two_way: [1, 2, 4, 8]
+    prescribed_structure: [1, 2, 4, 8]
+    bc_without_surface_velocity: [1, 2, 4, 8]
   newton_atol: 1.0e-8          # below MMS discretization errors; avoid Newton line-search stagnation at r=8
   particle_refinement_exponent: 0.5
   lambda: 1.3

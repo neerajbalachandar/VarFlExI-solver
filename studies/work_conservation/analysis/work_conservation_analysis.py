@@ -54,15 +54,16 @@ TAB = STUDY / "tables"
 FLOOR = 1e-17          # plotting floor for exact zeros / round-off
 
 FORCE_LABEL = {"crm": "CRM", "mc_crm": "MC-CRM", "mc_crm_mixed": r"MC-CRM+$\mu$", "rbf": "Wendland-C2 RBF",
+               "rbf_p2": "Wendland-C2 RBF (P2 trace)",
                "line_mccrm": r"MC-CRM$_\ell$", "line_mccrm_p1": r"MC-CRM$_\ell$ (P1 vertex)"}
-GEOM_LABEL = {"crm": "CRM", "rbf": "RBF", "trace": "P2 trace", "transpose": r"$T_F^{T}$"}
+GEOM_LABEL = {"crm": "CRM", "rbf": "RBF", "rbf_p2": "RBF (P2 trace)", "trace": "P2 trace", "transpose": r"$T_F^{T}$"}
 PAIRS = [("crm", "crm"), ("mc_crm", "crm"), ("mc_crm_mixed", "crm"), ("line_mccrm", "crm"), ("rbf", "rbf"),
          ("rbf", "crm"), ("crm", "transpose"), ("mc_crm", "transpose"),
          ("mc_crm_mixed", "transpose"), ("line_mccrm", "transpose"), ("rbf", "transpose")]
 N_SEPARATE = 6   # pairs before the transpose ones
 # Pairs compared in the paper tables (separate geometry map, as used by the solver).
 TABLE_PAIRS = [("crm", "crm"), ("mc_crm", "crm"), ("mc_crm_mixed", "crm"), ("line_mccrm", "crm"), ("rbf", "crm"),
-               ("line_mccrm", "rbf"), ("rbf", "rbf"), ("line_mccrm", "trace"), ("rbf", "trace")]
+               ("line_mccrm", "rbf"), ("rbf", "rbf"), ("rbf_p2", "rbf_p2"), ("line_mccrm", "trace"), ("rbf", "trace")]
 MMS = STUDY.parent / "mms" / "results"
 
 
@@ -124,7 +125,7 @@ def fig_rigid(m):
     ax.text((N_SEPARATE - 1) / 2, 60, "separate geometry operator $G$ (no transpose)", ha="center", fontsize=6.5)
     ax.text((N_SEPARATE + len(PAIRS) - 1) / 2, 60, r"transpose $G = T_F^{T}$", ha="center", fontsize=6.5)
     ax.legend(ncol=6, loc="upper center", bbox_to_anchor=(0.5, 0.93), fontsize=6.5, handlelength=1.0, columnspacing=1.0)
-    return vp.savefig(fig, FIG / "rigid_mode_defect")
+    return vp.save_diagnostic(fig, FIG / "rigid_mode_defect")
 
 
 # --------------------------------------------------------------------------- (b)
@@ -154,7 +155,7 @@ def fig_convergence(m, family="matched"):
     axes[0].set_ylabel(r"$e_W$  (points on the lower axis: $<10^{-9}$)")
     axes[0].legend(fontsize=5.5, loc="lower left")
     fig.suptitle(f"Interface work defect under spanwise refinement ({family} meshes, elliptic load)", fontsize=7, y=1.02)
-    return vp.savefig(fig, FIG / f"deformation_convergence_{family}")
+    return vp.save_diagnostic(fig, FIG / f"deformation_convergence_{family}")
 
 
 # --------------------------------------------------------------------------- (c)
@@ -180,7 +181,7 @@ def fig_tradeoff(m):
     ax.set_ylim(FLOOR * 0.3, 3)
     ax.legend(fontsize=5.5, loc="center left", bbox_to_anchor=(1.0, 0.5))
     ax.set_title("filled: separate $G$; open: transpose. Size $\\propto\\log n_\\mathrm{span}$;\nmodes: bending, twist, MMS target", fontsize=6)
-    return vp.savefig(fig, FIG / "accuracy_vs_conservation")
+    return vp.save_diagnostic(fig, FIG / "accuracy_vs_conservation")
 
 
 # --------------------------------------------------------------------------- tables
@@ -290,7 +291,8 @@ def table2_refinement(orders, stencils):
                 last = st[st.n_span == st.n_span.max()].iloc[0]
                 rec["mixed_moment_over_ch"] = float(last.max_mixed_moment_over_ch)
                 rec["second_moment_x_over_c2"] = float(last.max_second_moment_x_over_c2)
-            rows.append(rec)
+            if len(rec) > 3:          # skip pairs without results (e.g. operator study not rerun)
+                rows.append(rec)
     t = pd.DataFrame(rows)
     t.to_csv(TAB / "wc_table2_refinement.csv", index=False)
     body = []
@@ -328,7 +330,7 @@ def table4_consistency():
     """Table 4: force-transfer consistency (MMS plate response), separate from conservation."""
     diag = MMS / "transfer_diagnostics" / "diag_force.csv"
     dd = pd.read_csv(diag) if diag.exists() else None
-    ops = ["mc_crm", "mc_crm_mixed", "line_mccrm", "line_mccrm_p1", "rbf"]
+    ops = ["mc_crm", "mc_crm_mixed", "line_mccrm", "line_mccrm_p1", "rbf", "rbf_p2"]
     rows = []
     for op in ops:
         rec = {"force_op": op}
@@ -345,7 +347,8 @@ def table4_consistency():
                         rec[f"{align}_{key}_order"] = float(p[-1])
                     rec[f"{align}_s2x"] = float(s.max_second_moment_x_over_c2.iloc[-1])
                     rec[f"{align}_n_fine"] = int(s.n_span.iloc[-1])
-        rows.append(rec)
+        if len(rec) > 1:              # skip operators without MMS results
+            rows.append(rec)
     t = pd.DataFrame(rows)
     t.to_csv(TAB / "wc_table4_consistency.csv", index=False)
     body = []
@@ -395,7 +398,7 @@ def fig_consistency():
         ax.minorticks_off()
     axes[0].set_ylabel(r"plate-response error $\|w_h-w_c\|_{L^2}/\|w_c\|_{L^2}$")
     axes[0].legend(fontsize=6)
-    return vp.savefig(fig, FIG / "force_consistency")
+    return vp.save_diagnostic(fig, FIG / "force_consistency")
 
 
 # --------------------------------------------------------------------------- (d) coupled
@@ -485,7 +488,7 @@ def coupled(sets):
     fig.suptitle("Coupled runs: interface energy defect per interval (left), cumulative (centre), cumulative relative (right)",
                  fontsize=7, y=1.01)
     fig.tight_layout()
-    vp.savefig(fig, FIG / "coupled_energy_defect")
+    vp.save_diagnostic(fig, FIG / "coupled_energy_defect")
     return out
 
 
@@ -528,7 +531,7 @@ def main(argv=None):
         "coupled": coupled([x for x in a.sets.split(",") if x]),
     }
     (TAB / "summary.json").write_text(json.dumps(summary, indent=2, default=float))
-    print("figures:", *[str(f) for f in figs], sep="\n  ")
+    print("figures:", *[str(f) for f in figs if f is not None] or ["(diagnostic figures off; set VARFLEXI_DIAGNOSTICS=1)"], sep="\n  ")
     print(f"tables: {TAB}")
     return 0
 

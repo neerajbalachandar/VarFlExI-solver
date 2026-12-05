@@ -166,7 +166,7 @@ def plot_components(set_name: str) -> Path | None:
     ax.set_yscale("log" if s["mean_step_s"].max() / max(s["mean_step_s"].min(), 1e-9) > 30 else "linear")
     ax.legend(ncol=2, loc="upper left", bbox_to_anchor=(1.0, 1.0))
     ax.set_title(f"{set_name}: mean over repeats (error bar: 95 % CI of the total)")
-    return vp.savefig(fig, FIG / f"tc_components_{set_name}")
+    return vp.save_diagnostic(fig, FIG / f"tc_components_{set_name}")
 
 
 for set_name in summary["set"].unique():
@@ -225,7 +225,7 @@ for set_name, xcol, sub in subsets(runs):
     ax.set_ylabel("wall time per step [s]")
     ax.legend(fontsize=5.5, loc="upper left", bbox_to_anchor=(1.0, 1.0))
     ax.set_title(f"{set_name}: exponent $\\pm$ 95 % CI", fontsize=7)
-    vp.savefig(fig, FIG / f"tc_scaling_{set_name}_{xcol}")
+    vp.save_diagnostic(fig, FIG / f"tc_scaling_{set_name}_{xcol}")
     plt.close(fig)
 fits = pd.DataFrame(fits)
 fits
@@ -317,7 +317,7 @@ for ax, ycol in zip(axes, ["fluid_advance", "fluid_callback"]):
     ax.set_xlabel("particles $N_p$")
     ax.set_ylabel(f"{LABELS[ycol]} per step [s]")
     ax.legend(fontsize=5.5)
-vp.savefig(fig, FIG / "tc_fluid_cost_vs_particles")
+vp.save_diagnostic(fig, FIG / "tc_fluid_cost_vs_particles")
 plt.close(fig)
 growth = pd.DataFrame(growth_rows)
 growth
@@ -358,7 +358,7 @@ for ax, (xcol, (label, _)) in zip(axes, SIZE_AXES.items()):
     ax.set_ylabel("peak PSS [MiB]")
     if plotted:
         ax.legend(fontsize=4.5)
-vp.savefig(fig, FIG / "tc_memory")
+vp.save_diagnostic(fig, FIG / "tc_memory")
 plt.close(fig)
 
 trace_runs = runs[runs["set"] == "particle_growth"]
@@ -376,7 +376,7 @@ if not m.empty:
     ax.set_ylabel("PSS [MiB]")
     ax.set_title(f"memory trace: {r0['set']}/{r0['case']}", fontsize=7)
     ax.legend()
-    vp.savefig(fig, FIG / "tc_memory_trace")
+    vp.save_diagnostic(fig, FIG / "tc_memory_trace")
     plt.close(fig)
 
 

@@ -402,6 +402,8 @@ def report_variant(cfg, out: Path, variant, results) -> dict:
 
 
 def plot_time_histories(out: Path, variant, ok) -> None:
+    if os.environ.get("MMS_PLOTS", "1").strip().lower() in ("0", "false", "no", "off"):
+        return  # per-study plots off (studies/mms/run.sh: paper figure only)
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt

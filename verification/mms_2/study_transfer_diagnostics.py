@@ -10,7 +10,7 @@ Design (each run is the production CouplingTransfer and the production DOF maps)
 * two mesh alignments per level:
     aligned : nx = n/2, ny = 2n   (x = c/4 is a mesh line; panel edges are mesh rows)
     cut     : nx = n/2 + 1, ny = round(2.37 n)  (x = c/4 and the panel edges cut cells)
-* operators: mc_crm, mc_crm_mixed, rbf, line_mccrm (P2 trace), line_mccrm_p1
+* operators: mc_crm, mc_crm_mixed, rbf, rbf_p2 (RBF on the P2 trace), line_mccrm (P2 trace), line_mccrm_p1
   (the same line integral of the CG1 basis, vertex DOFs only);
 * reference: the continuum line load f*(y) on x = c/4.  On aligned meshes it is
   assembled by dolfin on the interior facets x = c/4 (solid_source.PlateMMS,
@@ -47,7 +47,7 @@ ALIGNMENTS = {
     "aligned": lambda n: (max(4, n // 2), 2 * n),
     "cut": lambda n: (max(4, n // 2) + 1, int(round(2.37 * n))),
 }
-DIAG_MODES = ["mc_crm", "mc_crm_mixed", "rbf", "line_mccrm", "line_mccrm_p1"]
+DIAG_MODES = ["mc_crm", "mc_crm_mixed", "rbf", "rbf_p2", "line_mccrm", "line_mccrm_p1"]
 REF_SUBDIV = 32
 
 

@@ -1,0 +1,17 @@
+\begin{table*}[t]
+\centering
+\caption{Refinement studies of Appendix~A (one parameter refined at a time from Table~3, ratio $r=2$; GCI on the three finest levels) and the stiffness parameter study.}
+\label{tab:sweep_levels}
+\begin{tabular}{lp{9cm}cc}
+\toprule
+Study & Levels (coarse to fine) & Formal order & Simulated time \\
+\midrule
+$\Delta t$, fixed $\lambda$ ($\sigma\propto\Delta t$) & $\Delta t=0.004$ s, $\Delta t=0.002$ s, $\Delta t=0.001$ s, $\Delta t=0.0005$ s & 2 & 1 s \\
+$\Delta t$, fixed release spacing and $\sigma$ & $\Delta t=0.004$ s, $p=4$, $\Delta t=0.002$ s, $p=2$, $\Delta t=0.001$ s, $p=1$ & 2 & 1 s \\
+$N_\mathrm{span}$ & $N_\mathrm{span}=20$, $N_\mathrm{span}=40$, $N_\mathrm{span}=80$, $N_\mathrm{span}=160$ & 1 & 1 s \\
+particles per step $p$ & $p=1$, $p=2$, $p=4$ & 2 & 1 s \\
+plate mesh & $13\times38$, $25\times75$, $50\times150$, $100\times300$ & 2 & 1 s \\
+Young's modulus $E$ & $E=1$ GPa, $E=3$ GPa, $E=10$ GPa, $E=30$ GPa (Table 3) & -- & 1.5 s \\
+\bottomrule
+\end{tabular}
+\end{table*}

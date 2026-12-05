@@ -37,7 +37,7 @@ uns.run_simulation(simulation, nsteps;
     unsteady_shedcrit=unsteady_shedcrit,
     omit_shedding=omit_shedding_rows,
     wake_coupled=wake_coupled,
-    vlm_rlx=vlm_rlx,
+    vlm_rlx=vlm_rlx_arg,
     extra_runtime_function=runtime_pipeline,
     save_path=save_path,
     run_name=run_name,
@@ -92,6 +92,12 @@ close(force_trace_io)
         time_value = fluid_time_hist[k]
         println(io, "$(step_hist[k]),$(time_value),$(fres),$(fref),$(frel),$(gres),$(gref),$(grel),$(lift),$(drag),$(cl),$(cd),$(cm),$(step_time),$(interstep_time)")
     end
+end
+
+if inner_gamma !== nothing
+    inner_gamma_path = write_inner_gamma_history(
+        joinpath(save_path, run_name * "_inner_gamma_history.csv"), inner_gamma, dt)
+    println("Inner Gamma iteration history: $inner_gamma_path")
 end
 
 station_path = joinpath(save_path, run_name * "_aerodynamic_station_history.csv")

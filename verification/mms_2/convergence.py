@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import csv
 import json
 import math
@@ -94,6 +95,8 @@ def write_table(path: Path, scale_name: str, scales, columns: dict, extra: dict 
 
 def plot_convergence(path: Path, scales, columns: dict, expected: float | dict, xlabel: str,
                      title: str, ylabel: str = "relative error") -> None:
+    if os.environ.get("MMS_PLOTS", "1").strip().lower() in ("0", "false", "no", "off"):
+        return  # per-study plots off (studies/mms/run.sh: paper figure only)
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt

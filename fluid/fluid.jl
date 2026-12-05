@@ -33,6 +33,7 @@ include("src/kinematic_hook.jl")
 include("src/wing_geom.jl")
 include("src/runtime_callback.jl")
 include("src/mms_rk3.jl")
+include("src/inner_gamma.jl")
 
 args = parse_cli()
 
@@ -41,6 +42,8 @@ solver_cfg, wake_cfg, coupling_cfg = load_configs(
     args["solid"],
     args["coupling"],
 )
+
+inner_gamma_cfg = load_inner_gamma_config(args["fluid"])
 
 include("src/setup.jl")
 include("src/execute.jl")

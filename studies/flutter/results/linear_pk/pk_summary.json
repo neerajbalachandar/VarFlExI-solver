@@ -1,0 +1,51 @@
+{
+  "params": {
+    "span": 0.8,
+    "chord": 0.12,
+    "tip_chord": 0.12,
+    "thickness_ratio": 0.12,
+    "E": 20000000.0,
+    "nu": 0.35,
+    "rho_s": 1600.0,
+    "kappa_shear": 0.833,
+    "eta_m": 0.8,
+    "eta_k": 0.0001,
+    "nx": 12,
+    "ny": 48,
+    "rho": 1.0,
+    "sweep": 0.0
+  },
+  "lift_slope": "ar",
+  "lift_slope_factor": 0.7692307692307692,
+  "n_modes_aero": 8,
+  "n_strip": 40,
+  "f_vacuo_hz": [
+    0.41090446808763514,
+    2.569540726626514,
+    5.062131751073446,
+    7.187841888664786,
+    14.073671333254472,
+    15.36100466750184,
+    23.231254774492502,
+    26.167529144989878
+  ],
+  "mode_kind": [
+    "bending",
+    "bending",
+    "torsion",
+    "bending",
+    "bending",
+    "torsion",
+    "bending",
+    "torsion"
+  ],
+  "U_divergence_m_s": 19.786133911609127,
+  "flutter": {
+    "U_flutter_m_s": 58.229251633401255,
+    "f_flutter_hz": 5.894349761753551,
+    "mode": 3,
+    "kind": "bending"
+  },
+  "first_instability": "divergence",
+  "method": "linear Reissner-Mindlin P2 modes + Theodorsen strip theory, p-k"
+}

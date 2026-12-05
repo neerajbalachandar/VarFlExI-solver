@@ -177,6 +177,22 @@ max_particles = max(
 )
 omit_shedding_rows = Int[]
 
+# Inner fixed-point Gamma iteration (inner_gamma.jl). Off (0 sweeps) keeps
+# vlm_rlx a Float64 and FLOWUnsteady's own solve.
+inner_gamma = nothing
+if inner_gamma_cfg.sweeps > 0 && !mms_enabled
+    wake_cfg.wake_coupled || error("inner_gamma_iterations > 0 requires wake_coupled: true")
+    use_unsteady_shedding || error("inner_gamma_iterations > 0 requires unsteady: true")
+    inner_gamma = InnerGammaIteration(
+        inner_gamma_cfg.sweeps, inner_gamma_cfg.tol, inner_gamma_cfg.omega0,
+        inner_gamma_cfg.omega_min, inner_gamma_cfg.omega_max, inner_gamma_cfg.aitken,
+        vlm_rlx, wake_cfg.wake_coupled, unsteady_shedcrit, shed_starting,
+        1.0, sigma_vpm_overwrite, omit_shedding_rows, NTuple{5,Float64}[])
+    println("Inner Gamma iteration: $(inner_gamma_cfg.sweeps) sweeps, tol $(inner_gamma_cfg.tol), " *
+            "omega0 $(inner_gamma_cfg.omega0), Aitken $(inner_gamma_cfg.aitken), outer relaxation $(vlm_rlx)")
+end
+vlm_rlx_arg = inner_gamma === nothing ? vlm_rlx : inner_gamma
+
 rmv_strength = 2 * 2 / max(p_per_step, 1) * dt / (1 / 12)
 minmaxGamma = rmv_strength .* [wake_strength_min_factor, wake_strength_max_factor]
 wake_treatment_strength = uns.remove_particles_strength(
@@ -261,6 +277,10 @@ run_metadata = Dict{String, Any}(
         "core_spreading_beta" => core_spreading_beta,
         "vpm_sfs" => solver_cfg.vpm_sfs,
         "vlm_relaxation" => vlm_rlx,
+        "inner_gamma_iteration" => inner_gamma === nothing ? Dict("enabled" => false) : Dict(
+            "enabled" => true, "max_sweeps" => inner_gamma.max_sweeps, "tolerance" => inner_gamma.tol,
+            "omega0" => inner_gamma.omega0, "omega_bounds" => [inner_gamma.omega_min, inner_gamma.omega_max],
+            "aitken" => inner_gamma.aitken),
         "vlm_kernel_regularization" => solver_cfg.regularize_vlm,
         "unsteady_shedcrit" => unsteady_shedcrit,
         "unsteady_force_model" => solver_cfg.unsteady_force_model,

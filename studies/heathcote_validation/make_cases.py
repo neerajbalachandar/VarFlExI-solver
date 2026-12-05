@@ -45,6 +45,10 @@ PLATES = {
     "legacy_E3.4e9": {"thickness_ratio": 0.01, "E": 3.4e9, "nu": 0.35, "rho_s": 1100.0},
 }
 KG_SWEEP = [0.3, 0.5, 0.7, 0.9, 1.1, 1.3, 1.5, 1.7, 1.82, 1.9]
+# Reduced Fig. 4 (revision plan P0b): run these first with --only (about a third of the cost).
+KG_REDUCED = [0.5, 0.9, 1.3, 1.82]
+# Inner fixed-point Gamma iteration (fluid/src/inner_gamma.jl), no Gamma under-relaxation.
+INNER_GAMMA = {"relaxation": 1.0, "inner_gamma_iterations": 5}
 
 
 def frequency(kg: float) -> float:
@@ -135,6 +139,9 @@ def build() -> dict:
         ("r0.3", {"relaxation": 0.3}, DT),
         ("dt0.0025", {}, 0.0025),
         ("dt0.01", {}, 0.01),
+        # Revision plan P0, step 2: inner fixed-point Gamma iteration (Aitken), no Gamma filter.
+        ("inner5_r1.0", INNER_GAMMA, DT),
+        ("inner5_r1.0_dt0.0025", INNER_GAMMA, 0.0025),
     ]
     sets["stability"] = {
         "description": "fluid-stability candidates (1T-ramp reproducer, kG 1.82 flexible, 4T, 2 repeats); see README",
@@ -142,6 +149,21 @@ def build() -> dict:
                        fluid={"n_span": 24, **fl}, solid=stab_mesh, coupling={"comm_nspan": 24},
                        role=f"stability_{lab}")
                   for lab, fl, dt in candidates for rep in (1, 2)],
+    }
+    # Confirmation of the inner-iteration candidate with the paper ramp: 3T ramp + 1T + 2T = 6T, twice.
+    sets["stability_confirm"] = {
+        "description": "P0 confirmation: inner Gamma iteration (5 sweeps, Aitken, relaxation 1) with the 3T ramp, 6T, 2 repeats",
+        "cases": [case(f"confirm_inner5_r1.0_rep{rep}", "flexible", 1.82, n_ramp=3.0, n_settle=1, n_fit=2,
+                       fluid={"n_span": 24, **INNER_GAMMA}, solid=stab_mesh, coupling={"comm_nspan": 24},
+                       role="stability_confirm_inner5_r1.0")
+                  for rep in (1, 2)],
+    }
+    # Wake truncation: removal sphere 1.0 m (3.33 span = 10 c) instead of 2.5 m. Compare with
+    # fig4_kg_sweep/flexible_kG1.82 (same timing); justifies the reduced Fig. 4 sweep.
+    sets["sphere_sensitivity"] = {
+        "description": "removal-sphere sensitivity: flexible kG 1.82 with sphere_factor 3.33 (1.0 m); compare with fig4_kg_sweep/flexible_kG1.82",
+        "cases": [case("flexible_kG1.82_sphere3.33", "flexible", 1.82, fluid={"sphere_factor": 3.333333333333333},
+                       role="sphere_sensitivity")],
     }
     return {
         "study": "heathcote_validation",

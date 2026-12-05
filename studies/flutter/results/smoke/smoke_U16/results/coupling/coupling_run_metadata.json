@@ -1,0 +1,37 @@
+{
+  "force_transfer_mode": "crm",
+  "displacement_transfer_mode": "crm",
+  "crm_moment_conservative": true,
+  "crm_minimum_active_force_weight": 0.005995934959349082,
+  "crm_max_moment_constraint_residual": 4.440892098500626e-16,
+  "rbf_radius": 0.03,
+  "rbf_neighbors": 24,
+  "rbf_source_space": "cg1",
+  "eta_force": 0.25,
+  "load_time_level": "extrapolated",
+  "operator_adjointness_relative_error": 0.0,
+  "n_structural_dof": 3185,
+  "crm_mixed_moment_constraint": false,
+  "crm_mixed_moment_fallback_panels": 0,
+  "line_transfer_stats": null,
+  "rotation_model": "small",
+  "rotary_inertia": "linear",
+  "crm_max_abs_mixed_second_moment_m2": 1.8518518518519328e-05,
+  "crm_force_operator_setup_time_s": 0.05337783700088039,
+  "rbf_force_operator_setup_time_s": 0.0,
+  "rbf_geometry_operator_setup_time_s": 0.0,
+  "crm_geometry_operator_setup_time_s": 0.011367636001523351,
+  "force_relax": 1.0,
+  "unsteady_force_model": "none",
+  "lift_direction": [
+    -0.03489949670250097,
+    0.0,
+    0.9993908270190958
+  ],
+  "drag_direction": [
+    0.9993908270190958,
+    0.0,
+    0.03489949670250097
+  ],
+  "time_convention": "row k: fluid force at fluid_time_s=(k-1)dt on the geometry of solid step k-1; solid step k integrates [t_(k-1), t_k], solid_interval_end_s=k dt"
+}
