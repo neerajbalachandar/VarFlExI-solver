@@ -21,7 +21,7 @@ Coupled runs always go to `<study>/results/<set>/<case>/`. Each case folder hold
 
 | study | in `results/` now | written by | paper items |
 |---|---|---|---|
-| `mms/` | `structural/`, `transfer/`, `transfer_diagnostics/`, `vpm/`, `coupled/<variant>/level_<r>/`, `selftest/`, `MMS_REPORT.md`, `logs/`; `transfer_regression_baseline_c0637089/` (frozen reference, do not overwrite) | `mms/run.sh paper` | Table 7, Fig. 5, Tables 9, 11 |
+| `mms/` | `structural/`, `transfer/`, `transfer_diagnostics/`, `vpm/`, `coupled/<variant>/level_<r>/`, `selftest/`, `MMS_REPORT.md`, `logs/`; `transfer_regression_baseline_c0637089/` (frozen reference, do not overwrite); to run: `structural/*_finite*`, `coupled/two_way_finite/` | `mms/run.sh paper` (`finite` for the finite-rotation parts) | Table 7, Fig. 5, Fig. 5b, Tables 9, 11 |
 | `work_conservation/` | `operator/` (offline operator verification), `logs/`; to run: `operators/<pair>/` | `work_conservation/run.sh paper` | Tables 4, 4b, 4c, 4d |
 | `finite_rotations/` | `verify/` (patch, objectivity, roll-up, cantilever, MMS, Newton CSVs + `summary.json`), `coupled_smoke/`, `coupled_flexible/` (gate items), `logs/`; to run: `coupled_finite_range/` | `finite_rotations/run.sh paper` (`verify` for `verify/`) | finite-rotation gate table |
 | `flutter/` | `linear_pk/` (p-k roots and summary); to run: `u_sweep/U<speed>/` | `flutter/run.sh paper` | flutter figure and table |

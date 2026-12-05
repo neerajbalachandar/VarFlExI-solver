@@ -5,11 +5,14 @@
 # results/, figures/ and tables/ here.
 #
 #   ./run.sh scalar        # scalar generalized-alpha check            (seconds)
-#   ./run.sh structural    # plate spatial + temporal MMS              (~3 min)
+#   ./run.sh structural    # plate spatial + temporal MMS, small and finite rotations (~25 min)
+#   ./run.sh finite        # finite rotations only: plate spatial + temporal (rotation_model finite,
+#                          #   rotations ~1 rad, ~20 min) and the coupled two_way_finite variant
+#                          #   r = 1,2,4,8 (~1-1.5 h)
 #   ./run.sh transfer      # CRM / MC-CRM / RBF force + displacement   (~2 min)
 #   ./run.sh vpm           # free-space rVPM field (Julia)             (~20-40 min)
 #   ./run.sh diagnostics   # force-transfer MMS on aligned + cut meshes (wc_table4)  (~15 min)
-#   ./run.sh coupled       # all three variants r = 1,2,4,8               (~1.7 h)
+#   ./run.sh coupled       # all four variants r = 1,2,4,8 (incl. two_way_finite)  (~3-4 h)
 #   ./run.sh coupled --variants prescribed_structure,bc_without_surface_velocity   # only the controls
 #   ./run.sh selftest      # analytic identities + Julia/Python agreement
 #   ./run.sh all | paper   # selftest scalar structural transfer diagnostics vpm coupled, then analysis (= the paper set)
@@ -52,19 +55,21 @@ mms() { (cd "$ROOT" && python verification/mms_2/run_mms.py "$@" --config "$CONF
 if [ "$ANALYSE_ONLY" -eq 0 ]; then
   case "$STUDY" in
     scalar)     mms structural --parts scalar ;;
-    structural) mms structural --parts spatial,temporal ;;
+    structural) mms structural --parts spatial,temporal,spatial_finite,temporal_finite ;;
+    finite)     mms structural --parts spatial_finite,temporal_finite
+                mms coupled --variants two_way_finite ;;
     transfer)   mms transfer ;;
     diagnostics) (cd "$ROOT" && python verification/mms_2/study_transfer_diagnostics.py --config "$CONFIG" \
                    --out "$HERE/results/transfer_diagnostics" "${ARGS[@]+"${ARGS[@]}"}") ;;
     vpm)        mms vpm ;;
     coupled)    mms coupled ;;
     selftest)   mms selftest ;;
-    paper|all)  mms selftest; mms structural --parts scalar,spatial,temporal; mms transfer
+    paper|all)  mms selftest; mms structural --parts scalar,spatial,temporal,spatial_finite,temporal_finite; mms transfer
                 (cd "$ROOT" && python verification/mms_2/study_transfer_diagnostics.py --config "$CONFIG" \
                    --out "$HERE/results/transfer_diagnostics")
                 mms vpm; mms coupled ;;
     none)       ;;
-    *) echo "unknown study '$STUDY' (scalar|structural|transfer|diagnostics|vpm|coupled|selftest|all|paper|--analyse-only)" >&2; exit 2 ;;
+    *) echo "unknown study '$STUDY' (scalar|structural|finite|transfer|diagnostics|vpm|coupled|selftest|all|paper|--analyse-only)" >&2; exit 2 ;;
   esac
 fi
 (cd "$ROOT" && python verification/mms_2/run_mms.py report --config "$CONFIG" >/dev/null)

@@ -130,6 +130,10 @@ def placement_check() -> dict:
     }
 
 
+FIN = CFG["structural"].get("finite")
+FIN_S = {**CFG["target"]["structure"], **(FIN or {}).get("structure", {}), **((FIN or {}).get("spatial", {}).get("structure", {}))}
+FIN_T = {**FIN_S, **((FIN or {}).get("temporal", {}).get("structure", {}))}
+FIN_C = CFG["coupled"].get("variant_overrides", {}).get("two_way_finite", {}).get("structure")
 check = placement_check()
 pd.Series(check).to_csv(TAB / "mms_placement_check.csv", header=["value"])
 s, st, ci, rg = BASE["solid"], CFG["target"]["structure"], CFG["target"]["circulation"], CFG["target"]["ring"]
@@ -145,6 +149,11 @@ rows7 = [
     ("$q^*$", "$S(t) = 1-\\cos\\Omega t$, $\\Omega$", f"{float(st['omega']):g} rad/s"),
     ("", "$\\theta_0$, $a_u$, $\\varepsilon_s$", f"{float(st['theta0']):g} rad, {float(st['a_u']):g}, {float(st['eps_shear']):g} rad"),
     ("plate spatial", "$\\Theta(y)$", "$\\theta_0[1-\\cos(\\pi y/(2b))]$"),
+    *([("finite rotations", "section rotation $\\phi$, director", "$\\theta_0 Z(y/b) S(t)$, normal to the deformed surface"),
+       ("", "spatial: $\\theta_0$, $a_u$, $\\varepsilon_s$",
+        f"{FIN_S['theta0']:g} rad, {FIN_S['a_u']:g}, {FIN_S['eps_shear']:g} rad (at $S = 2$)"),
+       ("", "temporal: $\\Omega$, damping", f"{FIN_T['omega']:g} rad/s, $\\eta_m = \\eta_k = 0$"),
+       *([("", "coupled two-way: $\\theta_0$", f"{FIN_C['theta0']:g} rad")] if FIN_C else [])] if FIN else []),
     ("", "max $|w^*|$ (TE tip)", f"{2 * float(st['theta0']) * 0.75 * T.chord * 1e3:.2f} mm"),
     ("$\\Gamma^*$", "$G_0$, $a$, $\\Omega_g$, $\\phi$, $\\beta$",
      f"{ci['G0']:g} m$^2$/s, {ci['a']:g}, {ci['omega']:g} rad/s, {ci['phase']:g}, {ci['beta']:g}"),
@@ -175,6 +184,11 @@ rows8 = [
      "$L^2$ / $H^1$", "3 / 2"),
     ("plate, temporal", f"mesh {CFG['structural']['temporal']['mesh'][0]}$\\times${CFG['structural']['temporal']['mesh'][1]}, "
      "$\\Delta t$ = " + ", ".join(f"{d:g}" for d in CFG["structural"]["temporal"]["dts"]), "$L^2$", "2"),
+    *([("plate, spatial, finite rot.", "mesh " + ", ".join(f"{a}$\\times${b}" for a, b in FIN["spatial"]["meshes"]),
+        "$L^2$ / $H^1$", "3 / 2"),
+       ("plate, temporal, finite rot.", f"mesh {FIN['temporal']['mesh'][0]}$\\times${FIN['temporal']['mesh'][1]}, "
+        "$\\Delta t$ = " + ", ".join(f"{d:g}" for d in FIN["temporal"]["dts"]), "successive differences", "2")]
+      if FIN else []),
     ("transfer", "$N_{span}$ = " + ", ".join(str(n) for n in CFG["transfer"]["levels"]) + "; mesh $N/2\\times 2N$",
      "plate response / LE-TE", "2"),
     ("rVPM, spatial", "$h$ = " + ", ".join(f"{h:g}" for h in CFG["vpm"]["spatial"]["h"])
@@ -254,6 +268,22 @@ t9 = [
     block(tm, "dt", [("$\\Delta t$ [s]", "dt")], [("$u$ ($L^2$)", "e_u"), ("$w$ ($L^2$)", "e_w"),
                                                   ("$\\theta_y$ ($L^2$)", "e_theta_y")], "plate, temporal", 4),
 ]
+spf = read(S / "structural_spatial_finite.csv")
+tmf = read(S / "structural_temporal_finite_production_alpha.csv")
+tmf_sc = read(S / "structural_temporal_finite_production_alpha_selfconvergence.csv")
+if FIN:
+    t9 += [
+        block(spf, "h_span", [("$h = b/N_y$ [m]", "h_span")],
+              [("$u$ ($L^2$)", "e_u"), ("$w$ ($L^2$)", "e_w"), ("$\\theta_x$ ($L^2$)", "e_theta_x"),
+               ("$\\theta_y$ ($L^2$)", "e_theta_y"), ("$w$ ($H^1$)", "e_w_h1"), ("$\\theta$ ($H^1$)", "e_theta_h1")],
+              "plate, spatial, finite rotations", 4),
+        block(tmf, "dt", [("$\\Delta t$ [s]", "dt")], [("$u$ ($L^2$)", "e_u"), ("$w$ ($L^2$)", "e_w"),
+                                                       ("$\\theta_x$ ($L^2$)", "e_theta_x"), ("$\\theta_y$ ($L^2$)", "e_theta_y")],
+              "plate, temporal, finite rotations (vs $q^*$)", 5),
+        block(tmf_sc, "dt", [("$\\Delta t$ [s]", "dt")], [("$u$", "d_u"), ("$w$", "d_w"), ("$\\theta_x$", "d_theta_x"),
+                                                          ("$\\theta_y$", "d_theta_y")],
+              "plate, temporal, finite rotations (successive $\\Delta t$)", 4),
+    ]
 write_blocks(t9, TAB / "table9_structural.tex",
              "Plate MMS (relative errors; observed order against the next-coarser level in parentheses). "
              "P2 projection errors isolate the approximation-space rates from nonlinear solve superconvergence.",
@@ -349,6 +379,9 @@ for name, df, scale, cols in [
     ("scalar", sc, "dt", ["rel_err"]), ("plate spatial", sp, "h_span", ["e_u", "e_w", "e_theta_x", "e_theta_y", "e_w_h1", "e_theta_h1"]),
     ("plate target projection", sp, "h_span", ["projection_e_u", "projection_e_theta_y", "projection_e_w_h1"]),
     ("plate temporal", tm, "dt", ["e_u", "e_w", "e_theta_y"]),
+    ("plate spatial, finite rotations", spf, "h_span", ["e_u", "e_w", "e_theta_x", "e_theta_y", "e_w_h1", "e_theta_h1"]),
+    ("plate temporal, finite rotations (vs q*)", tmf, "dt", ["e_u", "e_w", "e_theta_x", "e_theta_y"]),
+    ("plate temporal, finite rotations (successive dt)", tmf_sc, "dt", ["d_u", "d_w", "d_theta_x", "d_theta_y"]),
     *[(f"force {m}", read(TR / f"transfer_force_{m}.csv"), "h_panel", ["e_response_w", "e_response_theta", "e_response_u"]) for m in ("crm", "mc_crm", "mc_crm_mixed", "line_mccrm", "line_mccrm_p1", "rbf", "rbf_p2")],
     *[(f"displacement {m}", read(TR / f"transfer_displacement_{m}.csv"), "h_panel", ["e_le", "e_te"]) for m in ("crm", "rbf", "rbf_p2", "trace")],
     ("vpm spatial", read(V / "vpm_spatial.csv"), "h", ["e_u", "e_omega"]),

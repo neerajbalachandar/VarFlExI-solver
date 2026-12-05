@@ -248,7 +248,15 @@ results: `studies/finite_rotations/DESIGN.md` (§6); gate table
   * Objectivity: energy change 2.6e-9 at n = 32, order 4. Body-frame difference 4.5e-9 at ny = 64.
   * Roll-up to a full circle: error/L 1.8e-3, order ~4.
   * Sze et al. end-shear cantilever: w 6.6991 vs 6.6996.
-  * Spatial MMS: L2 order ~3.1, H1 order 2.00. Temporal MMS: order 2.0.
+  * Spatial MMS: L2 order ~3.1, H1 order 2.00. Temporal MMS: order 2.0. (This MMS builds its source
+    from the production forms, so it shows convergence but not a correct transcription.)
+  * Paper MMS with finite rotations (`studies/mms`, `rotation_model: finite`):
+    * Independent transcription: the energy derivative of psi(E, kappa, gamma), the Rodrigues director
+      and the exact d_tt. It agrees with the production forms to 1e-15 at the exact state.
+    * Probe (coarse levels): spatial L2 ~3.8 and H1 2.0 at rotations up to 1.2 rad; temporal order 2.0
+      (successive differences; Omega = 4e4 rad/s, undamped, rotary inertia 15 % of the theta source).
+    * Coupled two_way_finite r = 1: completes.
+    * To run: `studies/mms/run.sh finite`.
   * Taylor slopes 2.000; Newton is quadratic.
   * Transfer at finite rigid rotations: e_W ≤ 7e-15 for the conserving operators (CRM up to 0.25).
   * Coupled smoke and flexible: small and finite both complete and agree to 0.06 %.

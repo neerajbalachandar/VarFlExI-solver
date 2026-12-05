@@ -68,8 +68,10 @@ Machine: 12 cores, 62 GB. Keep the concurrent coupled processes at 10 or fewer, 
 source studies/common/env.sh
 
 # ---- Phase A: verification and short runs (~3-4 h; one after another, or each in its own terminal)
-cd studies/mms               && ./run.sh paper            && cd ../..  # P4 + RBF-P2: selftest, structural, transfer (incl. rbf_p2),
-                                                                       #   diagnostics, vpm, coupled r = 1,2,4,8 x 3 variants (~2-3 h)
+cd studies/mms               && ./run.sh paper            && cd ../..  # P4 + RBF-P2 + finite rotations: selftest, structural (small
+                                                                       #   and finite rotations), transfer (incl. rbf_p2), diagnostics, vpm,
+                                                                       #   coupled r = 1,2,4,8 x 4 variants incl. two_way_finite (~4-5 h)
+# (if the rest of the MMS is already done: cd studies/mms && ./run.sh finite   # finite-rotation parts only, ~1.5-2 h)
 cd studies/finite_rotations  && ./run.sh paper            && cd ../..  # coupled smoke/flexible/finite-range (6 cases, ~1 h) + gate table
 cd studies/flutter           && ./run.sh pk               && cd ../..  # linear p-k (~1 min)
 
@@ -117,7 +119,8 @@ The work-conservation and finite-rotation `paper` targets re-run the operator ve
 
 | run | cases | single process | as sharded above |
 |---|---|---|---|
-| A: MMS `paper` | 4 studies, coupled r = 8 | ~2-3 h | – |
+| A: MMS `paper` | 4 studies, coupled r = 8 x 4 variants | ~4-5 h | – |
+| A: MMS `finite` (only the finite-rotation parts) | plate spatial + temporal, coupled two_way_finite r = 1-8 | ~1.5-2 h | – |
 | A: finite rotations `paper` | 6 | ~1 h | – |
 | B1: Heathcote `stability` | 20 | ~27 h | ~7 h |
 | B1: Heathcote `stability_confirm` | 2 | ~12 h | ~6 h |
@@ -231,7 +234,11 @@ decision) and the cost of each set.
 ## 4. Paper Sec. 6-7: method of manufactured solutions (Tables 7-12, Fig. 5)
 ```bash
 cd studies/mms
-./run.sh all                                        # selftest, scalar, structural, transfer, vpm, coupled (two_way r = 1,2,4,8; other variants r = 1,2,4)
+./run.sh all                                        # selftest, scalar, structural (small + finite rotations), transfer, vpm,
+                                                    #   coupled (two_way, prescribed_structure, bc_without_surface_velocity,
+                                                    #   two_way_finite; r = 1,2,4,8)
+./run.sh finite                                     # finite rotations only (rotation_model finite): plate spatial + temporal
+                                                    #   (~20 min) and coupled two_way_finite r = 1,2,4,8 (~1-1.5 h)
 ./run.sh coupled --levels 1,2,4,8 --variants two_way   # rerun only the two-way coupled levels
 ./run.sh --analyse-only                             # tables/table7..12_*.tex; Fig. 5 -> studies/paper/figures (paper notebook)
 cd ../..

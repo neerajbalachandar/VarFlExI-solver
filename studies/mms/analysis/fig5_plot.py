@@ -245,6 +245,82 @@ def plot_fig5(results: Path, output_dir: Path = PAPER_FIG, name: str = "fig5_mms
     return [path]
 
 
+def panel_plate_finite(ax, res: Path) -> bool:
+    """Plate with rotation_model finite: spatial (static) and temporal (successive differences)."""
+    sp = read(res / "structural" / "structural_spatial_finite.csv")
+    tm = read(res / "structural" / "structural_temporal_finite_production_alpha_selfconvergence.csv")
+    if sp is None and tm is None:
+        _no_data(ax, "finite-rotation plate MMS")
+        return False
+    r = None
+    if sp is not None:
+        add(ax, sp["h_span"], sp["e_w"], r"spatial $w$, $L^2$", C[2], "^")
+        add(ax, sp["h_span"], sp["e_theta_x"], r"spatial $\theta_x$, $L^2$", C[1], "s")
+        add(ax, sp["h_span"], sp["e_u"], r"spatial $u_0$, $L^2$", C[0], "o")
+        r = add(ax, sp["h_span"], sp["e_w_h1"], r"spatial $w$, $H^1$", C[3], "D")
+        add(ax, sp["h_span"], sp["e_theta_h1"], r"spatial $\theta$, $H^1$", C[5], "P")
+        if r is not None:
+            ref_slope(ax, 2, r[0][-1], r[1][-1], factor=0.35)
+            ref_slope(ax, 3, r[0][-1], r[1][-1], factor=0.02, ls=(0, (1, 1.5)))
+    if tm is not None:
+        rt = add(ax, tm["dt"], tm["d_u"], r"temporal $u_0$ ($\Delta t$ differences)", C[0], "o", "--", hollow=True)
+        add(ax, tm["dt"], tm["d_w"], r"temporal $w$", C[2], "^", "--", hollow=True)
+        add(ax, tm["dt"], tm["d_theta_x"], r"temporal $\theta_x$", C[1], "s", "--", hollow=True)
+        if r is None and rt is not None:
+            ref_slope(ax, 2, rt[0][-1], rt[1][-1], factor=0.35)
+    ax.set_xlabel(r"$h/h_0$, $\Delta t/\Delta t_0$")
+    return True
+
+
+def panel_coupled_finite(ax, res: Path) -> bool:
+    fin = coupled_frame(res, "two_way_finite")
+    two = coupled_frame(res, "two_way")
+    if fin is None or len(fin) == 0:
+        _no_data(ax, "coupled MMS (finite rotations)")
+        return False
+    x = 1.0 / fin["r"]
+    r = add(ax, x, fin["e_gamma"], r"$\Gamma$", C[0], "o")
+    add(ax, x, fin["e_force"], r"$F$", C[1], "s")
+    add(ax, x, fin["solid_e_w"], r"plate $w$", C[2], "^")
+    add(ax, x, fin["solid_e_theta_x"], r"plate $\theta_x$", C[5], "P")
+    add(ax, x, fin["solid_e_u"], r"plate $u_0$", C[4], "v")
+    if two is not None and len(two):
+        add(ax, 1.0 / two["r"], two["solid_e_w"], r"plate $w$, small-rotation two-way", C[2], "^", ":", hollow=True)
+    if r is not None:
+        ref_slope(ax, 1, r[0][-1], r[1][-1], factor=4.0, ls=(0, (1, 1.5)))
+        ref_slope(ax, 2, r[0][-1], r[1][-1], factor=0.3)
+    ax.set_xlabel(r"$1/r$")
+    return True
+
+
+def plot_fig5_finite(results: Path, output_dir: Path = PAPER_FIG, name: str = "fig5b_mms_finite") -> list[Path]:
+    """Finite-rotation MMS (rotation_model finite): (a) plate, (b) coupled two-way. [] if not run."""
+    results, output_dir = Path(results), Path(output_dir)
+    vp.set_style()
+    fig, axes = plt.subplots(1, 2, figsize=(vp.DOUBLE_COLUMN, 0.62 * vp.DOUBLE_COLUMN))
+    any_panel = False
+    for ax, (title, draw) in zip(axes.flat, (("(a) Plate, finite rotations", panel_plate_finite),
+                                             ("(b) Coupled FSI, finite rotations", panel_coupled_finite))):
+        ok = draw(ax, results)
+        any_panel |= ok
+        ax.set_title(title, loc="left", fontsize=8)
+        if not ok:
+            continue
+        ax.set_ylabel("relative error")
+        h, l = ax.get_legend_handles_labels()
+        keep = [(hh, ll) for hh, ll in zip(h, l) if ll and not ll.startswith("_")]
+        ax.legend(*zip(*keep), loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2, fontsize=6.2,
+                  handlelength=2.6, columnspacing=1.0, labelspacing=0.25, frameon=False)
+        ax.minorticks_on()
+    if not any_panel:
+        plt.close(fig)
+        return []
+    fig.tight_layout(w_pad=1.2)
+    path = vp.savefig(fig, output_dir / name)
+    plt.close(fig)
+    return [path]
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--results", type=Path, default=None, help="MMS results (default: from mms_config.yaml)")
@@ -252,7 +328,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     cfg = yaml.safe_load((STUDY / "mms_config.yaml").read_text())
     res = a.results or (ROOT / cfg["output_dir"])
-    for p in plot_fig5(res, a.output_dir):
+    for p in plot_fig5(res, a.output_dir) + plot_fig5_finite(res, a.output_dir):
         print(f"wrote {p}")
     return 0
 

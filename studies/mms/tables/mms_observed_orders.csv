@@ -12,6 +12,9 @@ plate target projection,projection_e_w_h1,1.994,1.984
 plate temporal,e_u,1.222,2.099
 plate temporal,e_w,1.982,1.934
 plate temporal,e_theta_y,2.003,1.999
+"plate spatial, finite rotations",,not run,
+"plate temporal, finite rotations (vs q*)",,not run,
+"plate temporal, finite rotations (successive dt)",,not run,
 force crm,e_response_w,2.001,2.008
 force crm,e_response_theta,2.001,2.004
 force crm,e_response_u,2.002,2.01
@@ -30,10 +33,12 @@ force line_mccrm_p1,e_response_u,2.002,2.01
 force rbf,e_response_w,2.002,2.014
 force rbf,e_response_theta,2.002,2.011
 force rbf,e_response_u,2.0,2.019
+force rbf_p2,,not run,
 displacement crm,e_le,1.981,1.958
 displacement crm,e_te,1.994,1.988
 displacement rbf,e_le,2.996,2.992
 displacement rbf,e_te,2.996,2.992
+displacement rbf_p2,,not run,
 displacement trace,e_le,2.996,2.992
 displacement trace,e_te,2.996,2.992
 vpm spatial,e_u,1.306,1.107
@@ -73,3 +78,4 @@ coupled bc_without_surface_velocity,solid_e_u,-0.52,0.474
 coupled bc_without_surface_velocity,e_vvpm_cp,0.966,0.86
 coupled bc_without_surface_velocity,e_grid_u_ring,0.76,0.681
 coupled bc_without_surface_velocity,e_grid_omega,0.685,0.597
+coupled two_way_finite,,not run,

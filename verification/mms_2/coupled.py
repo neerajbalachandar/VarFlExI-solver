@@ -17,6 +17,11 @@ Variants
                         Vkin was zero at the control points); after the fix the
                         fluid includes Vkin, so this variant is the inconsistent
                         one and must NOT converge.
+  further variants      coupled.variant_overrides.<name> = {base: <one of the above>,
+                        solid: {...solid_params overrides}, structure: {...target
+                        overrides}}; e.g. two_way_finite = two_way with the
+                        geometrically exact plate (rotation_model finite) and the
+                        finite-twist target (rotations of order 1 rad).
 """
 
 from __future__ import annotations
@@ -96,7 +101,34 @@ def eulerian_grid(cfg: dict) -> np.ndarray:
     return np.column_stack([X.ravel(), Y.ravel(), Z.ravel()])
 
 
+BASE_VARIANTS = ("two_way", "prescribed_structure", "bc_without_surface_velocity")
+
+
+def variant_spec(cfg: dict, variant: str) -> dict:
+    """Base behaviour + solid/target overrides of a coupled variant."""
+    if variant in BASE_VARIANTS:
+        return {"base": variant, "solid": {}, "structure": {}}
+    ov = cfg["coupled"].get("variant_overrides", {}).get(variant)
+    if ov is None:
+        raise ValueError(f"unknown coupled variant {variant!r} (no coupled.variant_overrides entry)")
+    base = str(ov.get("base", "two_way"))
+    if base not in BASE_VARIANTS:
+        raise ValueError(f"{variant}: base must be one of {BASE_VARIANTS}")
+    return {"base": base, "solid": dict(ov.get("solid", {})), "structure": dict(ov.get("structure", {}))}
+
+
+def variant_config(cfg: dict, variant: str) -> dict:
+    spec = variant_spec(cfg, variant)
+    if not spec["structure"]:
+        return cfg
+    cfg = copy.deepcopy(cfg)
+    cfg["target"]["structure"].update(spec["structure"])
+    return cfg
+
+
 def prepare_case(cfg: dict, r: int, variant: str, out_root: Path) -> dict:
+    spec = variant_spec(cfg, variant)
+    cfg = variant_config(cfg, variant)
     lev = level_parameters(cfg, r)
     case = out_root / variant / f"level_{r}"
     if case.exists():
@@ -129,6 +161,7 @@ def prepare_case(cfg: dict, r: int, variant: str, out_root: Path) -> dict:
         "newton_rtol": 1.0e-11, "newton_maxiter": 40,
         "results_root": str(case) + "/", "output_dir": str(case / "solid") + "/", "output_run_name": run_name,
     })
+    solid.update(spec["solid"])
     crm_moment = bool(c.get("crm_moment_conservative", False))
     coupling.update({
         "total_time": float(c["final_time"]), "n_steps": lev["nsteps"], "comm_nspan": lev["n_span"],
@@ -144,10 +177,10 @@ def prepare_case(cfg: dict, r: int, variant: str, out_root: Path) -> dict:
     # Diagnostic variant: manufactured BC without the surface velocity (the
     # pre-F2 production behaviour); with Vkin restored it must plateau.
     tables = level_tables(T, lev["n_span"], lev["dt"], lev["nsteps"], af,
-                          include_vkin=(variant != "bc_without_surface_velocity"))
+                          include_vkin=(spec["base"] != "bc_without_surface_velocity"))
     grid = eulerian_grid(cfg)
     manifest = {
-        "variant": variant, "target": T.manifest(), "level": lev,
+        "variant": variant, "base_variant": spec["base"], "target": T.manifest(), "level": lev,
         "tables": tables, "grid": {"points": grid},
         "output_every": int(c["output_every"]),
         # Grid snapshots at common physical times t = j*m*dt_0 (callback k = j*m*r + 1).
@@ -330,6 +363,30 @@ FINAL_KEYS = ("t0_e_gamma", "t0_e_force", "solid_e_w", "solid_e_theta_x", "solid
               "e_cp_geometry", "e_edge_geometry", "e_vvpm_cp", "e_grid_u_total", "e_grid_u_ring", "e_grid_omega")
 
 
+def finite_term_visibility(cfg: dict, variant: str, out_root: Path) -> None:
+    """Share of the solid source that only the finite-rotation terms produce (rotation_model finite
+    variants; coarsest mesh, t = t_f/4 .. t_f), written to <variant>/term_visibility.json."""
+    spec = variant_spec(cfg, variant)
+    if str(spec["solid"].get("rotation_model", "small")).lower() != "finite":
+        return
+    try:
+        import study_structural as ss
+        from solid_source import PlateMMS
+        cfg_v = variant_config(cfg, variant)
+        lev = level_parameters(cfg_v, 1)
+        T = MMSTarget.from_config(cfg_v, config_dir_of(cfg_v))
+        model, s = ss._model(cfg_v, lev["nx"], lev["ny"], lev["dt"], 0.0, 0.0,
+                             quad=int(cfg["structural"]["quadrature_degree"]), solid_over=spec["solid"])
+        mms = PlateMMS(T, model, s, int(cfg["structural"]["quadrature_degree"]), load_mode=None)
+        tf = float(cfg["coupled"]["final_time"])
+        vis = [mms.term_visibility(tf * (j + 1) / 4.0) for j in range(4)]
+        (out_root / variant).mkdir(parents=True, exist_ok=True)
+        dump_json(out_root / variant / "term_visibility.json", vis)
+        print(f"[{variant}] finite-rotation term visibility at t_f: {vis[-1]}")
+    except Exception as exc:  # noqa: BLE001  (diagnostic only)
+        print(f"[{variant}] term visibility not computed: {exc}")
+
+
 def run_study(cfg: dict, out_root: Path, variants=None, levels=None, launch=True) -> dict:
     c = cfg["coupled"]
     variants = variants or c["variants"]
@@ -344,6 +401,8 @@ def run_study(cfg: dict, out_root: Path, variants=None, levels=None, launch=True
             for d in (out_root / variant).glob("level_*"):
                 if d.is_dir() and d.name not in {f"level_{int(r)}" for r in var_levels}:
                     shutil.rmtree(d)
+        if launch:
+            finite_term_visibility(cfg, variant, out_root)
         for r in var_levels:
             prep = prepare_case(cfg, int(r), variant, out_root)
             st = run_case(prep, float(c["timeout_s"])) if launch else {"status": "not launched"}

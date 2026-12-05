@@ -88,8 +88,18 @@ function plate_displacement(T::Target, x, y, t, k=0)
     eta = y / b
     th0 = Float64(T.st["theta0"]); au = Float64(T.st["a_u"])
     s = S(T, t, k)
-    if get(T.st, "shape", "twist") == "p2_bending"
+    shape = get(T.st, "shape", "twist")
+    if shape == "p2_bending"
         return (au * b * eta^2 * s, 0.0, th0 * b * eta^2 * s)
+    end
+    if shape == "finite_twist" || shape == "finite_twist_cosine"
+        # finite twist of straight chord sections (target.py _finite_state): phi = th0 Z S(t)
+        Z = shape == "finite_twist" ? eta^2 : 1 - cos(0.5pi * eta)
+        p0, p1, p2 = th0 * Z * S(T, t, 0), th0 * Z * S(T, t, 1), th0 * Z * S(T, t, 2)
+        c, sn = cos(p0), sin(p0)
+        g = (c - 1, -sn * p1, -c * p1^2 - sn * p2)[k + 1]
+        h = (-sn, -c * p1, sn * p1^2 - c * p2)[k + 1]
+        return ((x - xb) * g + au * (x - xb) * Z * s, 0.0, (x - xb) * h)
     end
     return (au * (x - xb) * eta^2 * s, 0.0, -(x - xb) * th0 * eta^2 * s)
 end
