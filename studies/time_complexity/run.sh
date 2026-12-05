@@ -15,6 +15,17 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/../common/env.sh"
 cd "$HERE"
 
+# ./run.sh paper [--cpu-list 2-5]  the paper set (revision plan P3): Table 6 (8 cases x 3 repeats on
+#   the Table 3 baseline, 100 steps), the scaling sets scaling_nspan / scaling_solid_mesh / scaling_pps
+#   (exponents of the cost model; the committed smoke exponents are NOT publishable) and
+#   particle_growth (600 steps, fluid cost vs N_p); 1 thread, resumable. Pin to idle cores with
+#   --cpu-list. Results: results/<set>/benchmark_runs.csv; tables/ via the analysis.
+if [ "${1:-}" = "paper" ]; then
+  shift
+  set -- --set paper_table6 --set scaling_nspan --set scaling_solid_mesh --set scaling_pps \
+         --set particle_growth --threads 1 --resume --keep-going "$@"
+fi
+
 ANALYSE_ONLY=0
 ARGS=()
 for arg in "$@"; do

@@ -17,7 +17,8 @@
 # Reads the outputs of `verification/mms_2/run_mms.py --config studies/mms/mms_config.yaml`
 # under `studies/mms/results/` and writes
 #
-# * `figures/fig5_mms.pdf` (2x3) and six descriptive single-panel files;
+# * no figures by default: the paper Fig. 5 is made by `studies/paper/paper_results.py`
+#   (set VARFLEXI_DIAGNOSTICS=1 for a copy in `figures/`);
 # * `tables/table7_mms_parameters.tex` (manufactured solution and geometry),
 #   `table8_refinement.tex` (refinement paths, expected orders),
 #   `table9_structural.tex`, `table10_transfer.tex`, `table11_vpm.tex`,
@@ -62,7 +63,6 @@ CFG = yaml.safe_load((STUDY / "mms_config.yaml").read_text())
 RES = ROOT / CFG["output_dir"]
 FIG = STUDY / "figures"
 TAB = STUDY / "tables"
-FIG.mkdir(exist_ok=True)
 TAB.mkdir(exist_ok=True)
 T = MMSTarget.from_config(CFG)
 BASE = {g: yaml.safe_load((config_dir_of(CFG) / f"{g}_params.yaml").read_text()) for g in ("solid", "fluid", "coupling")}
@@ -261,11 +261,18 @@ write_blocks(t9, TAB / "table9_structural.tex",
 
 TR = RES / "transfer"
 t10 = []
-for mode, lab in (("crm", "CRM"), ("mc_crm", "MC-CRM"), ("rbf", "RBF")):
+FORCE_MODES = (("crm", "CRM"), ("mc_crm", "MC-CRM"), ("mc_crm_mixed", "MC-CRM+$\\mu$"),
+               ("line_mccrm", "MC-CRM$_\\ell$"), ("rbf", "RBF"), ("rbf_p2", "RBF (P2 trace)"))
+DISP_MODES = (("crm", "CRM"), ("rbf", "RBF"), ("rbf_p2", "RBF (P2 trace)"), ("trace", "P2 trace"))
+for mode, lab in FORCE_MODES:
+    if not (TR / f"transfer_force_{mode}.csv").exists():
+        continue
     t10.append(block(read(TR / f"transfer_force_{mode}.csv"), "h_panel", [("$b/N_{span}$ [m]", "h_panel")],
                      [("$w$", "e_response_w"), ("$\\theta$", "e_response_theta"), ("$u$", "e_response_u")],
                      f"force, {lab}", 4))
-for mode, lab in (("crm", "CRM"), ("rbf", "RBF")):
+for mode, lab in DISP_MODES:
+    if not (TR / f"transfer_displacement_{mode}.csv").exists():
+        continue
     t10.append(block(read(TR / f"transfer_displacement_{mode}.csv"), "h_panel", [("$b/N_{span}$ [m]", "h_panel")],
                      [("LE", "e_le"), ("TE", "e_te")], f"displacement, {lab}", 4))
 write_blocks(t10, TAB / "table10_transfer.tex",
@@ -327,8 +334,11 @@ for v, df in coupled.items():
 # dashed/dotted lines are reference slopes.
 
 # %%
-from fig5_plot import plot_fig5
-plot_fig5(RES, FIG)
+# The paper Fig. 5 is written by studies/paper/paper_results.py (paper/figures/fig5_mms.pdf);
+# here it is only a diagnostic copy (VARFLEXI_DIAGNOSTICS=1).
+if vp.diagnostics_enabled():
+    from fig5_plot import plot_fig5
+    plot_fig5(RES, FIG)
 
 # %% [markdown]
 # ## Summary of observed orders (finest pair)
@@ -339,8 +349,8 @@ for name, df, scale, cols in [
     ("scalar", sc, "dt", ["rel_err"]), ("plate spatial", sp, "h_span", ["e_u", "e_w", "e_theta_x", "e_theta_y", "e_w_h1", "e_theta_h1"]),
     ("plate target projection", sp, "h_span", ["projection_e_u", "projection_e_theta_y", "projection_e_w_h1"]),
     ("plate temporal", tm, "dt", ["e_u", "e_w", "e_theta_y"]),
-    *[(f"force {m}", read(TR / f"transfer_force_{m}.csv"), "h_panel", ["e_response_w", "e_response_theta", "e_response_u"]) for m in ("crm", "mc_crm", "rbf")],
-    *[(f"displacement {m}", read(TR / f"transfer_displacement_{m}.csv"), "h_panel", ["e_le", "e_te"]) for m in ("crm", "rbf")],
+    *[(f"force {m}", read(TR / f"transfer_force_{m}.csv"), "h_panel", ["e_response_w", "e_response_theta", "e_response_u"]) for m in ("crm", "mc_crm", "mc_crm_mixed", "line_mccrm", "line_mccrm_p1", "rbf", "rbf_p2")],
+    *[(f"displacement {m}", read(TR / f"transfer_displacement_{m}.csv"), "h_panel", ["e_le", "e_te"]) for m in ("crm", "rbf", "rbf_p2", "trace")],
     ("vpm spatial", read(V / "vpm_spatial.csv"), "h", ["e_u", "e_omega"]),
     ("vpm temporal", read(V / "vpm_temporal_selfconvergence.csv"), "dt", ["self_diff_u", "self_diff_omega"]),
     *[(f"coupled {v}", coupled[v], "1/r", [c for _, c in COUPLED_COLS]) for v in variants],

@@ -1,0 +1,17 @@
+\begin{table*}[t]
+\centering
+\caption{Interface-transfer metrics on the Table~3 discretisation ($N_\mathrm{span}=80$, $50\times150$ plate). $e_F$: relative resultant-force residual; $e_M$: relative moment residual about the global origin; $e_W$: interface work defect of the geometry map relative to the reference work, for rigid motions (maximum over six modes, random loads), a bending and a twist field with an elliptic load.}
+\label{tab:work_conservation}
+\begin{tabular}{llccccc}
+\toprule
+Loads & Geometry & $e_F$ & $e_M$ & $e_W^\mathrm{rigid}$ & $e_W^\mathrm{bend}$ & $e_W^\mathrm{twist}$ \\
+\midrule
+Wendland C2 RBF (van Schie et al.) & RBF & $7.2\times10^{-16}$ & $4.8\times10^{-15}$ & $7.3\times10^{-17}$ & $2.5\times10^{-4}$ & $9.4\times10^{-6}$ \\
+CRM & CRM & $8.5\times10^{-15}$ & $8.8\times10^{-2}$ & $1.6\times10^{-2}$ & $2.3\times10^{-4}$ & $5.0\times10^{-1}$ \\
+MC-CRM (ours) & CRM & $1.8\times10^{-15}$ & $4.2\times10^{-16}$ & $4.4\times10^{-17}$ & $2.0\times10^{-4}$ & $2.0\times10^{-5}$ \\
+MC-CRM+$\mu$ (ours) & CRM & $1.6\times10^{-15}$ & $1.7\times10^{-15}$ & $4.9\times10^{-17}$ & $2.0\times10^{-4}$ & $3.8\times10^{-5}$ \\
+MC-CRM$_\ell$ (ours) & CRM & $8.8\times10^{-16}$ & $5.3\times10^{-16}$ & $1.9\times10^{-16}$ & $2.5\times10^{-4}$ & $5.3\times10^{-5}$ \\
+MC-CRM$_\ell$ (ours) & P2 trace & $8.8\times10^{-16}$ & $5.3\times10^{-16}$ & $1.5\times10^{-16}$ & $1.9\times10^{-4}$ & $4.0\times10^{-5}$ \\
+\bottomrule
+\end{tabular}
+\end{table*}

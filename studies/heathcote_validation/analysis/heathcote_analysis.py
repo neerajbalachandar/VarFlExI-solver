@@ -45,6 +45,7 @@ import varflexi_post as vp  # noqa: E402
 DATA = STUDY / "data"
 FIG = STUDY / "figures"
 TAB = STUDY / "tables"
+NON_PRIMARY_SETS = ("legacy_properties", "stability", "stability_confirm", "sphere_sensitivity")
 SET_PRIORITY = ["fig3_kg182", "fig4_kg_sweep", "resolution", "ramp", "legacy_properties", "smoke"]
 PLATES = ("flexible", "inflexible")
 PLATE_LABEL = {"flexible": "Flexible", "inflexible": "Inflexible",
@@ -54,7 +55,8 @@ EXP_FILES = {"flexible": "Flexible", "inflexible": "Inflexible", "highly_flexibl
 T_SETTLE_S = 2.5
 OUTPUTS = ("heathcote_fig3_tip_history_kg182", "heathcote_fig4_amplitude_ratio", "heathcote_fig5b_phase_lag",
            "heathcote_ramp_independence", "heathcote_legacy_properties", "heathcote_transient_check",
-           "heathcote_validation_table", "heathcote_resolution_gci", "heathcote_cases_summary")   # same rule as make_cases.py, used only when a manifest has no fit window
+           "heathcote_validation_table", "heathcote_resolution_gci", "heathcote_cases_summary",
+           "heathcote_stability_candidates", "heathcote_sensitivity")   # same rule as make_cases.py, used only when a manifest has no fit window
 
 
 # --------------------------------------------------------------------------
@@ -236,7 +238,7 @@ def primary(results: list[Result], plate: str, kg: float | None = None) -> list[
     """One fitted case per (plate, kG): the highest-priority set, paper ramp, baseline resolution."""
     best: dict[float, Result] = {}
     for r in results:
-        if r["plate"] != plate or "R" not in r.info or r.set_name in ("legacy_properties", "stability"):
+        if r["plate"] != plate or "R" not in r.info or r.set_name in NON_PRIMARY_SETS:
             continue
         if kg is not None and abs(r["kG"] - kg) > 1e-6:
             continue
@@ -286,7 +288,10 @@ def resolution_gci(results: list[Result]) -> dict[str, Any] | None:
 # --------------------------------------------------------------------------
 # Figures
 # --------------------------------------------------------------------------
-def fig3(results: list[Result], exp: dict, gci: dict | None) -> Path | None:
+def fig3(results: list[Result], exp: dict, gci: dict | None, outdir: Path | None = None,
+         fname: str = "heathcote_fig3_tip_history_kg182") -> Path | None:
+    """Tip history at kG 1.82. With ``outdir`` (paper script) it is always saved there,
+    otherwise only as a diagnostic (VARFLEXI_DIAGNOSTICS=1)."""
     import matplotlib.pyplot as plt
     cases = {p: primary(results, p, 1.82) for p in PLATES}
     if not any(cases.values()):
@@ -318,12 +323,16 @@ def fig3(results: list[Result], exp: dict, gci: dict | None) -> Path | None:
         _smoke_mark(ax, used[-1:] if cases[plate] else [])
     axes[0].set_ylabel(r"$s/a_{\mathrm{root}}$")
     _figure_legend(fig, axes)
-    path = vp.savefig(fig, FIG / "heathcote_fig3_tip_history_kg182")
+    path = _save(fig, outdir, fname)
     plt.close(fig)
     return path
 
 
-def _sweep_figure(results, exp, qty, exp_key, ylabel, fname, title_fmt):
+def _save(fig, outdir: Path | None, fname: str) -> Path | None:
+    return vp.savefig(fig, outdir / fname) if outdir is not None else vp.save_diagnostic(fig, FIG / fname)
+
+
+def _sweep_figure(results, exp, qty, exp_key, ylabel, fname, title_fmt, outdir=None):
     import matplotlib.pyplot as plt
     fig, axes = plt.subplots(1, 2, figsize=(vp.DOUBLE_COLUMN, 0.36 * vp.DOUBLE_COLUMN))
     any_sim = False
@@ -342,21 +351,21 @@ def _sweep_figure(results, exp, qty, exp_key, ylabel, fname, title_fmt):
         ax.set_xlim(0.2, 2.0)
         _smoke_mark(ax, rs)
     _figure_legend(fig, axes)
-    path = vp.savefig(fig, FIG / fname)
+    path = _save(fig, outdir, fname)
     plt.close(fig)
     if not any_sim:
         print(f"[heathcote] {fname}: no simulated points (experiment only)")
     return path
 
 
-def fig4(results, exp):
+def fig4(results, exp, outdir=None, fname="heathcote_fig4_amplitude_ratio"):
     return _sweep_figure(results, exp, "R", "fig5a", r"$a_{\mathrm{tip}}/a_{\mathrm{root}}$",
-                         "heathcote_fig4_amplitude_ratio", "{} plate")
+                         fname, "{} plate", outdir)
 
 
-def fig_phase(results, exp):
+def fig_phase(results, exp, outdir=None, fname="heathcote_fig5b_phase_lag"):
     return _sweep_figure(results, exp, "lag_deg", "fig5b", r"tip phase lag (deg)",
-                         "heathcote_fig5b_phase_lag", "{} plate")
+                         fname, "{} plate", outdir)
 
 
 def ramp_groups(results: list[Result]) -> list[list[Result]]:
@@ -373,7 +382,7 @@ def ramp_groups(results: list[Result]) -> list[list[Result]]:
     return out
 
 
-def fig_ramp(results):
+def fig_ramp(results, outdir=None, fname="heathcote_ramp_independence"):
     import matplotlib.pyplot as plt
     groups = ramp_groups(results)
     if not groups:
@@ -409,7 +418,7 @@ def fig_ramp(results):
     for a in (ax, ax2):
         _smoke_mark(a, g)
     fig.tight_layout()
-    path = vp.savefig(fig, FIG / "heathcote_ramp_independence")
+    path = _save(fig, outdir, fname)
     plt.close(fig)
     spread_R = (max(r["R"] for r in g) - min(r["R"] for r in g)) / np.mean([r["R"] for r in g])
     spread_L = max(r["lag_deg"] for r in g) - min(r["lag_deg"] for r in g)
@@ -438,7 +447,7 @@ def fig_legacy(results, exp):
     ax.set_ylabel(r"$s/a_{\mathrm{root}}$")
     ax.legend(fontsize=5.5, loc="lower left")
     fig.tight_layout()
-    path = vp.savefig(fig, FIG / "heathcote_legacy_properties")
+    path = vp.save_diagnostic(fig, FIG / "heathcote_legacy_properties")
     plt.close(fig)
     return path
 
@@ -465,7 +474,7 @@ def fig_transient(results):
         ax.axis("off")
     axes.flat[0].legend(fontsize=6, loc="lower left")
     fig.tight_layout()
-    path = vp.savefig(fig, FIG / "heathcote_transient_check")
+    path = vp.save_diagnostic(fig, FIG / "heathcote_transient_check")
     plt.close(fig)
     return path
 
@@ -531,6 +540,115 @@ def gci_table(gci: dict | None) -> None:
                    label="tab:heathcote_gci")
 
 
+def stability_table(results_root: Path) -> pd.DataFrame:
+    """Status of the fluid-stability candidates (sets `stability`, `stability_confirm`), incl. failed runs.
+
+    A candidate passes when both repeats complete and the lift stays within +-5 N and the bound-circulation
+    norm never exceeds 3x its running maximum since the end of the ramp (README, Known issue)."""
+    rows = []
+    for set_name in ("stability", "stability_confirm"):
+        d = results_root / set_name
+        if not d.is_dir():
+            continue
+        for case in vp.load_set(d, require_completed=False):
+            f = case.cfg("solid", "root_heave_frequency_hz")
+            T = 1.0 / float(f) if f else float("nan")
+            t_plan = float(case.cfg("coupling", "total_time") or float("nan"))
+            ch = case.coupling
+            t_end = float(ch["fluid_time_s"].iloc[-1]) if ch is not None and len(ch) else 0.0
+            lift_max = float(ch["lift"].abs().max()) if ch is not None and "lift" in ch else float("nan")
+            jump = float("nan")
+            if ch is not None and "bound_circulation_l2_norm" in ch and len(ch) > 3:
+                g = ch["bound_circulation_l2_norm"].to_numpy(float)
+                ramp = float(case.cfg("solid", "root_heave_ramp_periods", 0.0))
+                m = ch["fluid_time_s"].to_numpy(float) >= ramp * T
+                gm = np.abs(g[m])
+                if gm.size > 3:
+                    # |Gamma| relative to its running maximum since the end of the ramp (the norm passes
+                    # near zero twice per cycle, so a step-to-step ratio is not a blow-up indicator).
+                    run_max = np.maximum.accumulate(gm)
+                    jump = float(np.nanmax(gm[3:] / np.maximum(run_max[:-3], 1e-12)))
+            ig = case.run_dir / "results" / "fluid" / f"{case.cfg('fluid', 'run_name', 'baseline')}_inner_gamma_history.csv"
+            igd = pd.read_csv(ig) if ig.exists() and ig.stat().st_size else None
+            complete = case.status == "completed" and t_end >= t_plan - 1.5 * case.dt
+            blown = (np.isfinite(lift_max) and lift_max > 5.0) or (np.isfinite(jump) and jump > 3.0)
+            label = case.name.rsplit("_rep", 1)[0]
+            rows.append({
+                "set": set_name, "candidate": label, "case": case.name, "status": case.status,
+                "t_end_over_T": t_end / T, "t_plan_over_T": t_plan / T, "max_abs_lift_N": lift_max,
+                "max_gamma_jump_3step": jump, "relaxation": case.cfg("fluid", "relaxation"),
+                "inner_sweeps": case.cfg("fluid", "inner_gamma_iterations", 0), "dt_s": case.dt,
+                "inner_mean_sweeps": float(igd["sweeps"].mean()) if igd is not None else float("nan"),
+                "inner_max_residual": float(igd["relative_residual"].max()) if igd is not None else float("nan"),
+                "passed_run": bool(complete and not blown),
+            })
+    df = pd.DataFrame(rows)
+    if df.empty:
+        print("[heathcote] no stability / stability_confirm results; no candidate table")
+        return df
+    df["candidate_passed"] = df.groupby(["set", "candidate"])["passed_run"].transform(lambda v: bool(v.all()) and len(v) >= 2)
+    TAB.mkdir(parents=True, exist_ok=True)
+    df.to_csv(TAB / "heathcote_stability_candidates.csv", index=False)
+    g = (df.groupby(["set", "candidate"], sort=False)
+           .agg(repeats=("case", "size"), passed=("passed_run", "sum"),
+                t_end=("t_end_over_T", "min"), t_plan=("t_plan_over_T", "max"),
+                lift=("max_abs_lift_N", "max"), sweeps=("inner_mean_sweeps", "mean"))
+           .reset_index())
+    g["result"] = np.where(g["passed"] == g["repeats"], "stable", "blew up / incomplete")
+    tex = g.rename(columns={"set": "set", "candidate": "candidate", "repeats": "repeats", "passed": "passed",
+                            "t_end": "min $t_{\\mathrm{end}}/T$", "t_plan": "planned $t/T$",
+                            "lift": "max $|L|$ (N)", "sweeps": "mean inner sweeps", "result": "result"})
+    tex["candidate"] = tex["candidate"].str.replace("_", "\\_", regex=False)
+    tex["set"] = tex["set"].str.replace("_", "\\_", regex=False)
+    vp.latex_table(tex, TAB / "heathcote_stability_candidates.tex", float_format="%.3g",
+                   caption=("Fluid-stability candidates at $k_G=1.82$ (flexible plate, 24 stations, 8x48 plate): "
+                            "a run passes when it completes with $|L| < 5$ N and $\\|\\Gamma\\|_2$ "
+                            "never exceeds three times its running maximum since the end of the ramp."),
+                   label="tab:heathcote_stability")
+    return df
+
+
+def sensitivity_table(results: list[Result]) -> pd.DataFrame:
+    """R and phase lag of the numerical-parameter checks at kG 1.82 relative to their reference cases:
+    removal sphere (sphere_sensitivity vs fig4_kg_sweep), repeat-to-repeat (stability_confirm) and ramp."""
+    by = {(r.set_name, r["case"]): r for r in results if "R" in r.info}
+    rows = []
+
+    def add(label, r, ref):
+        if r is None or ref is None:
+            return
+        rows.append({"check": label, "case": f"{r.set_name}/{r['case']}", "reference": f"{ref.set_name}/{ref['case']}",
+                     "R": r["R"], "R_ref": ref["R"], "dR_pct": 100.0 * (r["R"] / ref["R"] - 1.0),
+                     "lag_deg": r["lag_deg"], "lag_ref_deg": ref["lag_deg"],
+                     "dlag_deg": vp.wrap_deg(r["lag_deg"] - ref["lag_deg"])})
+
+    ref_sw = by.get(("fig4_kg_sweep", "flexible_kG1.82")) or by.get(("fig3_kg182", "flexible_kG1.82"))
+    add("wake removal sphere 1.0 m vs 2.5 m", by.get(("sphere_sensitivity", "flexible_kG1.82_sphere3.33")), ref_sw)
+    add("repeat (inner iteration, r = 1)", by.get(("stability_confirm", "confirm_inner5_r1.0_rep2")),
+        by.get(("stability_confirm", "confirm_inner5_r1.0_rep1")))
+    for g in ramp_groups(results):
+        ref = min(g, key=lambda r: abs(r["ramp_periods"] - 3.0))
+        for r in g:
+            if r is not ref:
+                add(f"ramp {r['ramp_periods']:g}T vs {ref['ramp_periods']:g}T ({g[0].set_name})", r, ref)
+    df = pd.DataFrame(rows)
+    if df.empty:
+        print("[heathcote] no sensitivity pairs present; no sensitivity table")
+        return df
+    TAB.mkdir(parents=True, exist_ok=True)
+    df.to_csv(TAB / "heathcote_sensitivity.csv", index=False)
+    tex = df[["check", "R", "R_ref", "dR_pct", "lag_deg", "lag_ref_deg", "dlag_deg"]].rename(columns={
+        "check": "check", "R": "$R$", "R_ref": "$R_{\\mathrm{ref}}$", "dR_pct": "$\\Delta R$ (\\%)",
+        "lag_deg": "$\\phi$ ($^\\circ$)", "lag_ref_deg": "$\\phi_{\\mathrm{ref}}$ ($^\\circ$)",
+        "dlag_deg": "$\\Delta\\phi$ ($^\\circ$)"})
+    cap = "Numerical-parameter sensitivity of the amplitude ratio and phase lag at $k_G=1.82$ (flexible plate)."
+    if df["case"].str.startswith("smoke/").any():
+        cap = "SMOKE TEST, NOT A RESULT. " + cap
+    vp.latex_table(tex, TAB / "heathcote_sensitivity.tex", float_format="%.3g", caption=cap,
+                   label="tab:heathcote_sensitivity")
+    return df
+
+
 def summary_csv(results: list[Result]) -> pd.DataFrame:
     df = pd.DataFrame([{k: v for k, v in r.info.items() if k != "tip_harmonic"} for r in results])
     TAB.mkdir(parents=True, exist_ok=True)
@@ -572,6 +690,13 @@ def main(argv: list[str] | None = None) -> int:
     if not table.empty:
         print(table.to_string(index=False, float_format=lambda v: f"{v:.4g}"))
     gci_table(gci)
+    stab = stability_table(Path(args.results))
+    if not stab.empty:
+        print(stab[["case", "status", "t_end_over_T", "max_abs_lift_N", "passed_run", "candidate_passed"]]
+              .to_string(index=False, float_format=lambda v: f"{v:.4g}"))
+    sens = sensitivity_table(results)
+    if not sens.empty:
+        print(sens.to_string(index=False, float_format=lambda v: f"{v:.4g}"))
     if gci is not None:
         for q in ("R", "lag_deg"):
             g = gci[q]

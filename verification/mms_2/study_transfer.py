@@ -44,10 +44,17 @@ MODES = {"crm": ("crm", False, "uniform_chord", {}),
          "mc_crm": ("crm", True, "line_at_force_point", {}),
          "mc_crm_mixed": ("crm", True, "line_at_force_point", {"crm_mixed_moment_constraint": True}),
          "rbf": ("rbf", False, "line_at_force_point", {}),
+         # Wendland-C2 RBF with source points on the P2 trace (vertices + edge midpoints, TODO 1.5)
+         "rbf_p2": ("rbf", False, "line_at_force_point", {"rbf_source_space": "p2_trace"}),
          # consistent line load on the bound-vortex line, assembled on the P2 trace DOFs
          "line_mccrm": ("line_mccrm", False, "line_at_force_point", {"line_trace_degree": 2}),
          # diagnostic: the same line integral of the CG1 basis, inserted at vertex DOFs only
          "line_mccrm_p1": ("line_mccrm", False, "line_at_force_point", {"line_trace_degree": 1})}
+
+
+# displacement mode -> (displacement_transfer_mode, extra CouplingTransfer kwargs)
+DISP_MODES = {"crm": ("crm", {}), "rbf": ("rbf", {}), "trace": ("trace", {}),
+              "rbf_p2": ("rbf", {"rbf_source_space": "p2_trace"})}
 
 
 def _setup(cfg, n, force_mode, moment, disp_mode, extra=None, mesh=None):
@@ -143,7 +150,8 @@ def displacement_study(cfg, out: Path) -> dict:
     for mode in cfg["transfer"]["displacement_modes"]:
         rows = []
         for n in cfg["transfer"]["levels"]:
-            dom, model, tr, s = _setup(cfg, n, "crm", False, mode)
+            dmode, dextra = DISP_MODES[mode]
+            dom, model, tr, s = _setup(cfg, n, "crm", False, dmode, dextra)
             mms = PlateMMS(T, model, s, cfg["structural"]["quadrature_degree"], load_mode=None)
             q = mms.project_exact(tl)
             dux, duy, dw = model.extract_dof_maps()

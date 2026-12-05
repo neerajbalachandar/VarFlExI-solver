@@ -24,3 +24,5 @@ output
 /figures/
 VarFlExI_arXiv_submission.zip
 # Study run outputs (large; regenerate with studies/*/run.sh)
+
+verification/mms_2/results/

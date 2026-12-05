@@ -1,6 +1,6 @@
 \begin{table}[t]
 \centering
-\caption{Coupled interface energy balance (SMOKE SET ONLY ($n_\mathrm{span}=16$, $8\times32$ plate, 40 intervals): replace by the \texttt{operators} set before publication). Per interval $k$: $W_f^k=\mathbf F^k\cdot(\mathbf X^{k+1}-\mathbf X^k)$ (fluid force times the motion of its own force points), $W_s^k=\mathbf f^k\cdot(\mathbf q^k-\mathbf q^{k-1})$; $e_W^k=|W_f^k-W_s^k|/\max(|W_f^k|,|W_s^k|)$ (not interchangeable with the static $e_W$ of Table~\ref{tab:wc_conservation}); cumulative: $|\sum_k(W_f^k-W_s^k)|/\sum_k\sum_a|\mathbf F_a^k||\Delta\mathbf X_a^k|$; mean $e_F$, $e_M$ over the run; CP geometry: relative RMS control-point displacement error. git c0637089+, baseline \texttt{studies/common/baseline}.}
+\caption{Coupled interface energy balance (SMOKE SET ONLY ($n_\mathrm{span}=16$, $8\times32$ plate, 40 intervals): replace by the \texttt{operators} set before publication). Per interval $k$: $W_f^k=\mathbf F^k\cdot(\mathbf X^{k+1}-\mathbf X^k)$ (fluid force times the motion of its own force points), $W_s^k=\mathbf f^k\cdot(\mathbf q^k-\mathbf q^{k-1})$; $e_W^k=|W_f^k-W_s^k|/\max(|W_f^k|,|W_s^k|)$ (not interchangeable with the static $e_W$ of Table~\ref{tab:wc_conservation}); cumulative: $|\sum_k(W_f^k-W_s^k)|/\sum_k\sum_a|\mathbf F_a^k||\Delta\mathbf X_a^k|$; mean $e_F$, $e_M$ over the run; CP geometry: relative RMS control-point displacement error. git e46d1ed6+, baseline \texttt{studies/common/baseline}.}
 \label{tab:wc_coupled}
 \small
 \resizebox{\textwidth}{!}{%

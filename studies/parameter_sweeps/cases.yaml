@@ -175,7 +175,8 @@ sets:
   paper_nspan:
     description: "reproduction of Table 13 / Fig. 8: N_span = 20/110/200 (non-constant ratio), dt = 0.001 s, p = 1; T = 1.5 s (t* = 100)"
     analysis: {kind: sweep, parameter: n_span, h_label: "$1/N_\\mathrm{span}$", formal_order: 1,
-               mean_window_tstar: [50.0, 100.0], fit_start_tstar: 20.0}
+               mean_window_tstar: [50.0, 100.0], fit_start_tstar: 20.0,
+               reuse: [{case: paper_dt/dt_0.001, h: 0.0125, label: "$N_\\mathrm{span}=80$ (baseline)"}]}
     cases:
       - name: nspan_20
         fluid: {n_span: 20, nsteps_save: 40}
@@ -210,7 +211,9 @@ sets:
     description: "Young's modulus E = 1e9/3e9/1e10/3e10 Pa (first bending frequency ~ sqrt(E)) at the Table 3 discretisation (dt 0.001 s, N_span 80, p 1, 50x150); T = 1.5 s (t* = 100)"
     analysis: {kind: sweep, parameter: E, h_label: "$E$ [Pa]",
                mean_window_tstar: [50.0, 100.0], fit_start_tstar: 20.0,
-               reuse: [{case: paper_dt/dt_0.001, x: 3.0e+10, label: "$E=30$ GPa (Table 3)"}]}
+               # E = 30 GPa (Table 3) is its own case: the former reuse of paper_dt/dt_0.001 needed the
+               # legacy paper_dt set, which the paper target no longer runs (revision plan P5).
+               }
     cases:
       - name: E_1e9
         fluid: {nsteps_save: 40}
@@ -227,6 +230,11 @@ sets:
         solid: {E: 1.0e+10}
         coupling: {total_time: 1.5, n_steps: 1500, port: 9310}
         notes: {x: 1.0e+10, label: "$E=10$ GPa"}
+      - name: E_3e10
+        fluid: {nsteps_save: 40}
+        solid: {E: 3.0e+10}
+        coupling: {total_time: 1.5, n_steps: 1500, port: 9310}
+        notes: {x: 3.0e+10, label: "$E=30$ GPa (Table 3)"}
 
   physical_vinf:
     description: "freestream U = 4/8/12 m/s at fixed convective resolution: dt = 0.008 m / U (U dt = 0.008 m, sigma = 0.017 m, 1500 steps) and fixed t* = 100 (T = 3.0/1.5/1.0 s)"

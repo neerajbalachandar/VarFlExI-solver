@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering
+\caption{Force-transfer consistency (method of manufactured solutions): relative $L^2$ error of the linear plate response to the transferred panel resultants against the response to the continuum line load on $x=c/4$, at $n_\mathrm{span}=64$, and observed order on the finest pair ($n_\mathrm{span}=8\to64$, plate $n_x=n_\mathrm{span}/2$, $n_y=2n_\mathrm{span}$ aligned; $n_x=n_\mathrm{span}/2+1$, $n_y=\mathrm{round}(2.37\,n_\mathrm{span})$ cut, where $x=c/4$ and the panel edges cut cells). Conservation of force and moment (Table~\ref{tab:wc_conservation}) does not imply consistency. $\sigma_x^2/c^2$: chordwise spread of the load stencil at the finest level. git e46d1ed6+, baseline \texttt{studies/common/baseline}.}
+\label{tab:wc_consistency}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+Loads & $e_w$ aligned & order & $e_w$ cut & order & $e_\theta$ cut & order & $\sigma_x^2/c^2$ \\
+\midrule
+MC-CRM & $3.9\times10^{-4}$ & -1.32 & $4.0\times10^{-4}$ & -1.56 & $6.3\times10^{-4}$ & -1.09 & $3.8\times10^{-2}$ \\
+MC-CRM+$\mu$ & $3.9\times10^{-4}$ & -1.32 & $4.0\times10^{-4}$ & -1.55 & $6.3\times10^{-4}$ & -1.09 & $3.8\times10^{-2}$ \\
+MC-CRM$_\ell$ & $7.0\times10^{-5}$ & 2.00 & $7.0\times10^{-5}$ & 2.00 & $1.0\times10^{-4}$ & 2.00 & $1.4\times10^{-4}$ \\
+MC-CRM$_\ell$ (P1 vertex) & $8.8\times10^{-5}$ & 2.00 & $8.0\times10^{-5}$ & 2.00 & $1.2\times10^{-4}$ & 2.00 & $1.7\times10^{-4}$ \\
+Wendland-C2 RBF & $3.5\times10^{-5}$ & 2.00 & $5.7\times10^{-5}$ & 2.76 & $8.5\times10^{-5}$ & 2.75 & $1.2\times10^{-2}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}

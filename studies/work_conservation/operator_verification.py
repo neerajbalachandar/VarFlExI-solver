@@ -80,8 +80,8 @@ FAMILIES = {
     "baseline": lambda n: (50, 150),
 }
 FAMILY_LEVELS = {"baseline": [80]}
-FORCE_OPS = ["crm", "mc_crm", "mc_crm_mixed", "rbf", "line_mccrm", "line_mccrm_p1"]
-GEOM_OPS = ["crm", "rbf", "trace", "transpose"]
+FORCE_OPS = ["crm", "mc_crm", "mc_crm_mixed", "rbf", "rbf_p2", "line_mccrm", "line_mccrm_p1"]
+GEOM_OPS = ["crm", "rbf", "rbf_p2", "trace", "transpose"]
 RIGID_MODES = ["tx", "ty", "tz", "rx", "ry", "rz"]
 DEFORM_MODES = ["affine", "bending", "twist_mid", "twist_bv", "camber", "mms_target", "random_smooth"]
 # Finite-rotation displacement fields (studies/TODO.md Sec. 2.3): rigid rotations of
@@ -175,6 +175,12 @@ class Level:
                                   crm_moment_conservative=False, **common)
         timings["rbf_operators_s"] = time.perf_counter() - t0
         t0 = time.perf_counter()
+        # Wendland-C2 RBF with source points on the P2 trace (rbf_source_space: p2_trace, TODO 1.5)
+        tr_rbf2 = CouplingTransfer(force_transfer_mode="rbf", displacement_transfer_mode="rbf",
+                                   crm_moment_conservative=False, rbf_source_space="p2_trace", **common)
+        timings["rbf_p2_operators_s"] = time.perf_counter() - t0
+        self.tr_rbf2 = tr_rbf2
+        t0 = time.perf_counter()
         tr_line = CouplingTransfer(force_transfer_mode="line_mccrm", displacement_transfer_mode="trace",
                                    crm_moment_conservative=False, line_trace_degree=2, **common)
         timings["line_mccrm_operator_s"] = tr_line.line_setup_time
@@ -204,6 +210,7 @@ class Level:
             "mc_crm": tr_crm.crm_transfer_matrix / A[None, :],
             "mc_crm_mixed": C_mix / A[None, :],
             "rbf": tr_rbf.rbf_backend.H.T.copy(),
+            "rbf_p2": tr_rbf2.rbf_backend.H.T.copy(),
             "line_mccrm": tr_line.line_operator.W.toarray(),
             "line_mccrm_p1": tr_line1.line_operator.W.toarray(),
         }
@@ -213,6 +220,8 @@ class Level:
         X2 = tr_line.load_coords
         self.P = {k: self.X for k in self.T}
         self.P["line_mccrm"] = np.column_stack((X2, np.zeros(len(X2))))
+        X2r = tr_rbf2.load_coords
+        self.P["rbf_p2"] = np.column_stack((X2r, np.zeros(len(X2r))))
         self.mc_stats = tr_crm.crm_moment_operator_stats
         # Station maps (n x N) for the LE/TE geometry.
         n = n_span
@@ -220,6 +229,7 @@ class Level:
             "crm": ((tr_crm.geometry_crm_le / tr_crm.geometry_crm_le_lengths[None, :]).T,
                     (tr_crm.geometry_crm_te / tr_crm.geometry_crm_te_lengths[None, :]).T),
             "rbf": (tr_rbf.geometry_rbf_H[:n, :], tr_rbf.geometry_rbf_H[n:, :]),
+            "rbf_p2": (tr_rbf2.geometry_rbf_H[:n, :], tr_rbf2.geometry_rbf_H[n:, :]),
             # exact P2 evaluation at the stations, acting on the P2 trace values
             "trace": (tr_line.geometry_trace.E[:n, :].toarray(), tr_line.geometry_trace.E[n:, :].toarray()),
         }
@@ -229,7 +239,7 @@ class Level:
         self.B_le, self.B_te = B_le, B_te
         self.G = {k: B_le @ le + B_te @ te for k, (le, te) in self.Gst.items()}
         # source points of each geometry map (CG1 vertices, or the P2 trace)
-        self.Gsrc = {"crm": self.X, "rbf": self.X, "trace": self.P["line_mccrm"]}
+        self.Gsrc = {"crm": self.X, "rbf": self.X, "rbf_p2": self.P["rbf_p2"], "trace": self.P["line_mccrm"]}
         self.rbf_radius_used = tr_rbf.rbf_radius
         self.selfcheck = self._selfcheck()
 
@@ -251,6 +261,12 @@ class Level:
         le, te, _, _ = self.tr_rbf.apply_geometry_transfer(None, fallback_tree=None, fallback_vals=dq)
         out["geometry_rbf"] = float(max(np.abs(le - self.Gst["rbf"][0] @ dq).max(),
                                         np.abs(te - self.Gst["rbf"][1] @ dq).max()))
+        _, f4 = self.tr_rbf2.apply_force_transfer(F)
+        out["force_rbf_p2"] = float(np.max(np.abs(f4 - self.T["rbf_p2"] @ F)))
+        dq3 = rng.standard_normal((self.P["rbf_p2"].shape[0], 3))
+        le, te, _, _ = self.tr_rbf2.apply_geometry_transfer(None, fallback_tree=None, fallback_vals=dq3)
+        out["geometry_rbf_p2"] = float(max(np.abs(le - self.Gst["rbf_p2"][0] @ dq3).max(),
+                                           np.abs(te - self.Gst["rbf_p2"][1] @ dq3).max()))
         dq2 = rng.standard_normal((self.P["line_mccrm"].shape[0], 3))
         le, te, _, _ = self.tr_line.apply_geometry_transfer(None, fallback_tree=None, fallback_vals=dq2)
         out["geometry_trace"] = float(max(np.abs(le - self.Gst["trace"][0] @ dq2).max(),

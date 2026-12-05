@@ -541,6 +541,8 @@ class StructuralSolver:
                 self.coupling_config, "crm_mixed_moment_constraint", default=False)),
             # line_mccrm only: 2 = P2 trace DOFs (consistent), 1 = vertex-only diagnostic.
             line_trace_degree=int(cfg_get(self.coupling_config, "line_trace_degree", default=2)),
+            # rbf only: cg1 = interface vertices (default), p2_trace = P2 vertices + edge midpoints.
+            rbf_source_space=str(cfg_get(self.coupling_config, "rbf_source_space", default="cg1")),
             rbf_radius=cfg_get(self.coupling_config, "rbf_radius", default=0.08),
             rbf_neighbors=cfg_get(self.coupling_config, "rbf_neighbors", default=24),
             max_abs_force_component=cfg_get(
@@ -1109,7 +1111,8 @@ class StructuralSolver:
                         if self.force_transfer_mode == "crm"
                         else (np.column_stack((self.transfer.load_coords,
                                                np.zeros(self.transfer.load_coords.shape[0])))
-                              if self.force_transfer_mode == "line_mccrm"
+                              if (self.force_transfer_mode == "line_mccrm"
+                                  or self.transfer.rbf_source_space == "p2_trace")
                               else self.interface_coords)
                     ),
                     nodal_forces,
@@ -1186,6 +1189,7 @@ class StructuralSolver:
                     if self.transfer.crm_moment_operator_stats is not None else None
                 ),
                 "rbf_radius": self.transfer.rbf_radius,
+                "rbf_source_space": self.transfer.rbf_source_space,
                 "rbf_neighbors": self.transfer.rbf_neighbors,
                 "newton_iterations": self._newton_step_stats.get("iterations", 0),
                 "newton_residual_norm": self._newton_step_stats.get("residual_norm", float("nan")),

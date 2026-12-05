@@ -99,7 +99,9 @@ transient is gone after a few seconds and the fit is exact for a periodic respon
 | `ramp` | flexible, k_G 1.82, T_ramp = 1T, 3T, 5T | (n_ramp + 5 + 4) T | 1151 / 1381 / 1612 |
 | `resolution` | flexible, k_G 1.82: (n_span, plate mesh, dt) = (20, 5x60, 0.01), (40, 10x120, 0.005), (80, 20x240, 0.0025), r = 2 | 12T = 6.9 s | 691 / 1381 / 2762 |
 | `legacy_properties` | Table 5 plates at k_G 1.82 with the corrected physics | 12T | 1381 each |
-| `stability` | fluid-stability candidates, 8 x 2 repeats (see Known issue) | 1T ramp + 3T | 231-921 |
+| `stability` | fluid-stability candidates, 10 x 2 repeats, incl. the inner Gamma iteration `inner5_r1.0` at dt 5e-3 and 2.5e-3 (see Known issue) | 1T ramp + 3T | 231-921 |
+| `stability_confirm` | `inner5_r1.0` with the paper 3T ramp, 6T, twice (24 stations, 8x48 plate) | 6T | 691 each |
+| `sphere_sensitivity` | flexible k_G 1.82 with the 1.0 m removal sphere (sphere_factor 3.33); compare with `fig4_kg_sweep/flexible_kG1.82` | 12T | 1381 |
 
 ### Wall time (estimate; read before launching)
 
@@ -127,7 +129,18 @@ then the sweep from high to low k_G (`--only 'flexible_kG1.*'`).
 
 ## Known issue: fluid instability at large plunge velocity
 
-**Status: unresolved. Do not run the long sets until a candidate of the `stability` set passes.**
+**Status: fix implemented, not yet run at length.** The inner fixed-point iteration on Gamma
+(`fluid/src/inner_gamma.jl`, fluid keys `inner_gamma_iterations`, `inner_gamma_tolerance`,
+`inner_gamma_omega0/_min/_max`, `inner_gamma_aitken`; revision plan P0) removes the one-step lag of the newest
+unsteady wake: each sweep sheds the current dGamma particles into a scratch field with FLOWUnsteady's own
+`shed_wake`, adds their velocity at the control points, re-solves the VLM and updates Gamma with Aitken
+relaxation; the force path is unchanged. Off by default (K = 0 keeps FLOWUnsteady's own solve bitwise).
+A 90-step smoke run (flexible k_G 1.82, K = 5, r = 1.0) converged to a mean residual of 3e-4 with
+omega ~ 0.66. Candidates `stab_inner5_r1.0` (dt 5e-3) and `stab_inner5_r1.0_dt0.0025` are in the `stability`
+set, the 6T confirmation in `stability_confirm`. `./run.sh paper` applies it by default through
+`--override fluid.inner_gamma_iterations=5 --override fluid.relaxation=1.0` (`HC_FIX`, see `run.sh`);
+`baseline/` is not edited. Do not trust the long sets until the candidate passes in 2/2 repeats
+(`tables/heathcote_stability_candidates.csv`, written by `./run.sh --analyse-only`).
 
 **Signature.** At dt = 5e-3 (U dt/c = 0.015) runs through this baseline blow up suddenly on the
 upstroke of the plate (t/T mod 1 = 0.6-0.95, outer stations moving at Vkin_z/U = -0.3 to -1.0; the tip
@@ -182,7 +195,7 @@ The `smoke` set (dt 1e-2, 10 stations, 2-2.5T) did not blow up, consistent with 
 
 ```bash
 export VARFLEXI_WAKE_PROXIMITY_DIAG=1      # optional, output only
-./run.sh --set stability --shard 0/4 --port 9201 --resume    # and shards 1/4..3/4 on 9202..9204
+./run.sh --set stability --shard 0/4 --port 9501 --resume    # and shards 1/4..3/4 on 9502..9504
 ```
 
 Cases: `stab_control_r0.7`, `stab_sigma_surface_0.05`, `stab_sigma_max2_every1`,
@@ -206,9 +219,16 @@ no plunge, sigma bounds 0.1-5 x sigma_vpm removed every step) was not tested her
 cd studies/heathcote_validation
 ./run.sh --list
 ./run.sh --set smoke                       # a few minutes per case
-./run.sh --set fig3_kg182 --resume         # then fig4_kg_sweep, ramp, resolution, legacy_properties
+./run.sh stability --shard 0/4 --port 9501  # (+ shards 1..3 on 9502..9504) fluid-stability candidates
+./run.sh confirm   --shard 0/2 --port 9511  # (+ shard 1 on 9512) the fix, 3T ramp, 6T, twice
+./run.sh --analyse-only                    # -> tables/heathcote_stability_candidates.csv
+./run.sh paper     --shard 0/4 --port 9521  # (+ shards 1..3 on 9522..9524) fig3_kg182, resolution, ramp,
+                                           #   sphere_sensitivity, fig4 at kG 0.5/0.9/1.3, with HC_FIX
+HC_FIG4=full ./run.sh paper ...            # the full 10-point Fig. 4 sweep instead
 ./run.sh --analyse-only                    # figures/ and tables/ from every completed case
 ```
+
+`./run.sh all` chains stability, confirm, the analysis and paper in one process (per shard).
 
 Cases run one after another on the coupling port of `baseline/coupling_params.yaml` (9103).
 
@@ -232,4 +252,8 @@ Cases run one after another on the coupling port of `baseline/coupling_params.ya
 * Tables: `heathcote_validation_table.tex/.csv` (R and lag, simulation vs experiment, errors; experiment at
   k_G 1.82 from Fig. 4, elsewhere linear interpolation of Fig. 5), `heathcote_resolution_gci.tex/.csv`,
   `heathcote_cases_summary.csv` (every case: fit window, drift, root BC error, lift amplitude, mean C_T).
+  `heathcote_stability_candidates.tex/.csv` (every `stability`/`stability_confirm` run, failed ones included:
+  t_end/T, max |lift|, |Gamma| growth, inner sweeps; a candidate passes when all repeats complete with
+  |L| < 5 N and |Gamma|_2 below 3x its running maximum after the ramp), `heathcote_sensitivity.tex/.csv`
+  (R and lag vs reference: removal sphere, repeat-to-repeat, ramp).
 * Figures that use a `smoke` case carry a "SMOKE TEST, not a result" watermark and the table caption says so.

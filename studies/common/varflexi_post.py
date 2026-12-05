@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Sequence
@@ -69,6 +70,20 @@ def savefig(fig, path: Path | str) -> Path:
     fig.savefig(path.with_suffix(".pdf"))
     fig.savefig(path.with_suffix(".png"), dpi=300)
     return path.with_suffix(".pdf")
+
+
+def diagnostics_enabled() -> bool:
+    """True when VARFLEXI_DIAGNOSTICS=1: the study analyses then also save their
+    diagnostic (non-paper) figures. The paper figures are written only by
+    studies/paper/paper_results.py."""
+    return os.environ.get("VARFLEXI_DIAGNOSTICS", "0").strip().lower() in ("1", "true", "yes", "on")
+
+
+def save_diagnostic(fig, path: Path | str) -> Path | None:
+    """Save a diagnostic figure only if diagnostics_enabled(); otherwise drop it (returns None)."""
+    if not diagnostics_enabled():
+        return None
+    return savefig(fig, path)
 
 
 # --------------------------------------------------------------------------

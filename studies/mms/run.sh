@@ -8,12 +8,13 @@
 #   ./run.sh structural    # plate spatial + temporal MMS              (~3 min)
 #   ./run.sh transfer      # CRM / MC-CRM / RBF force + displacement   (~2 min)
 #   ./run.sh vpm           # free-space rVPM field (Julia)             (~20-40 min)
-#   ./run.sh coupled       # two-way r = 1,2,4,8; other variants r = 1,2,4
-#   ./run.sh coupled --levels 1,2,4,8 --variants two_way   # explicitly run the paper's two-way path
+#   ./run.sh diagnostics   # force-transfer MMS on aligned + cut meshes (wc_table4)  (~15 min)
+#   ./run.sh coupled       # all three variants r = 1,2,4,8               (~1.7 h)
+#   ./run.sh coupled --variants prescribed_structure,bc_without_surface_velocity   # only the controls
 #   ./run.sh selftest      # analytic identities + Julia/Python agreement
-#   ./run.sh all           # selftest scalar structural transfer vpm coupled, then analysis
+#   ./run.sh all | paper   # selftest scalar structural transfer diagnostics vpm coupled, then analysis (= the paper set)
 #   ./run.sh --analyse-only  (or: ./run.sh <study> --analyse-only: skip the run)
-#   ./run.sh --plot-only   # regenerate only Fig. 5 from existing results/ CSV/JSON
+#   ./run.sh --plot-only   # regenerate only Fig. 5 (written to studies/paper/figures/fig5_mms.pdf)
 #
 # Every study ends with the analysis (figures/ + tables/ + results/MMS_REPORT.md).
 # Extra options are passed to verification/mms_2/run_mms.py (--levels, --variants, --parts).
@@ -32,6 +33,9 @@ export JULIA_NUM_THREADS="${MMS_JULIA_THREADS:-8}"
 export FLOWUNSTEADY_PROJECT="${FLOWUNSTEADY_PROJECT:-$(cd "$ROOT/.." && pwd)}"
 export JULIA_BIN="${JULIA_BIN:-julia}"
 export MMS_PYTHON="${MMS_PYTHON:-$(command -v python)}"
+# Per-study convergence plots of verification/mms_2 only with VARFLEXI_DIAGNOSTICS=1;
+# the paper Fig. 5 is written by studies/paper/paper_results.py.
+export MMS_PLOTS="${VARFLEXI_DIAGNOSTICS:-0}"
 CONFIG="$HERE/mms_config.yaml"
 
 STUDY="${1:-all}"
@@ -50,12 +54,17 @@ if [ "$ANALYSE_ONLY" -eq 0 ]; then
     scalar)     mms structural --parts scalar ;;
     structural) mms structural --parts spatial,temporal ;;
     transfer)   mms transfer ;;
+    diagnostics) (cd "$ROOT" && python verification/mms_2/study_transfer_diagnostics.py --config "$CONFIG" \
+                   --out "$HERE/results/transfer_diagnostics" "${ARGS[@]+"${ARGS[@]}"}") ;;
     vpm)        mms vpm ;;
     coupled)    mms coupled ;;
     selftest)   mms selftest ;;
-    all)        mms selftest; mms structural --parts scalar,spatial,temporal; mms transfer; mms vpm; mms coupled ;;
+    paper|all)  mms selftest; mms structural --parts scalar,spatial,temporal; mms transfer
+                (cd "$ROOT" && python verification/mms_2/study_transfer_diagnostics.py --config "$CONFIG" \
+                   --out "$HERE/results/transfer_diagnostics")
+                mms vpm; mms coupled ;;
     none)       ;;
-    *) echo "unknown study '$STUDY' (scalar|structural|transfer|vpm|coupled|selftest|all|--analyse-only)" >&2; exit 2 ;;
+    *) echo "unknown study '$STUDY' (scalar|structural|transfer|diagnostics|vpm|coupled|selftest|all|paper|--analyse-only)" >&2; exit 2 ;;
   esac
 fi
 (cd "$ROOT" && python verification/mms_2/run_mms.py report --config "$CONFIG" >/dev/null)

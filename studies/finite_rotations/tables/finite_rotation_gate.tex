@@ -18,6 +18,7 @@ temporal MMS, director inertia, rho\_inf 0.9 & order ~2 & e\_w 2.01, e\_theta 2.
 Newton: tangent directional-derivative (Taylor) test & slope 2 & slopes 2.000-2.009 & pass \\
 Newton: residual reduction (quadratic) & quadratic convergence & 9.3e+01 -> 4.1e+02 -> 4.7e+01 -> 1.1e+01 -> 9.7e-01 -> 1.9e-02 -> 1.2e-05 & pass \\
 transfer/work with finite rotations (0.5 rad rigid, 1 rad roll) & rigid: D at round-off; roll: O(h^2) & rigid max e\_W 7.1e-15, max e\_M (deformed) 1.2e-14; roll e\_W 1.8e-07-2.0e-02 & pass \\
+coupled run in the finite-rotation range (TODO 2 open item) & finite case completes with tip rotation > 0.5 rad & not run (./run.sh coupled --set coupled\_finite\_range --resume) & open \\
 coupled smoke cases (small vs finite) & all complete; finite = small at small deflection & coupled\_smoke/finite: completed, tip w 2.320e-04 m, cum defect 3.7e-05; coupled\_smoke/small: completed, tip w 2.318e-04 m, cum defect 3.7e-05; coupled\_flexible/finite: completed, tip w 7.979e-02 m, cum defect 1.0e-04; coupled\_flexible/small: completed, tip w 7.984e-02 m, cum defect 1.0e-04 & pass \\
 \bottomrule
 \end{tabular}}

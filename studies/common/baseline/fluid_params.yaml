@@ -109,6 +109,17 @@ vpm_relaxation: correctedpedrizzetti
 # U dt/c = 0.156 but diverged at U dt/c = 0.015 (Heathcote validation), and dt
 # refinement studies go below 0.156. 0.7 is FLOWUnsteady's own example value.
 relaxation: 0.7
+# Inner fixed-point iteration on Gamma (fluid/src/inner_gamma.jl; revision plan P0).
+# 0 = off (FLOWUnsteady's explicit solve + `relaxation`, bitwise as before).
+# K > 0: up to K sweeps per step that include the step's own unsteady wake in the
+# solve, Aitken-relaxed (omega0, clipped to [omega_min, omega_max]); use with
+# relaxation: 1.0 so no Gamma filter remains.
+inner_gamma_iterations: 0
+inner_gamma_tolerance: 1.0e-6
+inner_gamma_omega0: 0.5
+inner_gamma_omega_min: 0.05
+inner_gamma_omega_max: 1.0
+inner_gamma_aitken: true
 sigma_solver: -1
 sigma_surface: 0.0025
 

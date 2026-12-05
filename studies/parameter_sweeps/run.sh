@@ -15,6 +15,27 @@ source "$HERE/../common/env.sh"
 cd "$HERE"
 export MPLBACKEND="${MPLBACKEND:-Agg}"
 
+# ./run.sh paper [--shard I/N --port P]   Appendix A (revision plan P5): the convergence sets
+#   with observed order + GCI, conv_dt -> conv_dt_fixed_sigma -> conv_nspan -> conv_pps ->
+#   conv_solid_mesh (each reuses the shared Table 3 case of conv_dt; run conv_dt first or
+#   shard so that it is done), plus the physical_stiffness parameter study (E = 1e9..3e10).
+#   Results: results/<set>/<case>/; tables/<set>_gci.{csv,tex}, tables/<set>_qoi.{csv,tex}.
+#   The former paper sweeps (paper_dt incl. the unresolved dt = 0.05 s, U dt/c = 3.3;
+#   paper_nspan; paper_pps) are kept as `./run.sh paper_legacy` (old Figs. 6-9 reproduction only).
+if [ "${1:-}" = "paper" ]; then
+  shift
+  python ../common/run_study.py --set conv_dt --set conv_dt_fixed_sigma --set conv_nspan --set conv_pps \
+    --set conv_solid_mesh --set physical_stiffness --resume --keep-going "$@" \
+    || echo "[parameter_sweeps] some cases failed; see results/<set>/<case>/run.log" >&2
+  python analysis/sensitivity_analysis.py
+  exit 0
+fi
+if [ "${1:-}" = "paper_legacy" ]; then
+  shift
+  python ../common/run_study.py --set paper_dt --set paper_nspan --set paper_pps --resume "$@"
+  exit 0
+fi
+
 if [ "${1:-}" = "--analyse-only" ] || [ "${1:-}" = "--analyze-only" ]; then
   shift
   exec python analysis/sensitivity_analysis.py "$@"

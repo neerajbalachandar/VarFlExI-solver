@@ -25,6 +25,7 @@ crm_mixed_moment_constraint: false   # opt-in 4th MC-CRM constraint (zero mixed 
 displacement_transfer_mode: crm
 rbf_radius: 0.03
 rbf_neighbors: 24
+rbf_source_space: cg1    # rbf only: cg1 = interface vertices (default), p2_trace = P2 vertices + edge midpoints (TODO 1.5)
 # null disables the check; a number makes the solid stop (not clip) when a
 # panel force component exceeds it. Non-finite forces always error.
 max_abs_force_component: null

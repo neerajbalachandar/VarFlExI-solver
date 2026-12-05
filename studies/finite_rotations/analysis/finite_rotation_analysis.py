@@ -72,7 +72,7 @@ def fig_benchmarks(roll, cant):
         ax.set_ylabel(r"$P/P_\max$")
         ax.set_title("cantilever under end shear (Sze et al. 2004)", fontsize=7)
         ax.legend(fontsize=6)
-    return vp.savefig(fig, FIG / "finite_rotation_benchmarks")
+    return vp.save_diagnostic(fig, FIG / "finite_rotation_benchmarks")
 
 
 def fig_convergence(sp, tm, obj, roll, cant):
@@ -108,7 +108,7 @@ def fig_convergence(sp, tm, obj, roll, cant):
         axes[3].set_xlabel(r"$\Delta y$")
         axes[3].legend(fontsize=5)
     fig.tight_layout()
-    return vp.savefig(fig, FIG / "finite_rotation_convergence")
+    return vp.save_diagnostic(fig, FIG / "finite_rotation_convergence")
 
 
 def fig_newton(tay, hist):
@@ -127,12 +127,12 @@ def fig_newton(tay, hist):
         axes[1].set_ylabel("residual norm")
         axes[1].set_title("last load step of the spatial MMS (0.3 rad increment)", fontsize=7)
     fig.tight_layout()
-    return vp.savefig(fig, FIG / "finite_rotation_newton")
+    return vp.save_diagnostic(fig, FIG / "finite_rotation_newton")
 
 
 def coupled_rows():
     rows = []
-    for set_name in ("coupled_smoke", "coupled_flexible"):
+    for set_name in ("coupled_smoke", "coupled_flexible", "coupled_finite_range"):
         sd = RES / set_name
         if not sd.exists():
             continue
@@ -211,6 +211,24 @@ def gate_table(summary, patch, obj_b, sp, tm, tay, roll, cant, coupled, opfin):
         add("transfer/work with finite rotations (0.5 rad rigid, 1 rad roll)", "rigid: D at round-off; roll: O(h^2)",
             f"rigid max e_W {rig.e_W.max():.1e}, max e_M (deformed) {rig.e_M_deformed.max():.1e}; roll e_W {roll_m.e_W.min():.1e}-{roll_m.e_W.max():.1e}",
             rig.e_W.max() < 1e-12)
+    fr = coupled[coupled.set == "coupled_finite_range"] if coupled is not None and len(coupled) else pd.DataFrame()
+    if len(fr) and "tip_theta_y_max_rad" in fr:
+        done = fr[fr.status == "completed"]
+        fin = done[done.case == "finite"]
+        sm = done[done.case == "small"]
+        rot = float(fin.tip_theta_y_max_rad.iloc[0]) if len(fin) else float("nan")
+        diff = (abs(float(fin.tip_w_max_m.iloc[0]) - float(sm.tip_w_max_m.iloc[0])) / abs(float(fin.tip_w_max_m.iloc[0]))
+                if len(fin) and len(sm) else float("nan"))
+        add("coupled run in the finite-rotation range (TODO 2 open item)", "finite case completes with tip rotation > 0.5 rad",
+            f"finite: {fin.status.iloc[0] if len(fin) else 'not run'}, max tip rotation {rot:.3f} rad; "
+            f"|w_finite - w_small|/|w_finite| = {diff:.2%}, cum defect "
+            f"{float(fin.cum_rel_defect.iloc[0]) if len(fin) else float('nan'):.1e}",
+            (len(fin) == 1 and rot > 0.5) if len(fin) else None)
+    else:
+        add("coupled run in the finite-rotation range (TODO 2 open item)", "finite case completes with tip rotation > 0.5 rad",
+            "not run (./run.sh coupled --set coupled_finite_range --resume)", None)
+    if coupled is not None and len(coupled):
+        coupled = coupled[coupled.set != "coupled_finite_range"]
     if coupled is not None and len(coupled):
         ok = bool((coupled.status == "completed").all())
         add("coupled smoke cases (small vs finite)", "all complete; finite = small at small deflection",
@@ -253,7 +271,7 @@ def main():
             opfin = m[(m.mode_class == "finite") & (m.geom_op != "transpose")]
     g = gate_table(summary, patch, obj_b, sp, tm, tay, roll, cant, coupled, opfin)
     print(g.to_string())
-    print("figures:", *figs, sep="\n  ")
+    print("figures:", *[str(f) for f in figs if f is not None] or ["(diagnostic figures off; set VARFLEXI_DIAGNOSTICS=1)"], sep="\n  ")
 
 
 if __name__ == "__main__":

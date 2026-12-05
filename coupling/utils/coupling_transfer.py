@@ -4,7 +4,7 @@ from time import perf_counter
 from scipy.spatial import cKDTree
 
 from .common_refinement_mesh import CommonRefinementMesh
-from .line_transfer import LineLoadOperator, TraceEvaluation
+from .line_transfer import LineLoadOperator, TraceEvaluation, p2_trace
 from .rbf_transfer import RBFInterpolation, RBFTransfer, ShepardFilter
 
 
@@ -24,6 +24,7 @@ class CouplingTransfer:
         rbf_radius=0.08,
         crm_mixed_moment_constraint=False,
         line_trace_degree=2,
+        rbf_source_space="cg1",
         rbf_neighbors=24,
         max_abs_force_component=None,
         edge_eval_xi_eps=1.0e-6,
@@ -44,6 +45,14 @@ class CouplingTransfer:
         # assembled on the P2 trace DOFs (line_trace_degree 2) or, for the
         # vertex-only diagnostic, on the CG1 interface DOFs (degree 1).
         self.line_trace_degree = int(line_trace_degree)
+        # Source points of the Wendland-C2 RBF interpolant (force and geometry):
+        # "cg1" = the interface vertices (default, unchanged); "p2_trace" = the
+        # declared P2 trace (vertices AND edge midpoints, TODO 1.5), so RBF loads
+        # are inserted on the same P2 DOFs as line_mccrm and RBF geometry reads
+        # the P2 nodal values.
+        self.rbf_source_space = str(rbf_source_space).strip().lower()
+        if self.rbf_source_space not in ("cg1", "p2_trace"):
+            raise ValueError(f"Unsupported rbf_source_space '{rbf_source_space}'. Expected 'cg1' or 'p2_trace'.")
         self.displacement_transfer_mode = str(displacement_transfer_mode).strip().lower()
         if self.displacement_transfer_mode not in ("crm", "rbf", "trace"):
             raise ValueError(
@@ -102,6 +111,12 @@ class CouplingTransfer:
         # coordinate (audit F9: indexing the per-component dofmap arrays with
         # node ids of the collapsed w space mis-mapped some nodes).
         self.interface_dofs = self._build_interface_dofs()
+        self.rbf_trace_dofs = None
+        if self.rbf_source_space == "p2_trace":
+            rbf_coords, self.rbf_trace_dofs, _, _ = p2_trace(self.model)
+            self.rbf_source_coords = np.asarray(rbf_coords, dtype=float)[:, :2]
+        else:
+            self.rbf_source_coords = self.interface_coords[:, :2]
         self.le_targets = self.domain.build_spanwise_targets(self.eta_span_comm, 0.0, xi_eps=0.0)
         self.te_targets = self.domain.build_spanwise_targets(self.eta_span_comm, 1.0, xi_eps=0.0)
 
@@ -214,7 +229,7 @@ class CouplingTransfer:
             # from the interface nodes to the force points (audit F15).
             self.rbf_backend = RBFTransfer(
                 self.force_targets[:, :2],
-                self.interface_coords,
+                self.rbf_source_coords,
                 self.rbf_radius,
                 n_neighbors=self.rbf_neighbors,
                 A_diag=self.A_diag,
@@ -223,13 +238,16 @@ class CouplingTransfer:
             self.nbr_ids = self.rbf_backend.nbr_ids
             self.nbr_w = self.rbf_backend.nbr_w
             self.S_lumped = self.rbf_backend.S_lumped
+            if self.rbf_source_space == "p2_trace":
+                self.load_trace_dofs = self.rbf_trace_dofs
+                self.load_coords = self.rbf_source_coords.copy()
             self.rbf_setup_time = perf_counter() - t_setup
         self._unsteady_transfer = None
 
     def rbf_interpolation(self):
         """Shared RBF interpolation over the interface nodes (one factorisation)."""
         if self._rbf_interp is None:
-            self._rbf_interp = RBFInterpolation(self.interface_coords[:, :2], self.rbf_radius_requested)
+            self._rbf_interp = RBFInterpolation(self.rbf_source_coords, self.rbf_radius_requested)
             self.rbf_radius = self._rbf_interp.radius
             if self.rbf_radius > self.rbf_radius_requested:
                 print(f"RBF transfer: support radius enlarged from {self.rbf_radius_requested:.4g} m to "
@@ -500,7 +518,7 @@ class CouplingTransfer:
                 self._unsteady_transfer = ("crm", C)
             else:
                 self._unsteady_transfer = ("rbf", RBFTransfer(
-                    self.unsteady_force_targets[:, :2], self.interface_coords, self.rbf_radius,
+                    self.unsteady_force_targets[:, :2], self.rbf_source_coords, self.rbf_radius,
                     n_neighbors=self.rbf_neighbors, A_diag=self.A_diag,
                     interpolation=self.rbf_interpolation()))
         kind, op = self._unsteady_transfer
@@ -544,7 +562,16 @@ class CouplingTransfer:
             u_aero_geometry = np.vstack((u_le, u_te))
             return u_le, u_te, u_common, u_aero_geometry
 
-        if fallback_vals is None:
+        if self.rbf_source_space == "p2_trace":
+            # RBF over the P2 trace: nodal values read from the P2 DOFs directly.
+            if u_fun is not None:
+                q_arr = u_fun.vector().get_local()
+                u_common = np.column_stack([q_arr[self.rbf_trace_dofs[k]] for k in range(3)])
+            else:
+                u_common = np.asarray(fallback_vals, dtype=float).reshape(-1, 3)
+                if u_common.shape[0] != self.geometry_rbf_H.shape[1]:
+                    raise ValueError("rbf_source_space=p2_trace geometry without u_fun needs P2 trace displacements")
+        elif fallback_vals is None:
             u_common = self.sample_vector_field_at_targets(u_fun, self.interface_coords)
         else:
             u_common = np.asarray(fallback_vals, dtype=float).reshape(-1, 3)
@@ -798,8 +825,8 @@ class CouplingTransfer:
     def add_nodal_forces_to_rhs_plate(self, rhs_vec, nodal_forces, *_legacy_dof_args):
         """Add nodal forces on the declared load trace (n_trace x 3) to the global load vector.
 
-        crm / rbf: the CG1 interface vertices; line_mccrm: the P2 trace DOFs
-        (vertices and edge midpoints). DOFs are coordinate-matched (F9); the
+        crm / rbf: the CG1 interface vertices; line_mccrm and rbf with
+        rbf_source_space=p2_trace: the P2 trace DOFs (vertices and edge midpoints). DOFs are coordinate-matched (F9); the
         legacy node-id and per-component dofmap arguments are accepted and ignored.
         """
         nodal_forces = np.asarray(nodal_forces, dtype=float).reshape(-1, 3)

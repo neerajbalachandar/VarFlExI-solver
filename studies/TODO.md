@@ -109,7 +109,8 @@ shape functions.
   *Status (done):* done (all families, levels 10-160 + Table 3 mesh, Julia replica 9.6e-17).
 - [ ] Run the coupled work-conservation smoke set, then the Table-3
   `operators` set after smoke passes.
-  *Status (open):* smoke done (8 pairs); the Table 3 `operators` set is NOT run (about 16 h).
+  *Status (open, run pending):* smoke done (8 pairs). The Table 3 `operators` set now has 9 pairs (incl.
+  `rbf_p2_rbf_p2`); run with `cd studies/work_conservation && ./run.sh paper` (about 16-18 h; COMMANDS.md, P-section).
 - [x] Compare against CRM, MC-CRM+\(\mu\), and Wendland-C2 RBF.  Exclude the
   retired Shepard-type filter from new runs, figures, tables, and paper claims.
   *Status (done):* done; the Shepard filter is removed from runs, figures and tables.
@@ -216,11 +217,16 @@ inserts loads only at vertex-associated interface DOFs.
   *Status (done):* line quadrature implemented directly.
 - [ ] Generalise force insertion, displacement extraction, force/moment audits,
   RBF source points, and all MMS references to the same declared trace space.
-  *Status (open):* force insertion, audits and geometry (`displacement_transfer_mode: trace`) use the declared trace; RBF source points and the plain CRM/MC-CRM path stay on CG1 by design (the `crm` path must stay bitwise unchanged).
+  *Status (done, 2026-12-05):* force insertion, audits and geometry (`displacement_transfer_mode: trace`) use the
+  declared trace. RBF source points: new coupling key `rbf_source_space: cg1 | p2_trace` (default `cg1`, bitwise
+  unchanged); with `p2_trace` the Wendland-C2 RBF interpolates from and assembles onto the P2 trace DOFs incl.
+  mid-edge DOFs (MMS: force order 2.00, displacement order 3.00; operator verification and the force/displacement
+  MMS carry the new `rbf_p2` mode; tests `test_rbf_cg1_path_unchanged`, `test_rbf_p2_trace`). The plain CRM/MC-CRM
+  path stays on CG1 by design (the `crm` production path must stay bitwise unchanged).
 - [x] Add CG1-versus-CG2 regression tests: partition of unity, affine
   reproduction, resultant/moment conservation, correct midpoint-DOF loading,
   and the force-transfer MMS convergence gate.
-  *Status (done):* `coupling/tests/test_line_transfer.py` (4 tests, all pass) + MMS gate.
+  *Status (done):* `coupling/tests/test_line_transfer.py` (6 tests incl. the RBF P2-trace pair, all pass) + MMS gate.
 
 ## 2. Finite rotations for the Reissner--Mindlin plate
 
@@ -301,16 +307,61 @@ results: `studies/finite_rotations/DESIGN.md` (§6); gate table
   the updated configuration.
 - [ ] Do not replace the production small-rotation default or revise paper
   claims until all benchmarks and coupled smoke cases pass.
+  *Status (open, decision for the authors):* the verification gate passes 11/11 and the coupled smoke cases pass.
+  New set `coupled_finite_range` (small vs finite, E = 5e6, 1.2 s, tip rotation > 0.5 rad) exercises the
+  finite-rotation range in a coupled run; run with `cd studies/finite_rotations && ./run.sh paper` (gate item
+  "coupled run in the finite-rotation range" stays open until it completes). The production default stays
+  `rotation_model: small`.
 
 ## 3. Paper reporting rule
 
-- [ ] Use the actual work defect
+- [x] Use the actual work defect
   \(D=F^T(G-T_F^T)\delta q\), not the former transpose identity.
-- [ ] Report force residual, full moment residual, pitching-moment residual,
+- [x] Report force residual, full moment residual, pitching-moment residual,
   rigid/bending/twist work defects, and force-point geometry RMS separately.
-- [ ] Put force-transfer MMS error and observed order in a separate consistency
+- [x] Put force-transfer MMS error and observed order in a separate consistency
   table; conservation alone is not consistency.
-- [ ] Use the analytical statement in
+- [x] Use the analytical statement in
   `studies/work_conservation/tables/work_conservation_claim.tex`: exact for
   rigid modes, conditional \(O(h^2)\) for smooth bending/twist, and not a
   universal work-conservation claim.
+
+*Status (done in the generated text, 2026-12-05):*
+* `studies/work_conservation/tex/work_conservation_section.tex` defines D = Fᵀ(G − T_Fᵀ)δq (Eq. 1).
+* `wc_table1` reports e_F, e_M, pitching residual, rigid/bending/twist defects and force-point geometry RMS separately.
+* `wc_table4_consistency` holds the MMS error and orders.
+* The claim (exact for rigid modes, conditional O(h²), not universal) is the enumerated statement in the section. `tables/work_conservation_claim.tex` was folded into it and removed.
+* These rules apply to the manuscript itself once that text is pasted in.
+
+## 4. CMAME revision plan items (code done; runs pending)
+
+All runs are in `studies/COMMANDS.md`, section "P. Paper revision: every run in one go". The paper figures and tables are written only by `studies/paper/run.sh`.
+
+- [x] **P0, Heathcote fluid stability.**
+  - Code: inner fixed-point iteration on Gamma with Aitken relaxation, in `fluid/src/inner_gamma.jl`.
+  - Fluid keys `inner_gamma_*`, off by default; with K = 0 FLOWUnsteady's own solve runs unchanged.
+  - Candidates `stab_inner5_r1.0` and `_dt0.0025` are in the `stability` set; the 6T confirmation is in `stability_confirm`.
+  - `run.sh paper` applies the fix with `--override` (`HC_FIX`); `baseline/` is not edited.
+  - New sets:
+    - `ramp` (ramp independence);
+    - `sphere_sensitivity` (wake truncation);
+    - reduced Fig. 4 (kG 0.5, 0.9, 1.3 and 1.82).
+  - Paper outputs:
+    - Fig. 4b, phase lag (the Heathcote Fig. 5b comparison);
+    - the ramp figure;
+    - Table 5b, R and phase vs experiment with GCI bands;
+    - Table 5c, numerical checks.
+- [ ] **Open decision.** The Heathcote plate properties: Table 1 of the paper could not be accessed, so the presets are approximate (heathcote README).
+- [x] **P1, aeroelastic instability.**
+  - New `studies/flutter/`: a U-sweep of a softened Table 3 plate (E = 2e7) plus an independent linear p-k analysis.
+  - Finding: the homogeneous plate diverges before it flutters (U_D ≈ 20 m/s, U_F ≈ 58 m/s).
+  - Paper outputs: `fig_flutter` and `table_flutter`.
+- [ ] **Open decision.** A true flutter/LCO case needs a chordwise mass offset or an external benchmark (flutter README).
+- [x] **P2, consistent line-load MC-CRM and RBF on the P2 trace.** Implemented with its gate (section 1). The coupled Table 3 operator comparison is pending.
+- [x] **P3, cost.** `time_complexity/run.sh paper` runs the scaling sets. The paper gets Table 6b (exponents) from the scaling sets only, never from smoke.
+  - [ ] **Open decision.** The mesh-based reference run, e.g. OpenFOAM + preCICE, does not exist; otherwise drop the "lower cost" claim.
+- [x] **P4, coupled MMS at r = 1, 2, 4, 8.** Set in `mms_config.yaml` for all three variants.
+- [x] **P5, Appendix A.**
+  - The `conv_*` refinement sets with GCI replace the legacy `paper_*` sweeps, which contained the unresolved dt = 0.05 s case.
+  - The `physical_stiffness` set now contains its own E = 30 GPa case, instead of reusing `paper_dt`.
+  - Paper outputs: Table 8 (levels), Table A1 (GCI), Fig. A1, Table A2.
