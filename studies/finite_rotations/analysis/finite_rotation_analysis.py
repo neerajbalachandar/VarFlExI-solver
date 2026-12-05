@@ -28,8 +28,11 @@ import matplotlib.pyplot as plt  # noqa: E402
 RES, FIG, TAB = STUDY / "results", STUDY / "figures", STUDY / "tables"
 
 
+VER = RES / "verify"     # verify.py outputs; the coupled runs are in RES / <set> / <case>
+
+
 def read(name):
-    p = RES / name
+    p = VER / name
     return pd.read_csv(p) if p.exists() else None
 
 
@@ -254,7 +257,7 @@ def main():
     vp.set_style()
     FIG.mkdir(exist_ok=True)
     TAB.mkdir(exist_ok=True)
-    summary = json.loads((RES / "summary.json").read_text()) if (RES / "summary.json").exists() else {}
+    summary = json.loads((VER / "summary.json").read_text()) if (VER / "summary.json").exists() else {}
     patch, obj, obj_b = read("patch.csv"), read("objectivity_energy.csv"), read("objectivity_body_frame.csv")
     roll, cant = read("rollup.csv"), read("cantilever.csv")
     sp, tm = read("mms_spatial.csv"), read("mms_temporal.csv")

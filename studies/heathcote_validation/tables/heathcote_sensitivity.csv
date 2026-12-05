@@ -1,2 +1,0 @@
-check,case,reference,R,R_ref,dR_pct,lag_deg,lag_ref_deg,dlag_deg
-ramp 0.5T vs 1T (smoke),smoke/smoke_flexible_kG1.82,smoke/smoke_flexible_kG1.82_ramp1T,1.8730650669384217,1.7194981639443851,8.930914043069805,12.093130734670268,14.017764243496401,-1.9246335088261333
