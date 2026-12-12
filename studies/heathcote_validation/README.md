@@ -52,7 +52,7 @@ Numerics carried over from the former validation driver: lambda_vpm 2 (sigma_vpm
 Gamma relaxation 0.7, shedding criterion 1e-10, KJ force only (`unsteady_force_model: none`, the
 non-circulatory part is the solid's added mass), all coupling relaxations 1. Production numerics:
 midpoint stations, CRM force/displacement transfer, Green-Lagrange plate, load extrapolated to the
-generalized-alpha stage, alpha_inf 0.9. n_span 40, plate mesh 10 x 120, Rayleigh eta_m 0.02, eta_k 1e-6,
+generalized-alpha stage, alpha_inf 0.0 (see "Fluid stability", second issue). n_span 40, plate mesh 10 x 120, Rayleigh eta_m 0.02, eta_k 1e-6,
 `force_ramp_iters: 1`, particle VTK output off (`nsteps_save: 1000000`).
 
 **Viscosity note.** FLOWUnsteady overwrites the core-spreading viscosity with mu/rho. The former driver
@@ -159,16 +159,21 @@ the loads were low-pass filtered (force relaxation 0.2 and 0.8).
 |---|---|---|---|
 | eta_k 1e-6 (former baseline) | 5e-5 | 9e-5 | 1e-3, growing |
 | inner Gamma iteration 5 + relaxation 1.0 | 4e-5 | 5e-5 | 2e-4, growing |
-| eta_k 3.5e-4 | 4e-5 | 6e-6 | 3e-6, decaying; wake max/median 6 vs 26 |
+| eta_k 3.5e-4 (rejected, below) | 4e-5 | 6e-6 | 3e-6, decaying; wake max/median 6 vs 26 |
+| **alpha_inf 0.0 (adopted)** | 6e-6 | 1e-5 | 6e-6, flat to the end (8.4 s); wake max/median 6-11 |
 
 **eta_k is not the fix.** C = eta_k K_ref contains the membrane stiffness, so eta_k also damps the
 in-plane velocity that comes with large bending: at flexible k_G 1.82 it dissipated ~1/3 of the fluid
 work and moved R from 1.86 to 1.29 (lag 15.9 to 25.7 deg); at k_G 0.9 R moved 1.161 to 1.131. The 8
 low-k_G cases run with it (12 Dec 2026) are not consistent with the rest and must be rerun.
 
-**Candidate fix (testing).** Generalized-alpha numerical dissipation, `alpha_inf: 0.0` (alpha_m -1,
-alpha_f 0): algorithmic damping 4.7 % at 18.4 Hz, 0.03 % at 2.7 Hz, 0.008 % at the k_G 1.82 forcing
-(dt 5 ms); no change to the plate model.
+**Fix (adopted 12 Dec 2026).** Generalized-alpha numerical dissipation, `alpha_inf: 0.0` (alpha_m -1,
+alpha_f 0; still second-order accurate): algorithmic damping 4.7 % at 18.4 Hz (only ~11 steps per
+period, not resolved anyway), 0.03 % at 2.7 Hz, 0.008 % at the k_G 1.82 forcing (dt 5 ms); no change
+to the plate model and no added physical damping. It is a numerical stabiliser of an under-resolved
+mode, not a calibration: at flexible k_G 1.82 it moved R 1.8599 -> 1.8627 (+0.15 %) and the lag
+15.89 -> 15.97 deg, and the tip amplitude stayed within 0.35 % of the alpha_inf 0.9 run at all times.
+All 22 cases are rerun with it so the whole set uses one integrator.
 
 **First comparison with the experiment** (paper-resolution smoke tests with this baseline, 3T ramp + 3T,
 harmonic fit over t/T 4-6; the fit over 5-6 differs by < 0.005 in R and < 0.2 deg):

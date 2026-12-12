@@ -59,9 +59,12 @@ include_quadratic_inplane_strain: true
 # rho_inf they are (2 rho-1)/(rho+1) and rho/(rho+1), with
 # gamma = 1/2 - alpha_m + alpha_f and beta = (1 - alpha_m + alpha_f)^2/4.
 # The solver derives them from alpha_inf and rejects inconsistent values.
-alpha_inf: 0.9
-alpha_m: 0.42105263157894735
-alpha_f: 0.47368421052631576
+# Heathcote uses alpha_inf 0.0 (December 2026): it damps the under-resolved ~18 Hz plate mode that the
+# staggered coupling otherwise grows (~-1 % net damping; cases > 5 s blew up), at 0.008 % damping at the
+# forcing. Flexible kG 1.82: R +0.15 %, lag +0.09 deg vs alpha_inf 0.9. See README "Fluid stability".
+alpha_inf: 0.0
+alpha_m: -1.0
+alpha_f: 0.0
 # Time level of the fluid load in the generalized-alpha stage
 # t_n + (1 - alpha_f) dt: "extrapolated" = F_n + (1 - alpha_f)(F_n - F_(n-1))
 # (second order); "t_n" = F_n (first order, the previous behaviour).

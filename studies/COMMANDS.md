@@ -141,7 +141,7 @@ The work-conservation and finite-rotation `paper` targets re-run the operator ve
 **Decisions that change what is run** (defaults in brackets):
 
 - Heathcote fluid stability: `vpm_relaxation: pedrizzetti` in the Heathcote baseline (README "Fluid stability").
-- Heathcote 18 Hz plate-mode growth (cases > ~5 s blow up): eta_k 3.5e-4 was tried and rejected (changes R at kG 1.82 by -30 %); alpha_inf 0.0 under test (README "Fluid stability", second issue).
+- Heathcote 18 Hz plate-mode growth (cases > ~5 s blew up): fixed with generalized-alpha alpha_inf 0.0 in baseline/solid_params.yaml (R at kG 1.82 +0.15 %, lag +0.09 deg); eta_k 3.5e-4 was tried and rejected (R -30 %). README "Fluid stability", second issue.
 - Heathcote plate properties: calibrated on Heathcote Fig. 5 (flexible E = 200 GPa, inflexible E = 1.85e10 Pa; README).
 - Production transfer operator: line_mccrm loads + CRM geometry (both baselines; MC-CRM fails the finest transfer MMS level).
 - `rotation_model` [small].
