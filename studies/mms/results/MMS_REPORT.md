@@ -46,6 +46,50 @@ Methodology, expected orders and deviations from production are documented in `v
 | e_w | 2 | 1.95, 1.89, 1.98 | 1.93 | PASS |
 | e_theta_y | 2 | 2.05, 1.96, 2 | 2 | PASS |
 
+**Spatial, rotation_model finite (geometrically exact director plate; target finite_twist_cosine, rotations up to 1.21 rad)**
+
+| quantity | expected | pairwise observed orders | least-squares | verdict |
+|---|---|---|---|---|
+| e_u | 3 | 3.82, 3.75, 3.51 | 3.7 | PASS |
+| e_w | 3 | 3.45, 3.81, 3.92 | 3.73 | PASS |
+| e_theta_x | 3 | 3.81, 3.92, 3.97 | 3.9 | PASS |
+| e_theta_y | 3 | 3.59, 3.84, 3.94 | 3.79 | PASS |
+| e_w_h1 | 2 | 2.19, 2, 1.99 | 2.06 | PASS |
+| e_theta_h1 | 2 | 2.53, 2.83, 2.88 | 2.76 | PASS |
+
+Term visibility of the finite-rotation source (|s - s_small| / |s| per block; rotary and director-specific inertia share of the rotation block):
+
+| t | u | w | theta | rotary inertia | director-specific inertia |
+|---|---|---|---|---|---|
+| 0.0785 | 1.39e-02 | 7.88e+00 | 3.99e+01 | 6.38e-07 | 7.69e-09 |
+
+**Temporal, rotation_model finite (production; omega=40000.0 rad/s, solid overrides {'rotation_model': 'finite', 'eta_m': 0.0, 'eta_k': 0.0}): errors against q* (contain the fixed-mesh spatial error)**
+
+| quantity | expected | pairwise observed orders | least-squares | verdict |
+|---|---|---|---|---|
+| e_u | 2 | 2.01, 2, 2, 1.95 | 1.99 | PASS |
+| e_w | 2 | 1.99, 2, 2, 1.94 | 1.98 | PASS |
+| e_theta_x | 2 | 2, 2, 2, 2 | 2 | PASS |
+| e_theta_y | 2 | 1.99, 1.98, 1.96, 1.73 | 1.93 | PASS |
+
+**Temporal, rotation_model finite: successive-dt differences (time order alone)**
+
+| quantity | expected | pairwise observed orders | least-squares | verdict |
+|---|---|---|---|---|
+| d_u | 2 | 2.01, 2, 2 | 2.01 | PASS |
+| d_w | 2 | 1.99, 2, 2 | 2 | PASS |
+| d_theta_x | 2 | 2, 2, 2 | 2 | PASS |
+| d_theta_y | 2 | 2, 1.98, 2 | 1.99 | PASS |
+
+Term visibility of the finite-rotation source (|s - s_small| / |s| per block; rotary and director-specific inertia share of the rotation block):
+
+| t | u | w | theta | rotary inertia | director-specific inertia |
+|---|---|---|---|---|---|
+| 1.5e-05 | 1.54e-04 | 1.05e-03 | 4.57e-02 | 9.40e-01 | 8.84e-06 |
+| 3e-05 | 8.61e-04 | 1.82e-01 | 1.74e+00 | 2.98e-01 | 8.30e-04 |
+| 4.5e-05 | 5.05e-03 | 7.44e-01 | 6.78e+00 | 1.06e-01 | 3.27e-03 |
+| 6e-05 | 5.84e-03 | 1.27e+00 | 1.35e+01 | 2.38e-01 | 1.61e-03 |
+
 ## Interface transfer operators (standalone)
 
 **Force transfer crm (continuum target: uniform_chord)**
@@ -80,6 +124,14 @@ Methodology, expected orders and deviations from production are documented in `v
 | e_response_theta | 2 | 2.03, 2.01, 2 | 2.01 | PASS |
 | e_response_u | 2 | 2.05, 2.01, 2 | 2.02 | PASS |
 
+**Force transfer rbf_p2 (continuum target: line_at_force_point)**
+
+| quantity | expected | pairwise observed orders | least-squares | verdict |
+|---|---|---|---|---|
+| e_response_w | 2 | 2.03, 2.01, 2 | 2.01 | PASS |
+| e_response_theta | 2 | 2.03, 2.01, 2 | 2.01 | PASS |
+| e_response_u | 2 | 2.05, 2.01, 2 | 2.02 | PASS |
+
 **Force transfer line_mccrm (continuum target: line_at_force_point)**
 
 | quantity | expected | pairwise observed orders | least-squares | verdict |
@@ -106,6 +158,13 @@ Methodology, expected orders and deviations from production are documented in `v
 | e_te_legacy_dofmap | 2 | 1.98, 1.99, 1.99 | 1.99 | PASS |
 
 **Displacement transfer rbf (fixed rbf_radius; the nodal DOF map is not used)**
+
+| quantity | expected | pairwise observed orders | least-squares | verdict |
+|---|---|---|---|---|
+| e_le | 2 | 2.99, 2.99, 3 | 2.99 | PASS |
+| e_te | 2 | 2.99, 2.99, 3 | 2.99 | PASS |
+
+**Displacement transfer rbf_p2 (fixed rbf_radius; the nodal DOF map is not used)**
 
 | quantity | expected | pairwise observed orders | least-squares | verdict |
 |---|---|---|---|---|
@@ -174,68 +233,110 @@ Levels: r=1 (ok, 56s), r=2 (ok, 62s), r=4 (ok, 210s), r=8 (ok, 1906s)
 | max_t solid_e_theta_y | 1 | 1.84, 1.88, 1.38 | 1.72 | PASS |
 | max_t solid_e_u | 1 | 2.07, 1.98, 2.08 | 2.04 | PASS |
 
-Levels: r=1 (ok, 40s), r=2 (ok, 54s), r=4 (ok, 198s)
+Levels: r=1 (ok, 66s), r=2 (ok, 52s), r=4 (ok, 194s), r=8 (ok, 1814s)
 
 **prescribed_structure: errors at t_c = t_f - dt_0 and max over time, vs 1/r**
 
 | quantity | expected | pairwise observed orders | least-squares | verdict |
 |---|---|---|---|---|
-| t0_e_gamma | 2 | 2.31, 2.33 | 2.32 | PASS |
-| t0_e_force | 2 | 2.19, 2.18 | 2.19 | PASS |
-| solid_e_w | 1 | 2.92, 2.96 | 2.94 | PASS |
-| solid_e_theta_x | 1 | 2.75, 2.88 | 2.81 | PASS |
-| solid_e_theta_y | 1 | 2.87, 2.96 | 2.91 | PASS |
-| solid_e_u | 1 | 2.92, 2.96 | 2.94 | PASS |
-| e_gamma | 1 | 2.3, 2.31 | 2.31 | PASS |
-| e_force | 1 | 2.19, 2.18 | 2.18 | PASS |
-| e_cp_geometry | 1 | 1.99, 1.99 | 1.99 | PASS |
-| e_edge_geometry | 1 | 2.04, 2.03 | 2.04 | PASS |
-| e_vvpm_cp | 1 | 0.744, 0.943 | 0.843 | PASS |
-| e_grid_u_total | 1 | 0.758, 0.762 | 0.76 | PASS |
-| e_grid_u_ring | 1 | 0.601, 0.76 | 0.681 | PASS |
-| e_grid_omega | 1 | 0.51, 0.685 | 0.597 | APPROACHING |
-| max_t e_gamma | 1 | 2.3, 2.31 | 2.31 | PASS |
-| max_t e_gamma_after_startup | 1 | 2.3, 2.31 | 2.31 | PASS |
-| max_t e_force | 1 | 2.19, 2.18 | 2.18 | PASS |
-| max_t e_force_after_startup | 1 | 2.19, 2.18 | 2.18 | PASS |
-| max_t e_cp_geometry | 1 | 1.99, 1.99 | 1.99 | PASS |
-| max_t e_cp_geometry_after_startup | 1 | 1.99, 1.99 | 1.99 | PASS |
-| max_t e_edge_geometry | 1 | 2.04, 2.03 | 2.04 | PASS |
-| max_t e_edge_geometry_after_startup | 1 | 2.04, 2.03 | 2.04 | PASS |
-| max_t solid_e_w | 1 | 2.92, 2.96 | 2.94 | PASS |
-| max_t solid_e_theta_x | 1 | 2.75, 2.88 | 2.81 | PASS |
-| max_t solid_e_theta_y | 1 | 2.87, 2.96 | 2.91 | PASS |
-| max_t solid_e_u | 1 | 2.92, 2.96 | 2.94 | PASS |
+| t0_e_gamma | 2 | 2.31, 2.33, 2.05 | 2.24 | PASS |
+| t0_e_force | 2 | 2.19, 2.18, 2.03 | 2.14 | PASS |
+| solid_e_w | 1 | 2.92, 2.96, 2.98 | 2.95 | PASS |
+| solid_e_theta_x | 1 | 2.75, 2.88, 2.95 | 2.86 | PASS |
+| solid_e_theta_y | 1 | 2.87, 2.96, 2.98 | 2.94 | PASS |
+| solid_e_u | 1 | 2.92, 2.96, 2.98 | 2.95 | PASS |
+| e_gamma | 1 | 2.3, 2.31, 2.02 | 2.22 | PASS |
+| e_force | 1 | 2.19, 2.18, 2.02 | 2.13 | PASS |
+| e_cp_geometry | 1 | 1.99, 1.99, 2 | 1.99 | PASS |
+| e_edge_geometry | 1 | 2.04, 2.03, 2.02 | 2.03 | PASS |
+| e_vvpm_cp | 1 | 0.744, 0.943, 0.968 | 0.891 | PASS |
+| e_grid_u_total | 1 | 0.758, 0.762, 0.867 | 0.792 | PASS |
+| e_grid_u_ring | 1 | 0.601, 0.76, 0.867 | 0.745 | PASS |
+| e_grid_omega | 1 | 0.51, 0.685, 0.81 | 0.67 | PASS |
+| max_t e_gamma | 1 | 2.3, 2.31, 2.02 | 2.22 | PASS |
+| max_t e_gamma_after_startup | 1 | 2.3, 2.31, 2.02 | 2.22 | PASS |
+| max_t e_force | 1 | 2.19, 2.18, 2.02 | 2.13 | PASS |
+| max_t e_force_after_startup | 1 | 2.19, 2.18, 2.02 | 2.13 | PASS |
+| max_t e_cp_geometry | 1 | 1.99, 1.99, 2 | 1.99 | PASS |
+| max_t e_cp_geometry_after_startup | 1 | 1.99, 1.99, 2 | 1.99 | PASS |
+| max_t e_edge_geometry | 1 | 2.04, 2.03, 2.02 | 2.03 | PASS |
+| max_t e_edge_geometry_after_startup | 1 | 2.04, 2.03, 2.02 | 2.03 | PASS |
+| max_t solid_e_w | 1 | 2.92, 2.96, 2.98 | 2.95 | PASS |
+| max_t solid_e_theta_x | 1 | 2.75, 2.88, 2.95 | 2.86 | PASS |
+| max_t solid_e_theta_y | 1 | 2.87, 2.96, 2.98 | 2.94 | PASS |
+| max_t solid_e_u | 1 | 2.92, 2.96, 2.98 | 2.95 | PASS |
 
-Levels: r=1 (ok, 36s), r=2 (ok, 48s), r=4 (ok, 186s)
+Levels: r=1 (ok, 36s), r=2 (ok, 50s), r=4 (ok, 188s), r=8 (ok, 1742s)
 
 **bc_without_surface_velocity: errors at t_c = t_f - dt_0 and max over time, vs 1/r**
 
 | quantity | expected | pairwise observed orders | least-squares | verdict |
 |---|---|---|---|---|
-| t0_e_gamma | 2 | 2.31, 2.33 | 2.32 | PASS |
-| t0_e_force | 2 | 2.19, 2.18 | 2.19 | PASS |
-| solid_e_w | 1 | 0.0497, 0.0712 | 0.0605 | PLATEAU |
-| solid_e_theta_x | 1 | 0.573, 2.39 | 1.48 | PASS |
-| solid_e_theta_y | 1 | 0.181, 0.1 | 0.141 | PLATEAU |
-| solid_e_u | 1 | 1.47, -0.52 | 0.474 | FAIL |
-| e_gamma | 1 | 1.2, 0.169 | 0.686 | PLATEAU |
-| e_force | 1 | 1.57, 0.38 | 0.977 | FAIL |
-| e_cp_geometry | 1 | -0.219, 0.0186 | -0.0999 | PLATEAU |
-| e_edge_geometry | 1 | 0.863, 0.0776 | 0.47 | PLATEAU |
-| e_vvpm_cp | 1 | 0.753, 0.966 | 0.86 | PASS |
-| e_grid_u_total | 1 | 0.753, 0.734 | 0.743 | PASS |
-| e_grid_u_ring | 1 | 0.601, 0.76 | 0.681 | PASS |
-| e_grid_omega | 1 | 0.51, 0.685 | 0.597 | APPROACHING |
-| max_t e_gamma | 1 | 1.16, 0.144 | 0.654 | PLATEAU |
-| max_t e_gamma_after_startup | 1 | 1.16, 0.144 | 0.654 | PLATEAU |
-| max_t e_force | 1 | 1.56, 0.343 | 0.952 | FAIL |
-| max_t e_force_after_startup | 1 | 1.56, 0.343 | 0.952 | FAIL |
-| max_t e_cp_geometry | 1 | -0.204, 0.0132 | -0.0955 | PLATEAU |
-| max_t e_cp_geometry_after_startup | 1 | -0.204, 0.0132 | -0.0955 | PLATEAU |
-| max_t e_edge_geometry | 1 | 0.845, 0.0987 | 0.472 | PLATEAU |
-| max_t e_edge_geometry_after_startup | 1 | 0.845, 0.0987 | 0.472 | PLATEAU |
-| max_t solid_e_w | 1 | 0.117, 0.0921 | 0.105 | PLATEAU |
-| max_t solid_e_theta_x | 1 | 1.71, 2.04 | 1.88 | PASS |
-| max_t solid_e_theta_y | 1 | 0.322, 0.0866 | 0.204 | PLATEAU |
-| max_t solid_e_u | 1 | 1.3, 0.407 | 0.854 | FAIL |
+| t0_e_gamma | 2 | 2.31, 2.33, 2.05 | 2.24 | PASS |
+| t0_e_force | 2 | 2.19, 2.18, 2.03 | 2.14 | PASS |
+| solid_e_w | 1 | 0.0497, 0.0712, 0.0247 | 0.0508 | PLATEAU |
+| solid_e_theta_x | 1 | 0.573, 2.39, 1.72 | 1.65 | PASS |
+| solid_e_theta_y | 1 | 0.181, 0.1, 0.0257 | 0.102 | PLATEAU |
+| solid_e_u | 1 | 1.47, -0.52, -0.0514 | 0.217 | PLATEAU |
+| e_gamma | 1 | 1.2, 0.169, 0.0175 | 0.434 | PLATEAU |
+| e_force | 1 | 1.57, 0.38, 0.0387 | 0.636 | PLATEAU |
+| e_cp_geometry | 1 | -0.219, 0.0186, 0.00935 | -0.0553 | PLATEAU |
+| e_edge_geometry | 1 | 0.863, 0.0776, -0.00357 | 0.289 | PLATEAU |
+| e_vvpm_cp | 1 | 0.753, 0.966, 1.01 | 0.917 | PASS |
+| e_grid_u_total | 1 | 0.753, 0.734, 0.769 | 0.75 | PASS |
+| e_grid_u_ring | 1 | 0.601, 0.76, 0.867 | 0.744 | PASS |
+| e_grid_omega | 1 | 0.51, 0.685, 0.81 | 0.67 | PASS |
+| max_t e_gamma | 1 | 1.16, 0.144, 0.00962 | 0.41 | PLATEAU |
+| max_t e_gamma_after_startup | 1 | 1.16, 0.144, 0.00962 | 0.41 | PLATEAU |
+| max_t e_force | 1 | 1.56, 0.343, 0.0287 | 0.614 | PLATEAU |
+| max_t e_force_after_startup | 1 | 1.56, 0.343, 0.0287 | 0.614 | PLATEAU |
+| max_t e_cp_geometry | 1 | -0.204, 0.0132, 0.0151 | -0.0514 | PLATEAU |
+| max_t e_cp_geometry_after_startup | 1 | -0.204, 0.0132, 0.0151 | -0.0514 | PLATEAU |
+| max_t e_edge_geometry | 1 | 0.845, 0.0987, 0.00784 | 0.295 | PLATEAU |
+| max_t e_edge_geometry_after_startup | 1 | 0.845, 0.0987, 0.00784 | 0.295 | PLATEAU |
+| max_t solid_e_w | 1 | 0.117, 0.0921, 0.0332 | 0.082 | PLATEAU |
+| max_t solid_e_theta_x | 1 | 1.71, 2.04, 1.97 | 1.92 | PASS |
+| max_t solid_e_theta_y | 1 | 0.322, 0.0866, 0.0331 | 0.141 | PLATEAU |
+| max_t solid_e_u | 1 | 1.3, 0.407, 0.164 | 0.602 | PLATEAU |
+
+Levels: r=1 (ok, 158s), r=2 (ok, 58s), r=4 (ok, 226s), r=8 (ok, 1952s)
+
+**two_way_finite: errors at t_c = t_f - dt_0 and max over time, vs 1/r**
+
+| quantity | expected | pairwise observed orders | least-squares | verdict |
+|---|---|---|---|---|
+| t0_e_gamma | 2 | 2.31, 2.33, 2.05 | 2.24 | PASS |
+| t0_e_force | 2 | 2.19, 2.18, 2.03 | 2.14 | PASS |
+| solid_e_w | 1 | 2.46, 1.41, 1.84 | 1.85 | PASS |
+| solid_e_theta_x | 1 | 2.8, 2.23, 2.04 | 2.35 | PASS |
+| solid_e_theta_y | 1 | 2.62, 2.13, 2.05 | 2.25 | PASS |
+| solid_e_u | 1 | 1.97, 2, 2 | 1.99 | PASS |
+| e_gamma | 1 | 1.75, 1.15, 0.969 | 1.28 | PASS |
+| e_force | 1 | 1.94, 1.41, 1.06 | 1.46 | PASS |
+| e_cp_geometry | 1 | 2.32, 2.14, 2.05 | 2.16 | PASS |
+| e_edge_geometry | 1 | 2.1, 2.08, 2.05 | 2.08 | PASS |
+| e_vvpm_cp | 1 | 0.773, 0.948, 0.97 | 0.902 | PASS |
+| e_grid_u_total | 1 | 0.734, 0.76, 0.867 | 0.784 | PASS |
+| e_grid_u_ring | 1 | 0.601, 0.76, 0.867 | 0.745 | PASS |
+| e_grid_omega | 1 | 0.51, 0.685, 0.81 | 0.67 | PASS |
+| max_t e_gamma | 1 | 1.36, 1.21, 1.13 | 1.23 | PASS |
+| max_t e_gamma_after_startup | 1 | 1.35, 1.08, 1.07 | 1.16 | PASS |
+| max_t e_force | 1 | 1.47, 1.25, 1.13 | 1.28 | PASS |
+| max_t e_force_after_startup | 1 | 1.5, 1.14, 1.08 | 1.23 | PASS |
+| max_t e_cp_geometry | 1 | 2.31, 2.19, 1.54 | 2.03 | PASS |
+| max_t e_cp_geometry_after_startup | 1 | 2.31, 2.19, 1.54 | 2.03 | PASS |
+| max_t e_edge_geometry | 1 | 2.06, 2.07, 2.06 | 2.07 | PASS |
+| max_t e_edge_geometry_after_startup | 1 | 2.06, 2.07, 2.06 | 2.07 | PASS |
+| max_t solid_e_w | 1 | 1.74, 2.04, 1.82 | 1.88 | PASS |
+| max_t solid_e_theta_x | 1 | 1.74, 2.04, 1.96 | 1.93 | PASS |
+| max_t solid_e_theta_y | 1 | 2.28, 2.05, 1.94 | 2.09 | PASS |
+| max_t solid_e_u | 1 | 1.97, 1.98, 2 | 1.98 | PASS |
+
+Term visibility of the finite-rotation source (|s - s_small| / |s| per block; rotary and director-specific inertia share of the rotation block):
+
+| t | u | w | theta | rotary inertia | director-specific inertia |
+|---|---|---|---|---|---|
+| 0.0075 | 6.97e-03 | 6.39e-01 | 4.01e-02 | 2.20e-05 | 5.99e-12 |
+| 0.015 | 1.24e-02 | 3.49e+00 | 6.94e-01 | 4.92e-06 | 3.37e-10 |
+| 0.0225 | 1.29e-02 | 4.86e+00 | 3.32e+00 | 1.71e-06 | 3.04e-09 |
+| 0.03 | 1.26e-02 | 5.51e+00 | 9.41e+00 | 5.87e-07 | 1.22e-08 |

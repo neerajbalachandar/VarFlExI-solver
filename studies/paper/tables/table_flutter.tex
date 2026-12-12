@@ -1,0 +1,15 @@
+\begin{table}[t]
+\centering
+\caption{Aeroelastic-instability U-sweep of the Table~3 plate with $E=2\times10^{7}$\,Pa (AoA $2^\circ$, $n_\mathrm{span}=24$, $12\times48$ plate, $\Delta t=2$\,ms, 3\,s). Static tip twist $\theta_s$ and tip deflection $w_s$, frequency and damping ratio of the first torsion mode from a damped-sinusoid fit ($t\ge0.1$\,s). Divergence speed: Southwell extrapolation of $\theta_s$ (not enough sub-critical cases); linear p-k estimate (Theodorsen strip theory, plate modes) $U_D=19.8$\,m/s. git 708ee1cd+.}
+\label{tab:flutter}
+\small
+\begin{tabular}{rcccccl}
+\toprule
+$U$ [m/s] & $q$ [Pa] & $\theta_s$ [deg] & $w_s$ [mm] & $f_\theta$ [Hz] & $\zeta_\theta$ & regime \\
+\midrule
+8 & 32 & 0.422 & 57.90 & 4.79 & 0.052 & converged \\
+12 & 72 & 1.150 & 172.73 & 4.35 & 0.103 & converged \\
+16 & 128 & -- & 428.31 & -- & -- & failed \\
+\bottomrule
+\end{tabular}
+\end{table}

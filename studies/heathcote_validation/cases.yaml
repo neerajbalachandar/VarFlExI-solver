@@ -18,7 +18,7 @@ sets:
         settle_periods: 0.5, fit_periods: 1.0, fit_start_periods: 1.0, dt: 0.01, role: smoke}
     - name: smoke_inflexible_kG1.82
       fluid: {n_span: 10}
-      solid: {thickness_ratio: 0.03527991203135891, E: 200000000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
+      solid: {thickness_ratio: 0.03527991203135891, E: 18500000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
         root_heave_frequency_hz: 1.7379719785634973, root_heave_ramp_periods: 0.5, nx: 4, ny: 20}
       coupling: {total_time: 1.16, n_steps: 116, comm_nspan: 10}
       notes: {plate: inflexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 0.5,
@@ -30,378 +30,148 @@ sets:
       coupling: {total_time: 1.62, n_steps: 162, comm_nspan: 10}
       notes: {plate: flexible, kG: 1.3, frequency_hz: 1.2414085561167838, period_s: 0.8055365778435366, ramp_periods: 0.5,
         settle_periods: 0.5, fit_periods: 1.0, fit_start_periods: 1.0, dt: 0.01, role: smoke}
-    - name: smoke_flexible_kG1.82_ramp1T
-      fluid: {n_span: 10}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 4, ny: 20}
-      coupling: {total_time: 1.44, n_steps: 144, comm_nspan: 10}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 0.5, fit_periods: 1.0, fit_start_periods: 1.5, dt: 0.01, role: smoke_ramp}
   fig3_kg182:
-    description: 'paper Fig. 3: tip history at kG 1.82, both plates (3T ramp + 5T settle + 6T fit)'
+    description: 'paper Fig. 3: tip history at kG 1.82, both plates (1T ramp + 5T settle + 2T shown/fitted)'
     cases:
     - name: flexible_kG1.82
       solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 8.06, n_steps: 1612}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 3.0,
-        settle_periods: 5.0, fit_periods: 6.0, fit_start_periods: 8.0, dt: 0.005, role: fig3}
+        root_heave_ramp_periods: 1.0}
+      coupling: {total_time: 4.605, n_steps: 921}
+      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
+        settle_periods: 5.0, fit_periods: 2.0, fit_start_periods: 6.0, dt: 0.005, role: fig3}
     - name: inflexible_kG1.82
-      solid: {thickness_ratio: 0.03527991203135891, E: 200000000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
-        root_heave_frequency_hz: 1.7379719785634973, root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 8.06, n_steps: 1612}
-      notes: {plate: inflexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 3.0,
-        settle_periods: 5.0, fit_periods: 6.0, fit_start_periods: 8.0, dt: 0.005, role: fig3}
+      solid: {thickness_ratio: 0.03527991203135891, E: 18500000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
+        root_heave_frequency_hz: 1.7379719785634973, root_heave_ramp_periods: 1.0}
+      coupling: {total_time: 4.605, n_steps: 921}
+      notes: {plate: inflexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
+        settle_periods: 5.0, fit_periods: 2.0, fit_start_periods: 6.0, dt: 0.005, role: fig3}
   fig4_kg_sweep:
-    description: 'paper Fig. 4 + phase lag vs Heathcote Fig. 5(b): kG 0.3-1.9 (step 0.2) and 1.82, both plates'
+    description: 'paper Fig. 4 + phase lag vs Heathcote Fig. 5(a)/(b): kG 0.3-1.9 step 0.2 (kG 1.82 from fig3_kg182), both
+      plates; 1T ramp + max(1, ceil(2.5 s/T)) T settle + 1T fitted'
     cases:
     - name: flexible_kG0.30
       solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 0.2864788975654116,
-        root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 27.93, n_steps: 5586}
-      notes: {plate: flexible, kG: 0.3, frequency_hz: 0.2864788975654116, period_s: 3.490658503988659, ramp_periods: 3.0,
-        settle_periods: 1.0, fit_periods: 4.0, fit_start_periods: 4.0, dt: 0.005, role: sweep}
+        root_heave_ramp_periods: 1.0}
+      coupling: {total_time: 10.475, n_steps: 2095}
+      notes: {plate: flexible, kG: 0.3, frequency_hz: 0.2864788975654116, period_s: 3.490658503988659, ramp_periods: 1.0,
+        settle_periods: 1.0, fit_periods: 1.0, fit_start_periods: 2.0, dt: 0.005, role: sweep}
     - name: flexible_kG0.50
       solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 0.477464829275686,
-        root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 18.85, n_steps: 3770}
-      notes: {plate: flexible, kG: 0.5, frequency_hz: 0.477464829275686, period_s: 2.0943951023931953, ramp_periods: 3.0,
-        settle_periods: 2.0, fit_periods: 4.0, fit_start_periods: 5.0, dt: 0.005, role: sweep}
+        root_heave_ramp_periods: 1.0}
+      coupling: {total_time: 8.38, n_steps: 1676}
+      notes: {plate: flexible, kG: 0.5, frequency_hz: 0.477464829275686, period_s: 2.0943951023931953, ramp_periods: 1.0,
+        settle_periods: 2.0, fit_periods: 1.0, fit_start_periods: 3.0, dt: 0.005, role: sweep}
     - name: flexible_kG0.70
       solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 0.6684507609859605,
-        root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 13.465, n_steps: 2693}
-      notes: {plate: flexible, kG: 0.7, frequency_hz: 0.6684507609859605, period_s: 1.4959965017094252, ramp_periods: 3.0,
-        settle_periods: 2.0, fit_periods: 4.0, fit_start_periods: 5.0, dt: 0.005, role: sweep}
+        root_heave_ramp_periods: 1.0}
+      coupling: {total_time: 5.985, n_steps: 1197}
+      notes: {plate: flexible, kG: 0.7, frequency_hz: 0.6684507609859605, period_s: 1.4959965017094252, ramp_periods: 1.0,
+        settle_periods: 2.0, fit_periods: 1.0, fit_start_periods: 3.0, dt: 0.005, role: sweep}
     - name: flexible_kG0.90
       solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 0.8594366926962349,
-        root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 11.64, n_steps: 2328}
-      notes: {plate: flexible, kG: 0.9, frequency_hz: 0.8594366926962349, period_s: 1.1635528346628863, ramp_periods: 3.0,
-        settle_periods: 3.0, fit_periods: 4.0, fit_start_periods: 6.0, dt: 0.005, role: sweep}
+        root_heave_ramp_periods: 1.0}
+      coupling: {total_time: 5.82, n_steps: 1164}
+      notes: {plate: flexible, kG: 0.9, frequency_hz: 0.8594366926962349, period_s: 1.1635528346628863, ramp_periods: 1.0,
+        settle_periods: 3.0, fit_periods: 1.0, fit_start_periods: 4.0, dt: 0.005, role: sweep}
     - name: flexible_kG1.10
       solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.0504226244065094,
-        root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 9.52, n_steps: 1904}
-      notes: {plate: flexible, kG: 1.1, frequency_hz: 1.0504226244065094, period_s: 0.9519977738150888, ramp_periods: 3.0,
-        settle_periods: 3.0, fit_periods: 4.0, fit_start_periods: 6.0, dt: 0.005, role: sweep}
+        root_heave_ramp_periods: 1.0}
+      coupling: {total_time: 4.76, n_steps: 952}
+      notes: {plate: flexible, kG: 1.1, frequency_hz: 1.0504226244065094, period_s: 0.9519977738150888, ramp_periods: 1.0,
+        settle_periods: 3.0, fit_periods: 1.0, fit_start_periods: 4.0, dt: 0.005, role: sweep}
     - name: flexible_kG1.30
       solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.2414085561167838,
-        root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 8.865, n_steps: 1773}
-      notes: {plate: flexible, kG: 1.3, frequency_hz: 1.2414085561167838, period_s: 0.8055365778435366, ramp_periods: 3.0,
-        settle_periods: 4.0, fit_periods: 4.0, fit_start_periods: 7.0, dt: 0.005, role: sweep}
+        root_heave_ramp_periods: 1.0}
+      coupling: {total_time: 4.835, n_steps: 967}
+      notes: {plate: flexible, kG: 1.3, frequency_hz: 1.2414085561167838, period_s: 0.8055365778435366, ramp_periods: 1.0,
+        settle_periods: 4.0, fit_periods: 1.0, fit_start_periods: 5.0, dt: 0.005, role: sweep}
     - name: flexible_kG1.50
       solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.432394487827058,
-        root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 7.68, n_steps: 1536}
-      notes: {plate: flexible, kG: 1.5, frequency_hz: 1.432394487827058, period_s: 0.6981317007977318, ramp_periods: 3.0,
-        settle_periods: 4.0, fit_periods: 4.0, fit_start_periods: 7.0, dt: 0.005, role: sweep}
+        root_heave_ramp_periods: 1.0}
+      coupling: {total_time: 4.19, n_steps: 838}
+      notes: {plate: flexible, kG: 1.5, frequency_hz: 1.432394487827058, period_s: 0.6981317007977318, ramp_periods: 1.0,
+        settle_periods: 4.0, fit_periods: 1.0, fit_start_periods: 5.0, dt: 0.005, role: sweep}
     - name: flexible_kG1.70
       solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.6233804195373325,
-        root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 7.395, n_steps: 1479}
-      notes: {plate: flexible, kG: 1.7, frequency_hz: 1.6233804195373325, period_s: 0.6159985595274104, ramp_periods: 3.0,
-        settle_periods: 5.0, fit_periods: 4.0, fit_start_periods: 8.0, dt: 0.005, role: sweep}
-    - name: flexible_kG1.82
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 6.905, n_steps: 1381}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 3.0,
-        settle_periods: 5.0, fit_periods: 4.0, fit_start_periods: 8.0, dt: 0.005, role: sweep}
+        root_heave_ramp_periods: 1.0}
+      coupling: {total_time: 4.315, n_steps: 863}
+      notes: {plate: flexible, kG: 1.7, frequency_hz: 1.6233804195373325, period_s: 0.6159985595274104, ramp_periods: 1.0,
+        settle_periods: 5.0, fit_periods: 1.0, fit_start_periods: 6.0, dt: 0.005, role: sweep}
     - name: flexible_kG1.90
       solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.8143663512476067,
-        root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 6.615, n_steps: 1323}
-      notes: {plate: flexible, kG: 1.9, frequency_hz: 1.8143663512476067, period_s: 0.5511566058929462, ramp_periods: 3.0,
-        settle_periods: 5.0, fit_periods: 4.0, fit_start_periods: 8.0, dt: 0.005, role: sweep}
-    - name: inflexible_kG0.30
-      solid: {thickness_ratio: 0.03527991203135891, E: 200000000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
-        root_heave_frequency_hz: 0.2864788975654116, root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 27.93, n_steps: 5586}
-      notes: {plate: inflexible, kG: 0.3, frequency_hz: 0.2864788975654116, period_s: 3.490658503988659, ramp_periods: 3.0,
-        settle_periods: 1.0, fit_periods: 4.0, fit_start_periods: 4.0, dt: 0.005, role: sweep}
-    - name: inflexible_kG0.50
-      solid: {thickness_ratio: 0.03527991203135891, E: 200000000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
-        root_heave_frequency_hz: 0.477464829275686, root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 18.85, n_steps: 3770}
-      notes: {plate: inflexible, kG: 0.5, frequency_hz: 0.477464829275686, period_s: 2.0943951023931953, ramp_periods: 3.0,
-        settle_periods: 2.0, fit_periods: 4.0, fit_start_periods: 5.0, dt: 0.005, role: sweep}
-    - name: inflexible_kG0.70
-      solid: {thickness_ratio: 0.03527991203135891, E: 200000000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
-        root_heave_frequency_hz: 0.6684507609859605, root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 13.465, n_steps: 2693}
-      notes: {plate: inflexible, kG: 0.7, frequency_hz: 0.6684507609859605, period_s: 1.4959965017094252, ramp_periods: 3.0,
-        settle_periods: 2.0, fit_periods: 4.0, fit_start_periods: 5.0, dt: 0.005, role: sweep}
-    - name: inflexible_kG0.90
-      solid: {thickness_ratio: 0.03527991203135891, E: 200000000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
-        root_heave_frequency_hz: 0.8594366926962349, root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 11.64, n_steps: 2328}
-      notes: {plate: inflexible, kG: 0.9, frequency_hz: 0.8594366926962349, period_s: 1.1635528346628863, ramp_periods: 3.0,
-        settle_periods: 3.0, fit_periods: 4.0, fit_start_periods: 6.0, dt: 0.005, role: sweep}
-    - name: inflexible_kG1.10
-      solid: {thickness_ratio: 0.03527991203135891, E: 200000000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
-        root_heave_frequency_hz: 1.0504226244065094, root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 9.52, n_steps: 1904}
-      notes: {plate: inflexible, kG: 1.1, frequency_hz: 1.0504226244065094, period_s: 0.9519977738150888, ramp_periods: 3.0,
-        settle_periods: 3.0, fit_periods: 4.0, fit_start_periods: 6.0, dt: 0.005, role: sweep}
-    - name: inflexible_kG1.30
-      solid: {thickness_ratio: 0.03527991203135891, E: 200000000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
-        root_heave_frequency_hz: 1.2414085561167838, root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 8.865, n_steps: 1773}
-      notes: {plate: inflexible, kG: 1.3, frequency_hz: 1.2414085561167838, period_s: 0.8055365778435366, ramp_periods: 3.0,
-        settle_periods: 4.0, fit_periods: 4.0, fit_start_periods: 7.0, dt: 0.005, role: sweep}
-    - name: inflexible_kG1.50
-      solid: {thickness_ratio: 0.03527991203135891, E: 200000000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
-        root_heave_frequency_hz: 1.432394487827058, root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 7.68, n_steps: 1536}
-      notes: {plate: inflexible, kG: 1.5, frequency_hz: 1.432394487827058, period_s: 0.6981317007977318, ramp_periods: 3.0,
-        settle_periods: 4.0, fit_periods: 4.0, fit_start_periods: 7.0, dt: 0.005, role: sweep}
-    - name: inflexible_kG1.70
-      solid: {thickness_ratio: 0.03527991203135891, E: 200000000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
-        root_heave_frequency_hz: 1.6233804195373325, root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 7.395, n_steps: 1479}
-      notes: {plate: inflexible, kG: 1.7, frequency_hz: 1.6233804195373325, period_s: 0.6159985595274104, ramp_periods: 3.0,
-        settle_periods: 5.0, fit_periods: 4.0, fit_start_periods: 8.0, dt: 0.005, role: sweep}
-    - name: inflexible_kG1.82
-      solid: {thickness_ratio: 0.03527991203135891, E: 200000000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
-        root_heave_frequency_hz: 1.7379719785634973, root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 6.905, n_steps: 1381}
-      notes: {plate: inflexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 3.0,
-        settle_periods: 5.0, fit_periods: 4.0, fit_start_periods: 8.0, dt: 0.005, role: sweep}
-    - name: inflexible_kG1.90
-      solid: {thickness_ratio: 0.03527991203135891, E: 200000000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
-        root_heave_frequency_hz: 1.8143663512476067, root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 6.615, n_steps: 1323}
-      notes: {plate: inflexible, kG: 1.9, frequency_hz: 1.8143663512476067, period_s: 0.5511566058929462, ramp_periods: 3.0,
-        settle_periods: 5.0, fit_periods: 4.0, fit_start_periods: 8.0, dt: 0.005, role: sweep}
-  ramp:
-    description: 'ramp independence of the steady amplitude/phase: T_ramp = 1T, 3T, 5T at kG 1.82 (flexible)'
-    cases:
-    - name: flexible_kG1.82_ramp1T
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
         root_heave_ramp_periods: 1.0}
-      coupling: {total_time: 5.755, n_steps: 1151}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 5.0, fit_periods: 4.0, fit_start_periods: 6.0, dt: 0.005, role: ramp}
-    - name: flexible_kG1.82_ramp3T
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 6.905, n_steps: 1381}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 3.0,
-        settle_periods: 5.0, fit_periods: 4.0, fit_start_periods: 8.0, dt: 0.005, role: ramp}
-    - name: flexible_kG1.82_ramp5T
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 5.0}
-      coupling: {total_time: 8.06, n_steps: 1612}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 5.0,
-        settle_periods: 5.0, fit_periods: 4.0, fit_start_periods: 10.0, dt: 0.005, role: ramp}
+      coupling: {total_time: 3.86, n_steps: 772}
+      notes: {plate: flexible, kG: 1.9, frequency_hz: 1.8143663512476067, period_s: 0.5511566058929462, ramp_periods: 1.0,
+        settle_periods: 5.0, fit_periods: 1.0, fit_start_periods: 6.0, dt: 0.005, role: sweep}
+    - name: inflexible_kG0.30
+      solid: {thickness_ratio: 0.03527991203135891, E: 18500000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
+        root_heave_frequency_hz: 0.2864788975654116, root_heave_ramp_periods: 1.0}
+      coupling: {total_time: 10.475, n_steps: 2095}
+      notes: {plate: inflexible, kG: 0.3, frequency_hz: 0.2864788975654116, period_s: 3.490658503988659, ramp_periods: 1.0,
+        settle_periods: 1.0, fit_periods: 1.0, fit_start_periods: 2.0, dt: 0.005, role: sweep}
+    - name: inflexible_kG0.50
+      solid: {thickness_ratio: 0.03527991203135891, E: 18500000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
+        root_heave_frequency_hz: 0.477464829275686, root_heave_ramp_periods: 1.0}
+      coupling: {total_time: 8.38, n_steps: 1676}
+      notes: {plate: inflexible, kG: 0.5, frequency_hz: 0.477464829275686, period_s: 2.0943951023931953, ramp_periods: 1.0,
+        settle_periods: 2.0, fit_periods: 1.0, fit_start_periods: 3.0, dt: 0.005, role: sweep}
+    - name: inflexible_kG0.70
+      solid: {thickness_ratio: 0.03527991203135891, E: 18500000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
+        root_heave_frequency_hz: 0.6684507609859605, root_heave_ramp_periods: 1.0}
+      coupling: {total_time: 5.985, n_steps: 1197}
+      notes: {plate: inflexible, kG: 0.7, frequency_hz: 0.6684507609859605, period_s: 1.4959965017094252, ramp_periods: 1.0,
+        settle_periods: 2.0, fit_periods: 1.0, fit_start_periods: 3.0, dt: 0.005, role: sweep}
+    - name: inflexible_kG0.90
+      solid: {thickness_ratio: 0.03527991203135891, E: 18500000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
+        root_heave_frequency_hz: 0.8594366926962349, root_heave_ramp_periods: 1.0}
+      coupling: {total_time: 5.82, n_steps: 1164}
+      notes: {plate: inflexible, kG: 0.9, frequency_hz: 0.8594366926962349, period_s: 1.1635528346628863, ramp_periods: 1.0,
+        settle_periods: 3.0, fit_periods: 1.0, fit_start_periods: 4.0, dt: 0.005, role: sweep}
+    - name: inflexible_kG1.10
+      solid: {thickness_ratio: 0.03527991203135891, E: 18500000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
+        root_heave_frequency_hz: 1.0504226244065094, root_heave_ramp_periods: 1.0}
+      coupling: {total_time: 4.76, n_steps: 952}
+      notes: {plate: inflexible, kG: 1.1, frequency_hz: 1.0504226244065094, period_s: 0.9519977738150888, ramp_periods: 1.0,
+        settle_periods: 3.0, fit_periods: 1.0, fit_start_periods: 4.0, dt: 0.005, role: sweep}
+    - name: inflexible_kG1.30
+      solid: {thickness_ratio: 0.03527991203135891, E: 18500000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
+        root_heave_frequency_hz: 1.2414085561167838, root_heave_ramp_periods: 1.0}
+      coupling: {total_time: 4.835, n_steps: 967}
+      notes: {plate: inflexible, kG: 1.3, frequency_hz: 1.2414085561167838, period_s: 0.8055365778435366, ramp_periods: 1.0,
+        settle_periods: 4.0, fit_periods: 1.0, fit_start_periods: 5.0, dt: 0.005, role: sweep}
+    - name: inflexible_kG1.50
+      solid: {thickness_ratio: 0.03527991203135891, E: 18500000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
+        root_heave_frequency_hz: 1.432394487827058, root_heave_ramp_periods: 1.0}
+      coupling: {total_time: 4.19, n_steps: 838}
+      notes: {plate: inflexible, kG: 1.5, frequency_hz: 1.432394487827058, period_s: 0.6981317007977318, ramp_periods: 1.0,
+        settle_periods: 4.0, fit_periods: 1.0, fit_start_periods: 5.0, dt: 0.005, role: sweep}
+    - name: inflexible_kG1.70
+      solid: {thickness_ratio: 0.03527991203135891, E: 18500000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
+        root_heave_frequency_hz: 1.6233804195373325, root_heave_ramp_periods: 1.0}
+      coupling: {total_time: 4.315, n_steps: 863}
+      notes: {plate: inflexible, kG: 1.7, frequency_hz: 1.6233804195373325, period_s: 0.6159985595274104, ramp_periods: 1.0,
+        settle_periods: 5.0, fit_periods: 1.0, fit_start_periods: 6.0, dt: 0.005, role: sweep}
+    - name: inflexible_kG1.90
+      solid: {thickness_ratio: 0.03527991203135891, E: 18500000000.0, nu: 0.3, rho_s: 4535.158700446371, root_heave_amplitude: 0.0175,
+        root_heave_frequency_hz: 1.8143663512476067, root_heave_ramp_periods: 1.0}
+      coupling: {total_time: 3.86, n_steps: 772}
+      notes: {plate: inflexible, kG: 1.9, frequency_hz: 1.8143663512476067, period_s: 0.5511566058929462, ramp_periods: 1.0,
+        settle_periods: 5.0, fit_periods: 1.0, fit_start_periods: 6.0, dt: 0.005, role: sweep}
   resolution:
-    description: 'numerical uncertainty at kG 1.82 (flexible): n_span, plate mesh and dt refined together, r = 2'
+    description: 'numerical uncertainty at kG 1.82 (flexible): n_span and plate mesh refined together, r = 2; baseline level
+      = fig3_kg182/flexible_kG1.82'
     cases:
     - name: flexible_kG1.82_coarse
       fluid: {n_span: 20}
       solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 3.0, nx: 5, ny: 60}
-      coupling: {total_time: 6.91, n_steps: 691, comm_nspan: 20}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 3.0,
-        settle_periods: 5.0, fit_periods: 4.0, fit_start_periods: 8.0, dt: 0.01, role: resolution_coarse}
-    - name: flexible_kG1.82_baseline
-      fluid: {n_span: 40}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 3.0, nx: 10, ny: 120}
-      coupling: {total_time: 6.905, n_steps: 1381, comm_nspan: 40}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 3.0,
-        settle_periods: 5.0, fit_periods: 4.0, fit_start_periods: 8.0, dt: 0.005, role: resolution_baseline}
+        root_heave_ramp_periods: 1.0, nx: 5, ny: 60}
+      coupling: {total_time: 4.605, n_steps: 921, comm_nspan: 20}
+      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
+        settle_periods: 5.0, fit_periods: 2.0, fit_start_periods: 6.0, dt: 0.005, role: resolution_coarse}
     - name: flexible_kG1.82_fine
       fluid: {n_span: 80}
       solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 3.0, nx: 20, ny: 240}
-      coupling: {total_time: 6.905, n_steps: 2762, comm_nspan: 80}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 3.0,
-        settle_periods: 5.0, fit_periods: 4.0, fit_start_periods: 8.0, dt: 0.0025, role: resolution_fine}
-  legacy_properties:
-    description: paper Table 5 plates (E 2.6e10 / 3.4e9, h 1 mm, rho 1100) with the corrected physics
-    cases:
-    - name: legacy_E2.6e10_kG1.82
-      solid: {thickness_ratio: 0.01, E: 26000000000.0, nu: 0.35, rho_s: 1100.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 6.905, n_steps: 1381}
-      notes: {plate: legacy_E2.6e10, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 3.0,
-        settle_periods: 5.0, fit_periods: 4.0, fit_start_periods: 8.0, dt: 0.005, role: legacy}
-    - name: legacy_E3.4e9_kG1.82
-      solid: {thickness_ratio: 0.01, E: 3400000000.0, nu: 0.35, rho_s: 1100.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 6.905, n_steps: 1381}
-      notes: {plate: legacy_E3.4e9, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 3.0,
-        settle_periods: 5.0, fit_periods: 4.0, fit_start_periods: 8.0, dt: 0.005, role: legacy}
-  stability:
-    description: fluid-stability candidates (1T-ramp reproducer, kG 1.82 flexible, 4T, 2 repeats); see README
-    cases:
-    - name: stab_control_r0.7_rep1
-      fluid: {n_span: 24}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.305, n_steps: 461, comm_nspan: 24}
+        root_heave_ramp_periods: 1.0, nx: 20, ny: 240}
+      coupling: {total_time: 4.605, n_steps: 921, comm_nspan: 80}
       notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.005, role: stability_control_r0.7}
-    - name: stab_control_r0.7_rep2
-      fluid: {n_span: 24}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.305, n_steps: 461, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.005, role: stability_control_r0.7}
-    - name: stab_sigma_surface_0.05_rep1
-      fluid: {n_span: 24, sigma_surface: 0.05}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.305, n_steps: 461, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.005, role: stability_sigma_surface_0.05}
-    - name: stab_sigma_surface_0.05_rep2
-      fluid: {n_span: 24, sigma_surface: 0.05}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.305, n_steps: 461, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.005, role: stability_sigma_surface_0.05}
-    - name: stab_sigma_max2_every1_rep1
-      fluid: {n_span: 24, sigma_max_factor: 2.0, remove_every: 1}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.305, n_steps: 461, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.005, role: stability_sigma_max2_every1}
-    - name: stab_sigma_max2_every1_rep2
-      fluid: {n_span: 24, sigma_max_factor: 2.0, remove_every: 1}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.305, n_steps: 461, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.005, role: stability_sigma_max2_every1}
-    - name: stab_r0.5_sigma_max5_every1_rep1
-      fluid: {n_span: 24, relaxation: 0.5, sigma_max_factor: 5.0, remove_every: 1}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.305, n_steps: 461, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.005, role: stability_r0.5_sigma_max5_every1}
-    - name: stab_r0.5_sigma_max5_every1_rep2
-      fluid: {n_span: 24, relaxation: 0.5, sigma_max_factor: 5.0, remove_every: 1}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.305, n_steps: 461, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.005, role: stability_r0.5_sigma_max5_every1}
-    - name: stab_r0.5_sigma_max2_every1_rep1
-      fluid: {n_span: 24, relaxation: 0.5, sigma_max_factor: 2.0, remove_every: 1}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.305, n_steps: 461, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.005, role: stability_r0.5_sigma_max2_every1}
-    - name: stab_r0.5_sigma_max2_every1_rep2
-      fluid: {n_span: 24, relaxation: 0.5, sigma_max_factor: 2.0, remove_every: 1}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.305, n_steps: 461, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.005, role: stability_r0.5_sigma_max2_every1}
-    - name: stab_r0.3_rep1
-      fluid: {n_span: 24, relaxation: 0.3}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.305, n_steps: 461, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.005, role: stability_r0.3}
-    - name: stab_r0.3_rep2
-      fluid: {n_span: 24, relaxation: 0.3}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.305, n_steps: 461, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.005, role: stability_r0.3}
-    - name: stab_dt0.0025_rep1
-      fluid: {n_span: 24}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.3025, n_steps: 921, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.0025, role: stability_dt0.0025}
-    - name: stab_dt0.0025_rep2
-      fluid: {n_span: 24}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.3025, n_steps: 921, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.0025, role: stability_dt0.0025}
-    - name: stab_dt0.01_rep1
-      fluid: {n_span: 24}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.31, n_steps: 231, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.01, role: stability_dt0.01}
-    - name: stab_dt0.01_rep2
-      fluid: {n_span: 24}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.31, n_steps: 231, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.01, role: stability_dt0.01}
-    - name: stab_inner5_r1.0_rep1
-      fluid: {n_span: 24, relaxation: 1.0, inner_gamma_iterations: 5}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.305, n_steps: 461, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.005, role: stability_inner5_r1.0}
-    - name: stab_inner5_r1.0_rep2
-      fluid: {n_span: 24, relaxation: 1.0, inner_gamma_iterations: 5}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.305, n_steps: 461, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.005, role: stability_inner5_r1.0}
-    - name: stab_inner5_r1.0_dt0.0025_rep1
-      fluid: {n_span: 24, relaxation: 1.0, inner_gamma_iterations: 5}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.3025, n_steps: 921, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.0025, role: stability_inner5_r1.0_dt0.0025}
-    - name: stab_inner5_r1.0_dt0.0025_rep2
-      fluid: {n_span: 24, relaxation: 1.0, inner_gamma_iterations: 5}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 1.0, nx: 8, ny: 48}
-      coupling: {total_time: 2.3025, n_steps: 921, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 1.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 2.0, dt: 0.0025, role: stability_inner5_r1.0_dt0.0025}
-  stability_confirm:
-    description: 'P0 confirmation: inner Gamma iteration (5 sweeps, Aitken, relaxation 1) with the 3T ramp, 6T, 2 repeats'
-    cases:
-    - name: confirm_inner5_r1.0_rep1
-      fluid: {n_span: 24, relaxation: 1.0, inner_gamma_iterations: 5}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 3.0, nx: 8, ny: 48}
-      coupling: {total_time: 3.455, n_steps: 691, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 3.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 4.0, dt: 0.005, role: stability_confirm_inner5_r1.0}
-    - name: confirm_inner5_r1.0_rep2
-      fluid: {n_span: 24, relaxation: 1.0, inner_gamma_iterations: 5}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 3.0, nx: 8, ny: 48}
-      coupling: {total_time: 3.455, n_steps: 691, comm_nspan: 24}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 3.0,
-        settle_periods: 1.0, fit_periods: 2.0, fit_start_periods: 4.0, dt: 0.005, role: stability_confirm_inner5_r1.0}
-  sphere_sensitivity:
-    description: 'removal-sphere sensitivity: flexible kG 1.82 with sphere_factor 3.33 (1.0 m); compare with fig4_kg_sweep/flexible_kG1.82'
-    cases:
-    - name: flexible_kG1.82_sphere3.33
-      fluid: {sphere_factor: 3.333333333333333}
-      solid: {thickness_ratio: 0.01, E: 200000000000.0, nu: 0.3, rho_s: 10900.0, root_heave_amplitude: 0.0175, root_heave_frequency_hz: 1.7379719785634973,
-        root_heave_ramp_periods: 3.0}
-      coupling: {total_time: 6.905, n_steps: 1381}
-      notes: {plate: flexible, kG: 1.82, frequency_hz: 1.7379719785634973, period_s: 0.5753832698882404, ramp_periods: 3.0,
-        settle_periods: 5.0, fit_periods: 4.0, fit_start_periods: 8.0, dt: 0.005, role: sphere_sensitivity}
+        settle_periods: 5.0, fit_periods: 2.0, fit_start_periods: 6.0, dt: 0.005, role: resolution_fine}

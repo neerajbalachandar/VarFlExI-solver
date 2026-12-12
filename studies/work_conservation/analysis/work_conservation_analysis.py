@@ -286,9 +286,13 @@ def table2_refinement(orders, stencils):
                 o = o.iloc[0]
                 rec[f"{mode}_e160"] = float(o.get("e_W_n160", np.nan))
                 rec[f"{mode}_order"] = float(o.order_finest)
+                # finest level actually computed (operator_verification skips rbf_p2 where it does not fit)
+                rec["finest"] = max(int(k[len("e_W_n"):]) for k in o.index
+                                    if k.startswith("e_W_n") and np.isfinite(o[k]))
             st = stencils[(stencils.family == fam) & (stencils.force_op == f)] if stencils is not None else pd.DataFrame()
             if not st.empty:
                 last = st[st.n_span == st.n_span.max()].iloc[0]
+                rec["finest"] = min(rec.get("finest", 10 ** 9), int(last.n_span))
                 rec["mixed_moment_over_ch"] = float(last.max_mixed_moment_over_ch)
                 rec["second_moment_x_over_c2"] = float(last.max_second_moment_x_over_c2)
             if len(rec) > 3:          # skip pairs without results (e.g. operator study not rerun)
@@ -296,8 +300,14 @@ def table2_refinement(orders, stencils):
     t = pd.DataFrame(rows)
     t.to_csv(TAB / "wc_table2_refinement.csv", index=False)
     body = []
+    partial = []
     for r in t.itertuples():
-        body.append(" & ".join([r.family.replace("nonmatching", "non-matching"), FORCE_LABEL[r.force_op], GEOM_LABEL[r.geom_op],
+        fin = getattr(r, "finest", 160)
+        dag = ""
+        if np.isfinite(fin) and int(fin) < 160:
+            dag = r"$^\dagger$"
+            partial.append(int(fin))
+        body.append(" & ".join([r.family.replace("nonmatching", "non-matching"), FORCE_LABEL[r.force_op] + dag, GEOM_LABEL[r.geom_op],
                                 fmt(getattr(r, "bending_e160", np.nan)), f"{getattr(r, 'bending_order', np.nan):.2f}",
                                 fmt(getattr(r, "twist_mid_e160", np.nan)), f"{getattr(r, 'twist_mid_order', np.nan):.2f}",
                                 fmt(getattr(r, "mixed_moment_over_ch", np.nan)),
@@ -307,7 +317,12 @@ def table2_refinement(orders, stencils):
         r"Refinement evidence for the work defect $e_W$ (elliptic load) at $n_\mathrm{span}=160$ and observed order between "
         r"$n_\mathrm{span}=80$ and $160$. Matched: $n_y=2n_\mathrm{span}$, $n_x=n_\mathrm{span}/4$; non-matching: "
         r"$n_y=\mathrm{round}(2.37\,n_\mathrm{span})$, $n_x=n_\mathrm{span}/4+1$. $\mu/(ch)=\max_a|\sum_i w_{ia}(x_i-x_a)(y_i-y_a)|/(c\,h)$ "
-        r"(Proposition~2, hypothesis H4); $\sigma_x^2/c^2=\max_a\sum_i|w_{ia}|(x_i-x_a)^2/c^2$, the chordwise spread of the load stencil. " + provenance() + ".",
+        r"(Proposition~2, hypothesis H4); $\sigma_x^2/c^2=\max_a\sum_i|w_{ia}|(x_i-x_a)^2/c^2$, the chordwise spread of the load stencil. "
+        + (rf"$^\dagger$Not computed at $n_\mathrm{{span}}=160$ (the RBF on the P2 trace of that mesh, "
+           rf"$\approx 6.3\times10^{{4}}$ source nodes, exceeds the memory of the verification machine); order between "
+           rf"$n_\mathrm{{span}}={max(partial) // 2}$ and ${max(partial)}$, stencil moments at $n_\mathrm{{span}}={max(partial)}$. "
+           if partial else "")
+        + provenance() + ".",
         "tab:wc_refinement", "lllcccccc",
         r"Mesh & Loads & Geometry & $e_W^{\mathrm{bend}}$ & order & $e_W^{\mathrm{twist}}$ & order & $\mu/(ch)$ & $\sigma_x^2/c^2$",
         body)
@@ -402,6 +417,12 @@ def fig_consistency():
 
 
 # --------------------------------------------------------------------------- (d) coupled
+# Evaluation window of the coupled `operators` set [s] (cases.yaml: 0.5 s). Runs made with a
+# longer total_time (the first two pairs ran 1.5 s) are cut to the same window so all pairs are
+# compared over identical intervals.
+COUPLED_WINDOW_S = {"operators": 0.5}
+
+
 def coupled(sets):
     out = {}
     cases_all = []
@@ -421,8 +442,14 @@ def coupled(sets):
                              squeeze=False)
     for row, (set_name, cases) in enumerate(cases_all):
         rows = []
+        win = COUPLED_WINDOW_S.get(set_name)
         for k, c in enumerate(cases):
             e = c.energy
+            ch = c.coupling
+            if win is not None:
+                e = e[e.t_end_s <= win + 1e-9]
+                if ch is not None and "fluid_time_s" in ch:
+                    ch = ch[ch.fluid_time_s <= win + 1e-9]
             lab = c.manifest.get("notes", {}).get("label", c.name)
             t = e.t_end_s.values
             col, mk = vp.PALETTE[k % len(vp.PALETTE)], vp.MARKERS[k % len(vp.MARKERS)]
@@ -431,7 +458,6 @@ def coupled(sets):
             axes[row, 0].semilogy(t, np.maximum(rel, FLOOR), color=col, marker=mk, ms=2, lw=0.7, markevery=max(1, len(t) // 15), label=lab)
             axes[row, 1].plot(t, e.cum_defect_J * 1e6, color=col, lw=0.9, label=lab)
             axes[row, 2].semilogy(t, np.maximum(e.cum_relative_defect.abs(), FLOOR), color=col, lw=0.9, label=lab)
-            ch = c.coupling
             rows.append({
                 "set": set_name, "case": c.name, "label": lab, "status": c.status, "intervals": len(e),
                 "t_end_s": float(t[-1]) if len(t) else np.nan,
@@ -473,7 +499,8 @@ def coupled(sets):
                             fmt(r.median_interval_rel_defect), fmt(r.max_interval_rel_defect),
                             fmt(r.final_cum_relative_defect), fmt(r.mean_e_F), fmt(r.mean_e_M),
                             fmt(r.mean_cp_geometry_rel_rms)]) + r" \\" for r in tab.itertuples()]
-        what = (r"Table~3 discretisation, 1500 intervals of $10^{-3}$\,s" if chosen == "operators" else
+        n_int = int(tab.intervals.min()) if len(tab) else 0
+        what = (rf"Table~3 discretisation, {n_int} intervals of $10^{{-3}}$\,s" if chosen == "operators" else
                 r"SMOKE SET ONLY ($n_\mathrm{span}=16$, $8\times32$ plate, 40 intervals): replace by the \texttt{operators} set before publication")
         _tex_table(
             TAB / "wc_table3_coupled.tex",

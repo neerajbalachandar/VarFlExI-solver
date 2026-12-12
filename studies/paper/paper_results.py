@@ -5,6 +5,8 @@
 #     text_representation:
 #       extension: .py
 #       format_name: percent
+#       format_version: '1.3'
+#       jupytext_version: 1.18.1
 #   kernelspec:
 #     display_name: Python 3
 #     language: python
@@ -18,7 +20,7 @@
 # figures and tables. It reads the results of the study folders and writes
 #
 # * `studies/paper/figures/` : `fig3_heathcote_tip_history`, `fig4_heathcote_amplitude_ratio`,
-#   `fig4b_heathcote_phase_lag`, `fig_heathcote_ramp`, `fig5_mms`, `fig_time_complexity`,
+#   `fig4b_heathcote_phase_lag`, `fig5_mms`, `fig_time_complexity`,
 #   `figA1_convergence` (Appendix A, conv_* sets), `fig_flutter` (U-sweep, revision plan P1); the legacy
 #   `fig6_dt_tip_displacement`, `fig7_dt_lift`, `fig8_nspan_lift`, `fig9_pps_lift_drag` only if the old
 #   paper_* sweeps were run (PDF for the manuscript + PNG preview);
@@ -273,8 +275,7 @@ copy_table("Table 4d (coupled interface energy balance)", WCT / "wc_table3_coupl
 import heathcote_analysis as ha  # noqa: E402
 
 HC = STUDIES / "heathcote_validation"
-HC_SETS = ["smoke"] if SMOKE else ["fig3_kg182", "fig4_kg_sweep", "resolution", "ramp", "sphere_sensitivity",
-                                     "stability_confirm"]
+HC_SETS = ["smoke"] if SMOKE else ["fig3_kg182", "fig4_kg_sweep", "resolution"]
 # the study analysis writes its own tables; keep them out of the study folder when called from here
 ha.TAB = Path(tempfile.mkdtemp(prefix="paper_hc_"))
 
@@ -295,7 +296,8 @@ def table5_heathcote() -> Path | None:
     hi = float(ix["solid"]["thickness_ratio"]) * chord * 1e3
     rows = [
         ["$Re$", f"{U * chord / nu_f:,.0f}".replace(",", r"\,"), r"$\nu_s$", f"{fx['solid']['nu']:g}"],
-        ["$E$", sci(float(fx["solid"]["E"])) + " Pa (both)", "span", f"{span:.2f} m"],
+        [r"$E$ (flexible / inflexible)", sci(float(fx["solid"]["E"]), 2) + " / " + sci(float(ix["solid"]["E"]), 2) + " Pa",
+         "span", f"{span:.2f} m"],
         [r"$h$ (flexible / inflexible)", f"{hx:.2f} / {hi:.2f} mm", "chord", f"{chord:.2f} m"],
         [r"$\rho_s$ (flexible / inflexible)", f"{fx['solid']['rho_s']:.0f} / {ix['solid']['rho_s']:.0f} kg/m$^3$",
          r"$\rho_f$", f"{rho:g} kg/m$^3$"],
@@ -303,6 +305,7 @@ def table5_heathcote() -> Path | None:
         ["$k_G$", f"{n['kG']:g} (sweep {min(ks):g}--{max(ks):g})" if ks else f"{n['kG']:g}", r"$\Delta t$",
          f"{n['dt']:g} s"],
         [r"$T_\mathrm{ramp}$", f"{n['ramp_periods']:g}$T$", "cycles simulated", f"{cyc:.0f} (fit over {n['fit_periods']:g})"],
+        ["rVPM relaxation", str(b["fluid"].get("vpm_relaxation", "")), "", ""],
     ]
     return write_tex("table5_heathcote", "llll", ["Symbol", "Value", "Symbol", "Value"], rows,
                      r"Parameters for the validation against Heathcote et al. (2008).", "tab:val_table")
@@ -332,11 +335,8 @@ if sum(1 for r in hc_results if "R" in r.info) >= 3:
 else:
     skip("Fig. 4b (Heathcote phase lag vs kG, cf. Heathcote Fig. 5b)", "fig4b_heathcote_phase_lag", FIG,
          "fewer than 3 fitted cases (run fig4_kg_sweep)")
-p = ha.fig_ramp(hc_results, outdir=FIG, fname="fig_heathcote_ramp") if ha.ramp_groups(hc_results) else None
-if p:
-    done("Fig. Heathcote ramp independence", p)
-else:
-    skip("Fig. Heathcote ramp independence", "fig_heathcote_ramp", FIG, "no cases differing only in T_ramp (set ramp)")
+# The ramp-independence, wake-sphere and stability sets were dropped from the validation (only the
+# resolution check is kept, heathcote_validation/README.md).
 
 
 def table5b_heathcote_results() -> Path | None:
@@ -364,7 +364,7 @@ def table5b_heathcote_results() -> Path | None:
     cap = (r"Tip/root amplitude ratio $R=a_\mathrm{tip}/a_\mathrm{root}$ and tip phase lag $\phi$ (tip after root), "
            r"VarFlExI vs Heathcote et al. (2008). Experiment at $k_G=1.82$: harmonic fit of their Fig.~4 (root "
            r"top-dead-centre at $t/T=0$); elsewhere linear interpolation of their Fig.~5(a,b). $\pm$: GCI$_\mathrm{fine}$ "
-           r"uncertainty of the resolution study ($N_\mathrm{span}$, plate mesh and $\Delta t$ refined together, $r=2$).")
+           r"uncertainty of the resolution study ($N_\mathrm{span}$ and plate mesh refined together at fixed $\Delta t$, $r=2$).")
     if (df["set"] == "smoke").any():
         cap = "SMOKE TEST, NOT A RESULT. " + cap
     return write_tex("table5b_heathcote_results", "lcccccc",
@@ -826,11 +826,11 @@ done("Table 11 (MMS parameters)", p, "" if p else "mms_config.yaml has no target
 # ## Appendix A: convergence with observed order and GCI (`studies/parameter_sweeps`, conv_* sets)
 #
 # Revision plan P5 / item 23: the former sweeps (paper_dt with the unresolved dt = 0.05 s, U dt/c = 3.3;
-# paper_nspan; paper_pps) are replaced by the refinement sets conv_dt (dt, fixed lambda), conv_dt_fixed_sigma
-# (dt at fixed release spacing and core), conv_nspan, conv_pps and conv_solid_mesh (r = 2), each with
-# observed order, Richardson extrapolate and GCI_fine (F_s = 1.25), plus the physical_stiffness parameter
-# study (E = 1e9 ... 3e10 Pa). Table 8 lists the levels, Table A1 the GCI, Fig. A1 the error vs h,
-# Table A2 the E study. The legacy Figs. 6-9 and Table 8b are drawn only if the paper_* sets exist.
+# paper_nspan; paper_pps) are replaced by the refinement sets conv_dt (dt, fixed lambda), conv_nspan,
+# conv_pps and conv_solid_mesh (r = 2; one quantity refined per set, the others at Table 3), each with
+# observed order, Richardson extrapolate and GCI_fine (F_s = 1.25). Table 8 lists the levels, Table A1 the
+# GCI, Fig. A1 the error vs h. Table A2 (E study) is skipped unless a physical_stiffness set exists.
+# The legacy Figs. 6-9 and Table 8b are drawn only if the paper_* sets exist.
 #
 # Time and deflection in convective units, t* = t U/c_ref and s* = s_tip/c_ref.
 
@@ -842,9 +842,8 @@ SPEC = sa.load_spec(PS / "cases.yaml")
 SW = {"dt": "paper_dt", "nspan": "paper_nspan", "pps": "paper_pps"}
 if SMOKE:
     SW = {k: "smoke" for k in SW}
-CONV = ["smoke"] if SMOKE else ["conv_dt", "conv_dt_fixed_sigma", "conv_nspan", "conv_pps", "conv_solid_mesh"]
+CONV = ["smoke"] if SMOKE else ["conv_dt", "conv_nspan", "conv_pps", "conv_solid_mesh"]
 CONV_TITLE = {"conv_dt": r"$\Delta t$, fixed $\lambda$ ($\sigma\propto\Delta t$)",
-              "conv_dt_fixed_sigma": r"$\Delta t$, fixed release spacing and $\sigma$",
               "conv_nspan": r"$N_\mathrm{span}$", "conv_pps": r"particles per step $p$",
               "conv_solid_mesh": "plate mesh", "smoke": "smoke (pipeline test)"}
 A_QOIS = ["CL_mean", "CD_mean", "s_mean", "f1_Hz"]

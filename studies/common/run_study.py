@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -68,6 +69,21 @@ def case_status(run_dir: Path) -> str | None:
         return (yaml.safe_load(manifest.read_text()) or {}).get("status")
     except yaml.YAMLError:
         return None
+
+
+def case_in_progress(run_dir: Path) -> bool:
+    """True when a live solver process uses this case's config directory, i.e. another run_study
+    (e.g. a duplicate shard) is running the case right now: overwriting it would delete that run's
+    output mid-flight and, sharing the port, kill it."""
+    # Match only the coupler/plate solver command lines ("<script>.py --config_path <run_dir>/config"),
+    # not any shell or editor whose command line merely mentions the path.
+    path_re = str(run_dir).replace(".", "[.]").replace("+", "[+]")
+    pattern = f"(varflexi|structural_solver)[.]py --config_path {path_re}/config( |$)"
+    try:
+        out = subprocess.run(["pgrep", "-f", pattern], capture_output=True, text=True)
+    except OSError:
+        return False
+    return out.returncode == 0 and bool(out.stdout.strip())
 
 
 def estimated_cost_s(configs: dict[str, dict[str, Any]]) -> float:
@@ -205,6 +221,12 @@ def main(argv: list[str] | None = None) -> int:
             continue
         if args.resume and args.skip_failed and case_status(run_dir) == "failed":
             print(f"[{set_name}] {name}: failed before, skipped (--skip-failed)")
+            continue
+        if case_in_progress(run_dir):
+            msg = (f"{set_name}/{name}: a solver process of another run_study is still using {run_dir}; "
+                   "skipped (not overwritten)")
+            print(f"[{set_name}] {name}: in progress elsewhere, skipped", file=sys.stderr)
+            failures.append(msg)
             continue
         overwrite = args.overwrite or (args.resume and run_dir.exists())
         notes = {"set_description": body.get("description", ""), **(case.get("notes") or {})}

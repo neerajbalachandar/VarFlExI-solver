@@ -42,9 +42,16 @@ case "$cmd" in
       case "$a" in --shard=0/*) ;; --shard=*) shard0=0 ;; esac
       prev="$a"
     done
-    if [ "$shard0" -eq 1 ]; then python operator_verification.py; fi
+    # The offline verification takes ~15 min and ~9 GB (n_span = 160 levels; rbf_p2 is skipped where
+    # its P2 trace is too large, see RBF_P2_MAX_NODES). SKIP_OPV=1 skips it when results/operator/
+    # is already complete.
+    if [ "$shard0" -eq 1 ] && [ -z "${SKIP_OPV:-}" ]; then python operator_verification.py; fi
+    # Wake particles farther than SPHERE_FACTOR x span (default 2.5 x 0.8 m = 2.0 m) from x = 0.5 b are
+    # removed every step (FLOWUnsteady remove_particles_sphere): the wake is cut ~3 spans (20 chords)
+    # behind the wing instead of never (baseline 50 spans). Checked against the uncut 1.5-s Table 3 run
+    # (mean CL, CD, tip deflection, frequency over t* 40-66.7); SPHERE_FACTOR=50 restores the old setting.
     python ../common/run_study.py --set operators --resume --keep-going \
-      --override fluid.nsteps_save="${NSTEPS_SAVE:-500}" "$@" \
+      --override fluid.nsteps_save="${NSTEPS_SAVE:-500}" --override fluid.sphere_factor="${SPHERE_FACTOR:-2.5}" "$@" \
       || echo "[work_conservation] some operator pairs failed; see results/operators/<pair>/run.log" >&2
     python analysis/work_conservation_analysis.py
     ;;

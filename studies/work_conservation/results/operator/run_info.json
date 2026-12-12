@@ -63,12 +63,14 @@
     "mc_crm",
     "mc_crm_mixed",
     "rbf",
+    "rbf_p2",
     "line_mccrm",
     "line_mccrm_p1"
   ],
   "geom_ops": [
     "crm",
     "rbf",
+    "rbf_p2",
     "trace",
     "transpose"
   ],
@@ -98,5 +100,5 @@
   "translation_m": 0.01,
   "rotation_rad": 0.01,
   "baseline": "/home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/common/baseline",
-  "wall_s": 286.6748443079996
+  "wall_s": 873.3643320729898
 }

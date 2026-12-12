@@ -25,7 +25,7 @@
 #                      reused here with this set's h / x and label; run that set first)
 study: parameter_sweeps
 baseline: ../common/baseline
-default_sets: [conv_dt, conv_dt_fixed_sigma, conv_nspan, conv_pps, conv_solid_mesh]
+default_sets: [conv_dt, conv_nspan, conv_pps, conv_solid_mesh]
 
 sets:
   # ------------------------------------------------------------------ smoke
@@ -56,21 +56,6 @@ sets:
         notes: {label: "Table 3, 50 steps (timing only)"}
 
   # ------------------------------------------------- convergence (default)
-  conv_dt_fixed_sigma:
-    description: "pure temporal refinement dt = 0.004/0.002/0.001 s (r = 2) with particles_per_step = 4/2/1, so the release spacing U dt/p = 0.008 m and sigma = 0.017 m are fixed; T = 1 s (t* = 66.7)"
-    analysis: {kind: convergence, parameter: dt, h_label: "$\\Delta t$ [s]", formal_order: 2,
-               mean_window_tstar: [40.0, 66.67], fit_start_tstar: 20.0,
-               reuse: [{case: conv_dt/dt_0.001, h: 0.001, label: "$\\Delta t=0.001$ s, $p=1$"}]}
-    cases:
-      - name: dt_0.004_p4
-        fluid: {particles_per_step: 4, nsteps_save: 10}
-        coupling: {total_time: 1.0, n_steps: 250, port: 9310}
-        notes: {h: 0.004, label: "$\\Delta t=0.004$ s, $p=4$"}
-      - name: dt_0.002_p2
-        fluid: {particles_per_step: 2, nsteps_save: 20}
-        coupling: {total_time: 1.0, n_steps: 500, port: 9310}
-        notes: {h: 0.002, label: "$\\Delta t=0.002$ s, $p=2$"}
-
   conv_dt:
     description: "combined space-time refinement at fixed lambda_vpm and p = 1: dt = 0.004/0.002/0.001/0.0005 s (r = 2), sigma = lambda U dt shrinks with dt; T = 1 s (t* = 66.7)"
     analysis: {kind: convergence, parameter: dt, h_label: "$\\Delta t$ [s] (fixed $\\lambda$, $\\sigma\\propto\\Delta t$)", formal_order: 2,
@@ -207,35 +192,6 @@ sets:
         notes: {h: 0.0222222, label: "$p=3$"}
 
   # --------------------------------------------- optional physical parameter sets
-  physical_stiffness:
-    description: "Young's modulus E = 1e9/3e9/1e10/3e10 Pa (first bending frequency ~ sqrt(E)) at the Table 3 discretisation (dt 0.001 s, N_span 80, p 1, 50x150); T = 1.5 s (t* = 100)"
-    analysis: {kind: sweep, parameter: E, h_label: "$E$ [Pa]",
-               mean_window_tstar: [50.0, 100.0], fit_start_tstar: 20.0,
-               # E = 30 GPa (Table 3) is its own case: the former reuse of paper_dt/dt_0.001 needed the
-               # legacy paper_dt set, which the paper target no longer runs (revision plan P5).
-               }
-    cases:
-      - name: E_1e9
-        fluid: {nsteps_save: 40}
-        solid: {E: 1.0e+9}
-        coupling: {total_time: 1.5, n_steps: 1500, port: 9310}
-        notes: {x: 1.0e+9, label: "$E=1$ GPa"}
-      - name: E_3e9
-        fluid: {nsteps_save: 40}
-        solid: {E: 3.0e+9}
-        coupling: {total_time: 1.5, n_steps: 1500, port: 9310}
-        notes: {x: 3.0e+9, label: "$E=3$ GPa"}
-      - name: E_1e10
-        fluid: {nsteps_save: 40}
-        solid: {E: 1.0e+10}
-        coupling: {total_time: 1.5, n_steps: 1500, port: 9310}
-        notes: {x: 1.0e+10, label: "$E=10$ GPa"}
-      - name: E_3e10
-        fluid: {nsteps_save: 40}
-        solid: {E: 3.0e+10}
-        coupling: {total_time: 1.5, n_steps: 1500, port: 9310}
-        notes: {x: 3.0e+10, label: "$E=30$ GPa (Table 3)"}
-
   physical_vinf:
     description: "freestream U = 4/8/12 m/s at fixed convective resolution: dt = 0.008 m / U (U dt = 0.008 m, sigma = 0.017 m, 1500 steps) and fixed t* = 100 (T = 3.0/1.5/1.0 s)"
     analysis: {kind: sweep, parameter: vinf, h_label: "$U_\\infty$ [m/s]",

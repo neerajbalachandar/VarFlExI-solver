@@ -8,7 +8,7 @@
 		            UJ----> UJ_direct
 		          Uinf----> (Symbol("*userfunction"), "#152")
 		           SFS----> SFS_none
-		   integration----> (Symbol("*userfunction"), "MMSRK3StateSource{typeof(Main.FluidMMS2.particle_source), Vector{NamedTuple}, var\"#85#87\"}(Main.FluidMMS2.particle_source, NamedTuple[], var\"#85#87\"())")
+		   integration----> (Symbol("*userfunction"), "MMSRK3StateSource{typeof(Main.FluidMMS2.particle_source), Vector{NamedTuple}, var\"#96#98\"}(Main.FluidMMS2.particle_source, NamedTuple[], var\"#96#98\"())")
 		    transposed----> true
 		    relaxation----> norelaxation
 		           fmm----> FLOWVPM.FMM(4, 50, 0.4, true, 0.001, 0.001, true, true, false, 1.0, 3)
@@ -23,11 +23,11 @@
 -------------------------------------------------------------------------
 *************************************************************************
 START /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/bc_without_surface_velocity/level_1/fluid/mms_bc_without_surface_velocity_L1_pfield
-	2026-12-04T12:39:32.963
+	2026-12-06T02:48:33.903
 *************************************************************************
 	Time step 0 out of 10	Particles: 0
 *************************************************************************
 END /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/bc_without_surface_velocity/level_1/fluid/mms_bc_without_surface_velocity_L1_pfield
-	2026-12-04T12:39:46.835
+	2026-12-06T02:48:47.858
 *************************************************************************
 ELAPSED TIME: 0 hours 0 minutes 13 seconds

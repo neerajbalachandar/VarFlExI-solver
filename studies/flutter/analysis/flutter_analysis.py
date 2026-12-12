@@ -125,11 +125,15 @@ def sweep_table(cases, pk):
         if "w" in s:
             rec["w_final_m"] = float(s["w"][-1])
             rec["w_max_abs_m"] = float(np.nanmax(np.abs(s["w"])))
-        # divergent: failed run, or the deflection still grows over the last third by > 20 %
-        grow = False
-        if "w" in s and len(s["w"]) > 30:
-            n3 = len(s["w"]) // 3
-            grow = abs(s["w"][-1]) > 1.2 * np.nanmax(np.abs(s["w"][-2 * n3:-n3]))
+        # divergent: failed run, the tip twist or deflection still grows (largest |value| over the
+        # last third > 1.2 x that over the middle third), or the torsion fit has negative damping
+        def grows(x):
+            if len(x) <= 30:
+                return False
+            n3 = len(x) // 3
+            return np.nanmax(np.abs(x[-n3:])) > 1.2 * np.nanmax(np.abs(x[-2 * n3:-n3]))
+        grow = (("w" in s and grows(s["w"])) or ("twist_deg" in s and grows(s["twist_deg"]))
+                or (tw is not None and tw["zeta"] < 0))
         rec["regime"] = "failed" if c.status not in ("completed", "running") else ("divergent" if grow else "converged")
         rows.append(rec)
     return pd.DataFrame(rows).sort_values("U_m_s") if rows else pd.DataFrame()
@@ -165,7 +169,8 @@ def latex(t, sw, pk, path):
              r"\label{tab:flutter}", r"\small", r"\begin{tabular}{rcccccl}", r"\toprule",
              r"$U$ [m/s] & $q$ [Pa] & $\theta_s$ [deg] & $w_s$ [mm] & $f_\theta$ [Hz] & $\zeta_\theta$ & regime \\", r"\midrule"]
     for r in t.itertuples():
-        g = lambda k: getattr(r, k, np.nan)
+        # fitted static values / damping are only meaningful for a settled (converged) response
+        g = lambda k: getattr(r, k, np.nan) if r.regime == "converged" else np.nan
         lines.append(f"{r.U_m_s:.0f} & {r.q_Pa:.0f} & {g('twist_static'):.3f} & {1e3 * g('w_static'):.2f} & "
                      f"{g('twist_f_hz'):.2f} & {g('twist_zeta'):.3f} & {r.regime} \\\\")
     lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}", ""]

@@ -195,6 +195,10 @@ vlm_rlx_arg = inner_gamma === nothing ? vlm_rlx : inner_gamma
 
 rmv_strength = 2 * 2 / max(p_per_step, 1) * dt / (1 / 12)
 minmaxGamma = rmv_strength .* [wake_strength_min_factor, wake_strength_max_factor]
+if wake_cfg.wake_strength_max_abs > 0
+    # Problem-scaled cap (strength_max_abs); the lower bound keeps the example scaling.
+    minmaxGamma = [minmaxGamma[1], wake_cfg.wake_strength_max_abs]
+end
 wake_treatment_strength = uns.remove_particles_strength(
     minmaxGamma[1]^2, minmaxGamma[2]^2; every_nsteps=max(wake_remove_every, 1)
 )
@@ -237,7 +241,10 @@ vpm_fmm_settings = vpm.FMM(
 core_spreading_beta = wake_cfg.core_spreading_beta   # FluidConfig.core_spreading_beta_from
 vpm_viscous = wake_cfg.viscous_scheme == "CoreSpreading" ?
               vpm.CoreSpreading(nu, sigma_vpm_overwrite, production_zeta_fmm_compat!;
-                                beta=core_spreading_beta) :
+                                beta=core_spreading_beta,
+                                itmax=wake_cfg.core_spreading_itmax,
+                                iterror=wake_cfg.core_spreading_iterror,
+                                verbose=!wake_cfg.core_spreading_iterror) :
               vpm.Inviscid()
 vpm_sfs = configured_vpm_sfs(solver_cfg.vpm_sfs)
 
@@ -275,6 +282,8 @@ run_metadata = Dict{String, Any}(
         "static_particle_prefix" => run_name * "_staticpfield",
         "viscous_scheme" => wake_cfg.viscous_scheme,
         "core_spreading_beta" => core_spreading_beta,
+        "core_spreading_itmax" => wake_cfg.core_spreading_itmax,
+        "core_spreading_iterror" => wake_cfg.core_spreading_iterror,
         "vpm_sfs" => solver_cfg.vpm_sfs,
         "vlm_relaxation" => vlm_rlx,
         "inner_gamma_iteration" => inner_gamma === nothing ? Dict("enabled" => false) : Dict(
@@ -325,6 +334,7 @@ println(
     "Shedding config: spanwise-only wing, n_span=$(n_span), " *
     "wake_sphere_factor=$(wake_sphere_factor), wake_remove_every=$(wake_remove_every), " *
     "wake_strength_factors=($(wake_strength_min_factor),$(wake_strength_max_factor)), " *
+    "wake_strength_range=($(minmaxGamma[1]),$(minmaxGamma[2])), " *
     "wake_sigma_factors=($(wake_sigma_min_factor),$(wake_sigma_max_factor)), " *
     "estimated_particles=$(estimated_particles), max_particles=$(max_particles)"
 )

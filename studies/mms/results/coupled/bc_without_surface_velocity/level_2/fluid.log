@@ -2,9 +2,9 @@
 └ @ FLOWUnsteady ~/.julia/packages/FLOWUnsteady/ljfkP/src/FLOWUnsteady_simulation.jl:198
 Fluid config: AoA=5.0 deg, U=15.0 m/s, rho=1.225, nu=1.0e-6, span=0.8, n_span=16, nsteps=20, dt=0.0015, p_per_step=0, polar=disabled, vpm_sfs=none, shed_boundarylayer=false
 MMS active: manifest /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/bc_without_surface_velocity/level_2/mms_manifest.json
-Run provenance: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/bc_without_surface_velocity/level_2/fluid/_run_metadata/mms_bc_without_surface_velocity_L2_1796368202429350/run_metadata.json
+Run provenance: /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/bc_without_surface_velocity/level_2/fluid/_run_metadata/mms_bc_without_surface_velocity_L2_1796505543255995/run_metadata.json
 Shedding config: spanwise-only wing, n_span=16, wake_sphere_factor=50.0, wake_remove_every=1, wake_strength_factors=(1.0e-5,2.0), wake_sigma_factors=(0.1,5.0), estimated_particles=336, max_particles=400000
-Connecting to coupling server at 127.0.0.1:36937...
+Connecting to coupling server at 127.0.0.1:55441...
 Fluid connected.
 -------------------------------------------------------------------------
 
@@ -16,7 +16,7 @@ Fluid connected.
 		            UJ----> UJ_direct
 		          Uinf----> (Symbol("*userfunction"), "#152")
 		           SFS----> SFS_none
-		   integration----> (Symbol("*userfunction"), "MMSRK3StateSource{typeof(Main.FluidMMS2.particle_source), Vector{NamedTuple}, var\"#85#87\"}(Main.FluidMMS2.particle_source, NamedTuple[], var\"#85#87\"())")
+		   integration----> (Symbol("*userfunction"), "MMSRK3StateSource{typeof(Main.FluidMMS2.particle_source), Vector{NamedTuple}, var\"#96#98\"}(Main.FluidMMS2.particle_source, NamedTuple[], var\"#96#98\"())")
 		    transposed----> true
 		    relaxation----> norelaxation
 		           fmm----> FLOWVPM.FMM(4, 50, 0.4, true, 0.001, 0.001, true, true, false, 1.0, 3)
@@ -31,16 +31,16 @@ Fluid connected.
 -------------------------------------------------------------------------
 *************************************************************************
 START /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/bc_without_surface_velocity/level_2/fluid/mms_bc_without_surface_velocity_L2_pfield
-	2026-12-04T12:40:12.203
+	2026-12-06T02:49:13.084
 *************************************************************************
 	Time step 0 out of 20	Particles: 0
 MMS: seeded 1472 rVPM particles (h=0.021213203435596427, sigma=0.027577164466275356, vol=9.545941546018393e-6)
 Fluid step 1/20: Particles=1472, sample force=[-0.0002697222835472688, 0.0, 0.0025426286966330454]
 	Time step 10 out of 20	Particles: 1472
-Fluid step 20/20: Particles=1472, sample force=[-0.00033590622908352246, -5.1372392870969495e-9, 0.0030963301041554503]
+Fluid step 20/20: Particles=1472, sample force=[-0.00033590622908346034, -5.1372392869935586e-9, 0.0030963301041548787]
 *************************************************************************
 END /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/bc_without_surface_velocity/level_2/fluid/mms_bc_without_surface_velocity_L2_pfield
-	2026-12-04T12:40:39.009
+	2026-12-06T02:49:39.990
 *************************************************************************
 ELAPSED TIME: 0 hours 0 minutes 26 seconds
 ParaView time metadata: particle, static-particle, and panel collections use physical seconds in /home/dysco/FLOWUnsteady/VarFLEXI-rVPM-Fenics/studies/mms/results/coupled/bc_without_surface_velocity/level_2/fluid/

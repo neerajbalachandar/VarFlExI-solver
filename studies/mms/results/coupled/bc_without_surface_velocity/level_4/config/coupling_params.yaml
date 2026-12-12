@@ -1,7 +1,7 @@
 total_time: 0.03
 n_steps: 40
 host: 127.0.0.1
-port: 43047
+port: 34361
 comm_nspan: 32
 audit_transfer_metrics: true
 span_sampling_mode: midpoint
@@ -9,6 +9,8 @@ custom_span_stride: null
 force_transfer_mode: crm
 crm_moment_conservative: false
 crm_mixed_moment_constraint: false
+line_trace_degree: 2
+rbf_source_space: cg1
 displacement_transfer_mode: crm
 rbf_radius: 0.03
 rbf_neighbors: 24

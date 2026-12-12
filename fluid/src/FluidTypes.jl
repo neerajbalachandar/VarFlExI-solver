@@ -103,6 +103,19 @@ struct WakeConfig
     # default the VARFLEXI_CORE_SPREADING_BETA environment variable, else 1.0).
     core_spreading_beta::Float64
 
+    # Absolute cap on the particle strength |Gamma_p| [m^3/s] (flat key strength_max_abs; 0 = off, then
+    # the FLOWUnsteady-example scaling rmv_strength * strength_max_factor is used). The example scaling
+    # rmv_strength = 48 dt is sized for vehicle-scale wings; for small, slow wings in water it never
+    # triggers, so particles that blow up near the lifting line are never removed (Heathcote README).
+    wake_strength_max_abs::Float64
+
+    # CoreSpreading RBF reset (conjugate gradient): iteration cap (flat key core_spreading_itmax,
+    # FLOWVPM default 15) and whether a non-converged reset aborts the run (core_spreading_iterror,
+    # default true as in FLOWVPM). With false, FLOWVPM warns and keeps the last CG iterate.
+    core_spreading_itmax::Int
+
+    core_spreading_iterror::Bool
+
 end
 
 struct CouplingConfig

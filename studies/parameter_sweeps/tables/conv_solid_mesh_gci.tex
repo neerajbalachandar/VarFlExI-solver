@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering
+\caption{Set \texttt{conv\_solid\_mesh}: observed order, Richardson extrapolate and GCI of the finest level ($F_s=1.25$, $r_{21}=2$; $f_1$ finest). Formal order 2.}
+\label{tab:conv_solid_mesh_gci}
+\begin{tabular}{lrrrrrrrl}
+\toprule
+QoI & $f_1$ & $f_2$ & $f_3$ & $p$ & $f_\mathrm{ext}$ & GCI$_\mathrm{fine}$ [\%] & $\mathrm{GCI}_{32}/(r^p\mathrm{GCI}_{21})$ & type \\
+\midrule
+$\overline{C}_L$ & 0.6092 & 0.6092 & 0.6092 & -- & 0.6092 & 8.355e-05 & 0.2008 & oscillatory ($p$ formal) \\
+$\overline{C}_D$ & 0.01756 & 0.01756 & 0.01756 & 0.9151 & 0.01756 & 0.00034 & 0.2812 & divergent \\
+$\overline{C}_{M,r}$ & 0.6057 & 0.6057 & 0.6057 & -- & 0.6057 & 8.649e-05 & 0.2382 & oscillatory ($p$ formal) \\
+$\overline{s}^*_\mathrm{tip}$ & 0.001047 & 0.001047 & 0.001047 & 3.821 & 0.001047 & 2.798e-05 & 1 & monotone \\
+$s^*_{\infty}$ & 0.001046 & 0.001046 & 0.001046 & 1.733 & 0.001046 & 0.0005839 & 1 & monotone \\
+$f_1$ & 15.9 & 15.9 & 15.9 & 2.337 & 15.9 & 0.0001042 & 1 & monotone \\
+$\delta$ & 0.07698 & 0.07698 & 0.07698 & -- & 0.07698 & 0.002047 & 0.3371 & oscillatory ($p$ formal) \\
+\bottomrule
+\end{tabular}
+\end{table}

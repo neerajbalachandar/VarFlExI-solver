@@ -11,6 +11,7 @@ sys.path =
   /home/dysco/.local/lib/python3.10/site-packages
   /home/dysco/Neeraj/ENSTA challenge/final/submission/src/spg/src
   /home/dysco/anaconda3/envs/fenics-env/lib/python3.10/site-packages
+Plate rotation model: small (rotary inertia: linear)
 Solid force transfer mode: crm
 Solid displacement transfer mode: crm
 CRM moment constraint: False

@@ -41,6 +41,10 @@ rho_s: 10900.0
 # Rayleigh damping of the former validation solid (structural mass/stiffness
 # only; the water damps through the fluid loads). Not measured: see README.
 eta_m: 0.02
+# eta_k stays 1e-6. Tried 3.5e-4 (December 2026) against the 18 Hz plate-mode growth: it does damp
+# that mode, but C = eta_k K_ref includes the membrane stiffness, so it also damps the in-plane velocity
+# that comes with large bending (Green-Lagrange) and cut R at kG 1.82 from 1.86 to 1.29 (dissipating
+# ~1/3 of the fluid work). Rejected; see README "Fluid stability", second issue.
 eta_k: 1.0e-6
 kappa_shear: 0.8333333333333334
 

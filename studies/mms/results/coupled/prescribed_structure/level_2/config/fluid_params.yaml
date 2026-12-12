@@ -40,6 +40,12 @@ unsteady_criterion: 1e-10
 unsteady_force_model: none
 vpm_relaxation: correctedpedrizzetti
 relaxation: -1.0
+inner_gamma_iterations: 0
+inner_gamma_tolerance: 1e-06
+inner_gamma_omega0: 0.5
+inner_gamma_omega_min: 0.05
+inner_gamma_omega_max: 1.0
+inner_gamma_aitken: true
 sigma_solver: -1
 sigma_surface: 0.0025
 p: 4

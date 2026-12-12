@@ -1,4 +1,4 @@
-# Runtime outputs and verification artifacts
+# Runtime outputs and verification artifacts (results/ is ignored by the root .gitignore)
 __pycache__/
 *.py[cod]
 *.log
@@ -7,5 +7,3 @@ __pycache__/
 *.vtu
 *.png
 *.pdf
-# Keep generated MMS results eligible for version control.
-!results/**

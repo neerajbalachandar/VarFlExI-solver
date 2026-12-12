@@ -83,6 +83,9 @@ strength_min_factor: 1.0e-6
 strength_max_factor: 30.0
 sigma_min_factor: 1.0e-3
 sigma_max_factor: 50.0
+# Absolute cap on particle strength |Gamma_p| [m^3/s]; 0 = off (FLOWUnsteady example scaling
+# 48 dt * strength_max_factor, which never triggers at this scale). The paper runs set it via run.sh.
+strength_max_abs: 0.0
 
 wake_coupled: true
 start_with_wake: true
@@ -99,7 +102,10 @@ unsteady_criterion: 1.0e-10
 unsteady_force_model: none
 # rVPM relaxation: correctedpedrizzetti keeps |Gamma_p| (plain pedrizzetti
 # dissipates particle strength); none; pedrizzetti.
-vpm_relaxation: correctedpedrizzetti
+# Heathcote: plain pedrizzetti (FLOWUnsteady's default and the setting of the original validation
+# runs). With correctedpedrizzetti every kG 1.82 run blew up (wake particles near the bound vortex
+# grow without bound; README "Known issue"); the small strength loss of pedrizzetti damps that growth.
+vpm_relaxation: pedrizzetti
 
 # Under-relaxation of the bound circulation, Gamma = r Gamma_new + (1-r) Gamma_old
 # (FLOWUnsteady vlm_rlx). r < 1 low-pass filters the aerodynamic load (lag
@@ -156,8 +162,16 @@ regularize_vlm: false
 # visualisation; each snapshot is ~10-30 MB).
 nsteps_save: 1000000
 
-# CoreSpreading reset ratio sigma_max/sigma_0 (former validation driver 1.5).
-core_spreading_beta: 1.5
+# CoreSpreading reset ratio beta = sigma_max/sigma_0. The first core reset happens at
+# t = (beta^2 - 1) sigma_0^2 / (2 nu); with sigma_0 = 3 mm and nu = 1e-6 m^2/s that is 5.6 s for
+# beta = 1.5 (former driver) and 13.5 s for beta = 2.0. FLOWVPM's RBF (conjugate-gradient) reset does
+# not converge on this wake (residuals 1-25 %): with beta 1.5 every case longer than 5.6 s (kG <= 0.9)
+# aborted at step ~1125, and accepting the non-converged reset corrupted the field (kG 0.5: plate
+# Newton failure 7 steps later). beta = 2.0 puts the first reset after the longest case (10.5 s), so no
+# case resets; beta enters only the reset test, so cases shorter than 5.6 s are unchanged by it.
+core_spreading_beta: 2.0
+# A reset that misses the tolerance aborts the run (FLOWVPM default) instead of silently continuing.
+core_spreading_iterror: true
 # Particle-field capacity: max(max_particles, safety * estimated particles).
 max_particles: 400000
 max_particles_safety_factor: 3.0

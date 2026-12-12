@@ -19,7 +19,7 @@ Reads every completed case under ``results/<set>/<case>/`` (written by
 
 Harmonic fits use the known forcing frequency over a window that starts strictly after the
 ramp plus a settling time (notes.fit_start_periods of cases.yaml; audit F23), and report the
-drift between the first and second half of the window. Phase lag = how many degrees the tip
+drift between the last two whole periods. Phase lag = how many degrees the tip
 peaks after the root, wrap(phi_tip - phi_root) for y = a0 + R cos(omega t - phi) (F20).
 
 Usage:  python analysis/heathcote_analysis.py [--results results] [--sets smoke fig3_kg182 ...]
@@ -160,8 +160,6 @@ def analyse_case(set_name: str, case: vp.Case) -> Result | None:
         info["flag"] = "fewer than one period after ramp+settling"
         print(f"[heathcote] {set_name}/{case.name}: only {n_avail:.2f} periods after ramp+settling; no fit")
         return res
-    if n_avail < 2.0:
-        info["flag"] = "short fit window (<2 periods)"
     m = t >= t0_fit - 1e-12
     fr = vp.harmonic_fit(t[m], root[m], w)
     ft = vp.harmonic_fit(t[m], tip[m], w)
@@ -171,12 +169,13 @@ def analyse_case(set_name: str, case: vp.Case) -> Result | None:
         "lag_deg": vp.wrap_deg(math.degrees(ft["phase_rad"] - fr["phase_rad"])),
         "tip_mean_over_a": ft["mean"] / A, "tip_fit_rms_residual_rel": ft["rms_residual"] / ft["amplitude"],
     })
-    # Stationarity: first vs second half of the window (whole periods each).
-    n_half = int(math.floor(n_avail / 2.0))
-    if n_half >= 1:
-        ta, tb = t0_fit, t0_fit + n_half * T
+    # Stationarity: the last whole period against the one before it (with a one-period window the
+    # earlier one is the last settling period; it must lie after the ramp).
+    tb = t0_fit + (math.floor(n_avail + 1e-9) - 1) * T
+    ta = tb - T
+    if ta >= ramp * T - 1e-9:
         h1 = (t >= ta) & (t < tb)
-        h2 = (t >= tb) & (t < tb + n_half * T)
+        h2 = (t >= tb) & (t < tb + T)
         if h1.sum() > 4 and h2.sum() > 4:
             r1, t1 = vp.harmonic_fit(t[h1], root[h1], w), vp.harmonic_fit(t[h1], tip[h1], w)
             r2, t2 = vp.harmonic_fit(t[h2], root[h2], w), vp.harmonic_fit(t[h2], tip[h2], w)
@@ -275,6 +274,11 @@ def resolution_gci(results: list[Result]) -> dict[str, Any] | None:
             for lab in ("coarse", "baseline", "fine"):
                 if r["case"].endswith(lab):
                     lv[lab] = r
+    # The baseline level is the Fig. 3 flexible case (same timing and settings, make_cases.py).
+    if "baseline" not in lv:
+        for r in results:
+            if r.set_name == "fig3_kg182" and r["plate"] == "flexible" and "R" in r.info:
+                lv["baseline"] = r
     if len(lv) < 3:
         return None
     out: dict[str, Any] = {"levels": lv}

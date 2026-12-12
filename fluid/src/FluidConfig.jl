@@ -220,7 +220,12 @@ function load_configs(fluid_path::AbstractString, solid_path::AbstractString, co
         as_int(fluid, "minimum_ncrit", 3),
         choose_viscous_scheme(cfg_get(fluid, "viscous_scheme", "CoreSpreading")),
         core_spreading_beta_from(fluid),
+        as_float(fluid, "strength_max_abs", 0.0),
+        as_int(fluid, "core_spreading_itmax", 15),
+        as_bool(fluid, "core_spreading_iterror", true),
     )
+    wake_cfg.wake_strength_max_abs >= 0 || error("strength_max_abs must be >= 0 (0 = off)")
+    wake_cfg.core_spreading_itmax >= 1 || error("core_spreading_itmax must be >= 1")
 
     # FLOWUnsteady's VLM2VPM sheds TRAILING vorticity when the criterion is <= 0
     # and spanwise (unsteady, Kelvin) vorticity only when it is > 0. It calls the
