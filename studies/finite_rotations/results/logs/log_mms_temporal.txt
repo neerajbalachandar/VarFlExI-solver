@@ -1,9 +1,0 @@
-/home/dysco/anaconda3/envs/fenics-env/lib/python3.10/site-packages/ufl/__init__.py:250: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
-  import pkg_resources
-{'dt': 0.02, 'steps': 15, 'converged': True, 'e_w': 0.002962312179256922, 'e_theta': 0.0027323353695754217, 'e_u': 0.0031432303832208595, 'max_rotation_rad': 1.4}
-{'dt': 0.01, 'steps': 30, 'converged': True, 'e_w': 0.0006611962035532355, 'e_theta': 0.0006349561589602406, 'e_u': 0.0015503924397601411, 'max_rotation_rad': 1.4}
-{'dt': 0.005, 'steps': 60, 'converged': True, 'e_w': 0.0001931015782575684, 'e_theta': 0.00016148563879707424, 'e_u': 0.00018058777243387366, 'max_rotation_rad': 1.4}
-{'dt': 0.0025, 'steps': 120, 'converged': True, 'e_w': 4.45028930400479e-05, 'e_theta': 4.021644890572348e-05, 'e_u': 6.941809750707492e-05, 'max_rotation_rad': 1.4}
-{'dt': 0.00125, 'steps': 240, 'converged': True, 'e_w': 1.0801566051443156e-05, 'e_theta': 9.965934360138584e-06, 'e_u': 2.8479853693474588e-05, 'max_rotation_rad': 1.4}
-{'dt': 0.000625, 'steps': 480, 'converged': True, 'e_w': 2.678915370104054e-06, 'e_theta': 2.4835949241141805e-06, 'e_u': 6.937023219234811e-06, 'max_rotation_rad': 1.4}
-== mms_temporal done in 169s

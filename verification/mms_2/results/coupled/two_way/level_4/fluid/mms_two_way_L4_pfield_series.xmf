@@ -1,9 +1,0 @@
-<?xml version="1.0"?>
-<Xdmf Version="3.0" xmlns:xi="http://www.w3.org/2001/XInclude">
-  <Domain>
-    <Grid Name="TimeSeries" GridType="Collection" CollectionType="Temporal">
-      <xi:include href="mms_two_way_L4_pfield.0.xmf" xpointer="xpointer(/Xdmf/Domain/Grid)" />
-      <xi:include href="mms_two_way_L4_pfield.39.xmf" xpointer="xpointer(/Xdmf/Domain/Grid)" />
-    </Grid>
-  </Domain>
-</Xdmf>
