@@ -1,0 +1,39 @@
+{
+  "southwell": {
+    "q_D_Pa": 308.0380056238594,
+    "U_D_m_s": 24.820878534969683,
+    "n_points": 3,
+    "intercept": 83.66466761677555,
+    "slope": -0.27160501655414954
+  },
+  "pk": {
+    "U_divergence_m_s": 19.786133911609127,
+    "flutter": {
+      "U_flutter_m_s": 58.229251633401255,
+      "f_flutter_hz": 5.894349761753551,
+      "mode": 3,
+      "kind": "bending"
+    },
+    "first_instability": "divergence",
+    "f_vacuo_hz": [
+      0.41090446808763514,
+      2.569540726626514,
+      5.062131751073446,
+      7.187841888664786,
+      14.073671333254472,
+      15.36100466750184,
+      23.231254774492502,
+      26.167529144989878
+    ],
+    "mode_kind": [
+      "bending",
+      "bending",
+      "torsion",
+      "bending",
+      "bending",
+      "torsion",
+      "bending",
+      "torsion"
+    ]
+  }
+}

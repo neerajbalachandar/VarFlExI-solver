@@ -17,7 +17,8 @@ are no longer used.
 | `root_heave_amplitude`, `root_heave_frequency_hz`, `root_heave_ramp_periods` (solid) | prescribed root heave of Eq. (50), Dirichlet on w at the root edge, imposed at t_(n+1); u, theta stay clamped. v and a of the prescribed DOFs follow from the same Newmark update as all DOFs; v_0, a_0 are the exact derivatives at t = 0 |
 | `added_mass_factor`, `added_mass_fluid_density` (solid) | implicit 2-D strip added mass mu = factor rho_f c 2 sqrt(xi(1-xi)) (integral rho_f pi c^2/4 per span) at the generalized-alpha inertia stage; Rayleigh damping on the structural mass only. Explicitly (as a fluid load) it would make the staggered coupling unstable (m_added/m_plate = 5-71 here) |
 | `field_output_every` (solid) | stride of the XDMF/PVD field files (1 = every step, the default; 0 = final state only); CSV histories every step. This study: 50 |
-| `core_spreading_beta` (fluid) | CoreSpreading reset ratio (validation 1.5; default unchanged: `VARFLEXI_CORE_SPREADING_BETA` or 1.0) |
+| `core_spreading_beta` (fluid) | CoreSpreading reset ratio (validation 2.0: first reset at 13.5 s, after the longest case; default unchanged: `VARFLEXI_CORE_SPREADING_BETA` or 1.0) |
+| `core_spreading_itmax`, `core_spreading_iterror` (fluid) | RBF reset CG iteration cap (FLOWVPM default 15) and abort on a non-converged reset (default true) |
 
 With these keys absent or zero every other run is bit-identical (checked on a production case).
 When a heave or added mass is active the solid appends to `solid/solid_state_history.csv` the
@@ -46,7 +47,7 @@ bound vortex, distance / core, |Gamma_p|).
 Heathcote values: span 0.30 m, c 0.10 m, rho 998, U 0.30 m/s, nu 1e-6 m^2/s (Re 30 000), AoA 0,
 a_root = 0.0175 m, dt = 5e-3 s (Table 5), f = k_G U/(pi c) (k_G 1.82: 1.738 Hz, T = 0.5754 s).
 Numerics carried over from the former validation driver: lambda_vpm 2 (sigma_vpm = 3 mm), sigma_surface
-0.005 b, viscous core spreading (beta 1.5), FMM tolerances 1e-6 (abs) / 1e-3 (rel), wake sphere 2.5 m
+0.005 b, viscous core spreading (beta 2.0, no core reset within any case: FLOWVPM's RBF reset does not converge on this wake and with beta 1.5 every case longer than 5.6 s aborted at its first reset; cases shorter than 5.6 s are identical for both values), FMM tolerances 1e-6 (abs) / 1e-3 (rel), wake sphere 2.5 m
 (sphere_factor 8.33 x span), wake filters (remove every 20 steps, strength 1e-6..30, sigma 1e-3..50),
 Gamma relaxation 0.7, shedding criterion 1e-10, KJ force only (`unsteady_force_model: none`, the
 non-circulatory part is the solid's added mass), all coupling relaxations 1. Production numerics:
@@ -58,24 +59,28 @@ generalized-alpha stage, alpha_inf 0.9. n_span 40, plate mesh 10 x 120, Rayleigh
 passed no mu, so it diffused with nu = 1.81e-5/998 = 1.8e-8 m^2/s (Re ~ 1.7e6). The production fluid
 passes mu = rho nu, i.e. the stated Re = 30 000.
 
-## Plate properties: OPEN DECISION for the authors
+## Plate properties (decided: calibrated on Heathcote Fig. 5)
 
-Heathcote et al. (2008) Table 1 (measured masses/stiffnesses) could not be accessed. The presets are
-those of `review/changes_validation.md` sec. 6.6, equivalent homogeneous plates, **approximate**:
+Heathcote et al. (2008) give the construction (inflexible: nylon + two 8 mm steel rods; flexible: PDMS +
+1 mm stainless sheet), not a modulus. The equivalent homogeneous plates are therefore fixed by
+`analysis/calibrate_plates.py`: a one-mode base-excitation model, tip/root = 1 + 1.566 r^2/(1 - r^2 + 2i zeta r)
+with r = f/f_wet, is fitted to the measured amplitude (Fig. 5a) and phase (Fig. 5b) of each plate (`data/`),
+and E is scaled by (f_wet,fit / f_wet,preset)^2 (f_wet,preset from the clamped-plate eigenproblem with the
+implicit added mass, `review/changes_validation.md` sec. 6.4).
 
-| preset | h (mm) | E (Pa) | nu | rho (kg/m^3) | EI (N m^2) | m_s (kg/m) | m_a/m_s | beam f1 vacuo / wet (Hz) |
+| preset | h (mm) | E (Pa) | nu | rho (kg/m^3) | EI (N m^2) | m_s (kg/m) | f_wet fit (Hz) | basis |
 |---|---|---|---|---|---|---|---|---|
-| `flexible` (1 mm steel + PDMS) | 1.00 | 2.0e11 | 0.30 | 10900 | 1.83 | 1.09 | 7.2 | 8.06 / 2.82 |
-| `inflexible` (two 8 mm steel rods) | 3.53 | 2.0e11 | 0.30 | 4535 | 80.4 | 1.60 | 4.9 | 44 / 18 |
-| `legacy_E2.6e10` (paper Table 5) | 1.00 | 2.6e10 | 0.35 | 1100 | 0.25 | 0.11 | 71 | 9.3 / 1.10 |
-| `legacy_E3.4e9` (paper Table 5) | 1.00 | 3.4e9 | 0.35 | 1100 | 0.032 | 0.11 | 71 | 3.4 / 0.40 |
+| `flexible` | 1.00 | 2.0e11 | 0.30 | 10900 | 1.83 | 1.09 | 2.71 +- 0.08 (preset 2.74) | 1 mm steel sheet; fit gives 1.95e11, i.e. the sheet value; Chimakurthi et al. (AIAA 2009) model this wing as 1 mm steel, E = 210 GPa |
+| `inflexible` | 3.53 | 1.85e10 | 0.30 | 4535 | 7.4 | 1.60 | 5.36 +- 0.13 (rods-only 17.6) | calibrated: the rods-only plate (`inflexible_rods`, EI 80) is ~11x too stiff (mount/rod compliance) |
+| `inflexible_rods` | 3.53 | 2.0e11 | 0.30 | 4535 | 80.4 | 1.60 | | former preset, two clamped 8 mm rods |
+| `legacy_E2.6e10` (paper Table 5) | 1.00 | 2.6e10 | 0.35 | 1100 | 0.25 | 0.11 | | |
+| `legacy_E3.4e9` (paper Table 5) | 1.00 | 3.4e9 | 0.35 | 1100 | 0.032 | 0.11 | | |
 
-The Table 5 plates were tuned in vacuo; with the water's added mass their wet first mode is below the
-forcing (1.74 Hz), so the tip moves nearly out of phase with the root. The `legacy_properties` set
-documents this. The rods-only `inflexible` preset is probably too stiff (one-mode estimate R = 1.02 vs
-measured 1.13 at k_G 1.82). Replace the presets by Heathcote Table 1 (or calibrate E on one Fig. 5a point
-and validate on the rest) before quoting the comparison. Rayleigh damping (eta_m 0.02, eta_k 1e-6) is also
-not measured; the fluid provides most of the damping in water.
+State in the paper that the stiffness is calibrated on the measured response (one parameter per plate, a
+frequency) and that the coupled solver is then validated on the amplitude, phase and thrust over k_G. The Table 5
+plates were tuned in vacuo; with the water's added mass their wet first mode is below the forcing (1.74 Hz), so
+the tip moves nearly out of phase with the root (`legacy_properties` set). Rayleigh damping (eta_m 0.02,
+eta_k 1e-6) is not measured; the fluid provides most of the damping in water.
 
 ## Sets and case durations
 
@@ -93,144 +98,115 @@ transient is gone after a few seconds and the fit is exact for a periodic respon
 
 | set | cases | duration | steps |
 |---|---|---|---|
-| `smoke` | flexible and inflexible at k_G 1.82, flexible at 1.30, flexible 1.82 with a 1T ramp; dt 0.01, 10 stations, 4x20 plate, 0.5T ramp + 0.5T + 1T | 2-2.5 T | 116-162 |
-| `fig3_kg182` (default) | flexible, inflexible at k_G 1.82 | 3 + 5 + 6 = 14T = 8.06 s | 1612 each |
-| `fig4_kg_sweep` | both plates, k_G 0.3, 0.5, ..., 1.9 and 1.82 | 8T (27.9 s) at 0.3 ... 12T (6.6 s) at 1.9 | 1323-5586 each, 47 546 total |
-| `ramp` | flexible, k_G 1.82, T_ramp = 1T, 3T, 5T | (n_ramp + 5 + 4) T | 1151 / 1381 / 1612 |
-| `resolution` | flexible, k_G 1.82: (n_span, plate mesh, dt) = (20, 5x60, 0.01), (40, 10x120, 0.005), (80, 20x240, 0.0025), r = 2 | 12T = 6.9 s | 691 / 1381 / 2762 |
-| `legacy_properties` | Table 5 plates at k_G 1.82 with the corrected physics | 12T | 1381 each |
-| `stability` | fluid-stability candidates, 10 x 2 repeats, incl. the inner Gamma iteration `inner5_r1.0` at dt 5e-3 and 2.5e-3 (see Known issue) | 1T ramp + 3T | 231-921 |
-| `stability_confirm` | `inner5_r1.0` with the paper 3T ramp, 6T, twice (24 stations, 8x48 plate) | 6T | 691 each |
-| `sphere_sensitivity` | flexible k_G 1.82 with the 1.0 m removal sphere (sphere_factor 3.33); compare with `fig4_kg_sweep/flexible_kG1.82` | 12T | 1381 |
+| `smoke` | pipeline check only: flexible and inflexible at k_G 1.82, flexible at 1.30, flexible 1.82 with a 1T ramp; dt 0.01, 10 stations, 4x20 plate | 2-2.5 T | 116-162 |
+| `fig3_kg182` (paper) | flexible, inflexible at k_G 1.82 | 3 + 5 + 6 = 14T = 8.06 s | 1612 each |
+| `fig4_kg_sweep` (paper) | both plates, k_G 0.3, 0.5, ..., 1.9 (9 values; k_G 1.82 comes from `fig3_kg182`) | 8T (27.9 s) at 0.3 ... 12T (6.6 s) at 1.9 | 1323-5586 each |
+| `resolution` (paper) | flexible k_G 1.82, (n_span, plate mesh) = (20, 5x60) and (80, 20x240); the (40, 10x120) level is `fig3_kg182/flexible_kG1.82`; dt 0.005 for all | 14T | 1612 each |
+| `legacy_properties` | Table 5 plates at k_G 1.82 with the corrected physics (not in the paper run) | 12T | 1381 each |
 
-### Wall time (estimate; read before launching)
+The paper run (`./run.sh paper`) is 22 cases: 2 + 18 + 2. The former `ramp`, `sphere_sensitivity`,
+`stability` and `stability_confirm` sets were removed (not needed to compare with the experiment; the
+analysis already checks that amplitude and phase do not drift over the fit window).
 
-Measured on this workstation (shared with other runs): the rVPM step costs about
-0.7 ms per particle (FMM with the 1e-6 m/s absolute tolerance; legacy and production paths alike,
-cross-check run: 6 s/step at 8 900 particles), the plate 0.1-0.5 s per step. A case sheds about
-1.8 n_span particles per step until the wake reaches the 2.5 m removal sphere (~1 570 steps at dt 5e-3),
-so the cost grows quadratically with the case length up to that point:
+### Wall time
 
-| set | estimate per case | set total (one case at a time) |
-|---|---|---|
-| `smoke` | 1.5-2.5 min | ~10 min (measured) |
-| `fig3_kg182` | ~18 h | ~36 h |
-| `fig4_kg_sweep` | 12 h (k_G 1.9) ... 100 h (k_G 0.3) | ~690 h |
-| `ramp` | 9 / 13 / 18 h | ~40 h |
-| `resolution` | 1.7 / 13 / 105 h | ~120 h |
-| `legacy_properties` | ~13 h | ~26 h |
+A case sheds about 1.8 n_span particles per step until the wake reaches the 2.5 m removal sphere
+(~1 570 steps at dt 5e-3), so the cost grows quadratically with the case length up to that point.
+Measured in the December 2026 smoke tests: about 0.17 ms per particle per step (3.9 s per step at
+23 000 particles, machine shared). The `--balance` planner in `run_study.py` assumes 0.7 ms and therefore
+estimates ~784 h for the 22 cases; the measured rate gives roughly 4x less. Expect about 1.5-3 days with
+6 parallel slices on an otherwise idle machine (longest single case: flexible/inflexible k_G 0.3).
 
-**Open decision (cost).** The full sweep is not affordable as configured. Cheaper options, each to be
-justified by one sensitivity run at k_G 1.82: a smaller wake sphere (`sphere_factor` 3.33 = 1 m = 10 c,
-about 6 wake wavelengths at k_G 1.82 but only one at k_G 0.3), a looser FMM tolerance
-(`absolute_tolerance` 1e-5), n_span 24, or fewer sweep points (e.g. k_G 0.5, 0.9, 1.3, 1.82).
-Suggested order: `smoke`, `fig3_kg182`, `ramp`, `resolution` (coarse, baseline first), `legacy_properties`,
-then the sweep from high to low k_G (`--only 'flexible_kG1.*'`).
+## Fluid stability at large plunge velocity (resolved, December 2026)
 
-## Known issue: fluid instability at large plunge velocity
+**Symptom.** With `vpm_relaxation: correctedpedrizzetti` every k_G 1.82 run blew up as soon as the
+full heave amplitude was reached (t/T 1.8-2.2 with a 1T ramp, 3.5-4.1 with the 3T ramp): the lift
+alternated from step to step, then jumped by 10-1000x in 2-3 steps and the plate Newton solve failed.
+It appeared only after the phase fix, because the fluid now sees the plate's own velocity (the tip moves
+at up to ~U). The old runs never blew up because their loads were ~0 (the fluid did not see the motion).
 
-**Status: fix implemented, not yet run at length.** The inner fixed-point iteration on Gamma
-(`fluid/src/inner_gamma.jl`, fluid keys `inner_gamma_iterations`, `inner_gamma_tolerance`,
-`inner_gamma_omega0/_min/_max`, `inner_gamma_aitken`; revision plan P0) removes the one-step lag of the newest
-unsteady wake: each sweep sheds the current dGamma particles into a scratch field with FLOWUnsteady's own
-`shed_wake`, adds their velocity at the control points, re-solves the VLM and updates Gamma with Aitken
-relaxation; the force path is unchanged. Off by default (K = 0 keeps FLOWUnsteady's own solve bitwise).
-A 90-step smoke run (flexible k_G 1.82, K = 5, r = 1.0) converged to a mean residual of 3e-4 with
-omega ~ 0.66. Candidates `stab_inner5_r1.0` (dt 5e-3) and `stab_inner5_r1.0_dt0.0025` are in the `stability`
-set, the 6T confirmation in `stability_confirm`. `./run.sh paper` applies it by default through
-`--override fluid.inner_gamma_iterations=5 --override fluid.relaxation=1.0` (`HC_FIX`, see `run.sh`);
-`baseline/` is not edited. Do not trust the long sets until the candidate passes in 2/2 repeats
-(`tables/heathcote_stability_candidates.csv`, written by `./run.sh --analyse-only`).
+**Cause.** A wake particle near the bound vortex grows to 10-1000x the normal particle strength
+(diagnostic `VARFLEXI_WAKE_PROXIMITY_DIAG=1`: |Gamma_p| up to 0.26 at d/sigma 0.3 of the tip bound vortex,
+normal particles 1e-5 to 1e-4). The strength filter never removes it: its limit is the FLOWUnsteady-example
+scaling 48 dt x `strength_max_factor` = 7.2 at dt 5e-3, sized for vehicle-scale wings.
 
-**Signature.** At dt = 5e-3 (U dt/c = 0.015) runs through this baseline blow up suddenly on the
-upstroke of the plate (t/T mod 1 = 0.6-0.95, outer stations moving at Vkin_z/U = -0.3 to -1.0; the tip
-moves at up to ~U because a_tip/a_root ~ 2). The bound circulation first develops a span-smooth period-2
-oscillation (e.g. Gamma x 100 at mid-span: -4.1, -4.3, -3.5, -14, +1.0, -20 over six steps), then grows by
-10-100x per step; lift reaches 1e3-1e5 N within 2-3 steps and the solid Newton fails ("line search failed",
-"Newton continuation failed"), after which run.sh reports all three solvers failed. The structure and the
-plate velocity stay smooth until the load explodes, so it is fluid-side. With a 1T ramp the onset is at
-t/T = 1.8-2.2, with the 3T ramp at t/T = 3.5-4.1, i.e. as soon as the full amplitude is reached.
+**Fix.** `vpm_relaxation: pedrizzetti` in `baseline/fluid_params.yaml` (FLOWUnsteady's default and the
+setting of the original validation runs). Plain Pedrizzetti relaxation loses a little particle strength
+when it realigns a particle with the local vorticity, which damps the growth. Nothing else changes.
 
-**Diagnosis** (opt-in diagnostic `VARFLEXI_WAKE_PROXIMITY_DIAG=1`, written to
-`fluid/<run>_force_payload_history.jsonl` as `wake_proximity`: per station the nearest free particle to the
-control point and to the bound-vortex midpoint, distance / core size, |Gamma_p| and sigma_p; Vkin is in
-`kinematic_velocity_cp`):
+Tests (flexible k_G 1.82 reproducer: 1T ramp, 4T, 24 stations, 8x48 plate, unless stated):
 
-* No compact wake particle ever returns over the plate before the onset: the nearest particle to every
-  control point is the trailing-edge row (d = 25.75 mm, sigma = 3.0 mm, d/sigma = 8.58) until the onset.
-  The hypothesis "a shed particle near a control point gives a singular velocity" is refuted; besides,
-  FLOWUnsteady evaluates the particle velocity at the control points with each particle's own Gaussian core,
-  and `sigma_solver` only smooths the VLM-on-VLM horseshoe kernel.
-* In most failures particles whose rVPM core has grown 10-150x (27-470 mm, |Gamma_p| 1e-4 - 0.3) reach
-  d/sigma ~ 1-3 of the plate in the last 3-5 steps. Removing them (sigma filter) delays nothing, however:
-  with sigma <= 6 mm enforced every step the same period-2 onset occurs (steps 220/239).
-* Halving dt makes it worse (onset at t/T ~ 0.97 in 2/2), which points at the explicit (post-solve)
-  unsteady shedding plus Gamma under-relaxation loop: the newest spanwise particle (strength dGamma, one
-  step old, ~c/4 behind the control point) acts on the next solve with a gain of order one for the period-2
-  mode, and the plunge geometry pushes it over one. FLOWUnsteady's own heaving-wing example
-  (examples/heavingwing/heavingwing.jl: vlm_rlx 0.7, 5 deg AoA amplitude, U dt/c ~ 0.2, sigma_vlm_surf = 0.05 b)
-  is far milder; its other unsteady examples use vlm_rlx 0.7 (wing, tethered wing, propeller), 0.5 (rotor
-  hover/ground, blown wing), 0.3 (prowim) and 0.2 (Vahana).
-
-**Results so far** (flexible, kG 1.82, 24 stations, 8x48 plate, production solver; scratch runs, two
-repeats each where finished):
-
-| candidate | outcome |
+| setting | result |
 |---|---|
-| control r = 0.7 (1T ramp) | 2/2 blew up (t/T 1.89, 1.90); earlier runs at t/T 1.9, 2.2 |
-| control r = 0.7 (3T ramp, 6T) | 2/2 blew up (t/T 3.69, 3.89) |
-| `sigma_solver` 3 mm | 2/2 blew up (t/T 3.61, 4.07) |
-| relaxation 0.5 (6T) | 2/2 blew up (t/T 3.95, 3.92) |
-| sigma filter 5x, every step (1T / 6T) | 2/2 / 1 of 2 blew up (t/T 1.82, 2.08 / 3.53; the other 6T repeat unfinished at t/T 3.65) |
-| sigma filter 2x, every step (1T) | 2/2 blew up (t/T 1.90, 2.07) |
-| `sigma_surface` 0.05 (1T) | 2/2 blew up (t/T 2.02, 2.16) |
-| dt 2.5e-3 (1T) | 2/2 blew up (t/T 0.96, 0.99) |
-| relaxation 0.5 + sigma filter 5x; `sigma_solver` + relaxation 0.5; `sigma_surface` 0.02 | stopped before the onset window: no result |
-| relaxation 0.3; dt 1e-2; relaxation 0.5 + sigma filter 2x | not run |
+| baseline (correctedpedrizzetti, relaxation 0.7, dt 0.005) | blew up, every repeat |
+| inner Gamma iteration, 5 sweeps, relaxation 1.0 | blew up (2/2), also with the 3T ramp (2/2) |
+| relaxation 0.5 / sigma filter every step / sigma_surface 0.05 / dt 0.0025 | blew up (README history) |
+| regularised VLM kernel (`regularize_vlm: true`, old setting) | blew up at t/T 1.97 |
+| dt 0.01 | blew up later (t/T 3.56); at paper resolution k_G 1.90 blew up at t/T 5.84 |
+| absolute strength cap `strength_max_abs: 1e-3`, every step | stable but noisy lift at dt 0.005 (step-to-step jitter 0.4-0.6 of the amplitude); kept as an option, off by default |
+| **`vpm_relaxation: pedrizzetti`, dt 0.005** | **stable**: reproducer 4T, and paper resolution 6T at k_G 1.82 (both plates), k_G 1.90 and the fine resolution level; smooth lift (jitter < 0.01 of the amplitude) |
 
-The `smoke` set (dt 1e-2, 10 stations, 2-2.5T) did not blow up, consistent with larger dt being more stable.
+**Second issue: slow growth of an 18 Hz plate mode (December 2026).** Cases longer than ~5 s
+(k_G <= 0.9) still blew up at 6-7 s, and k_G 0.7/0.9 were noisy in their last periods. The wake was not
+the source: an inviscid run and a run with the SFS model grew identically. The tip twist/bending at
+~18.4 Hz (small at midspan) grows ~2x per 0.5 s from t ~ 1 s in every case (net damping ~ -1 %: the
+staggered coupling's load lag against ~0 structural damping, eta_k 1e-6 giving 0.006 % at 18 Hz). It
+reaches the lift and the wake at ~3.5-4 s; cases with k_G >= 1.1 end by 4.8 s, before it matters.
+The pre-audit runs never showed it because the plate velocity never reached the fluid (Vkin = 0) and
+the loads were low-pass filtered (force relaxation 0.2 and 0.8).
 
-**How to test the candidates.** The non-default set `stability` holds each candidate twice (1T ramp, 4T,
-921/461/231 steps for dt 2.5e-3/5e-3/1e-2):
+| flexible k_G 0.50, high-pass tip twist rms | t = 1.5 s | 3.0 s | 4.4 s |
+|---|---|---|---|
+| eta_k 1e-6 (former baseline) | 5e-5 | 9e-5 | 1e-3, growing |
+| inner Gamma iteration 5 + relaxation 1.0 | 4e-5 | 5e-5 | 2e-4, growing |
+| eta_k 3.5e-4 | 4e-5 | 6e-6 | 3e-6, decaying; wake max/median 6 vs 26 |
 
-```bash
-export VARFLEXI_WAKE_PROXIMITY_DIAG=1      # optional, output only
-./run.sh --set stability --shard 0/4 --port 9501 --resume    # and shards 1/4..3/4 on 9502..9504
-```
+**eta_k is not the fix.** C = eta_k K_ref contains the membrane stiffness, so eta_k also damps the
+in-plane velocity that comes with large bending: at flexible k_G 1.82 it dissipated ~1/3 of the fluid
+work and moved R from 1.86 to 1.29 (lag 15.9 to 25.7 deg); at k_G 0.9 R moved 1.161 to 1.131. The 8
+low-k_G cases run with it (12 Dec 2026) are not consistent with the rest and must be rerun.
 
-Cases: `stab_control_r0.7`, `stab_sigma_surface_0.05`, `stab_sigma_max2_every1`,
-`stab_r0.5_sigma_max5_every1`, `stab_r0.5_sigma_max2_every1`, `stab_r0.3`, `stab_dt0.0025`, `stab_dt0.01`,
-each `_rep1` and `_rep2`. A run has blown up if its manifest says `failed` and `run.log` shows the Newton
-failure above, or if `max |bound_circulation|` in the force trace jumps by > 3x within a few steps after
-t/T ~ 1.5 (lift in `coupling/coupling_history.csv` leaves the +-5 N range). Passing = both repeats complete
-4T. Then run the passing candidate with the paper ramp for 6T (twice) and compare a_tip/a_root and the
-lag with each other and, for a filter-type fix, with the formula estimate of its phase lag at the forcing
-frequency: atan((1-r) sin(w dt) / (1 - (1-r) cos(w dt))) = 1.3 deg at r = 0.7 and 3.1 deg at r = 0.5
-(w dt = 0.0547; about 5-12 % of the measured 26 deg tip lag). Choose the least-filtering setting that is
-stable in 2/2 over 6T, write it into `baseline/` (fluid keys `relaxation`, `sigma_max_factor`,
-`remove_every`, `sigma_surface`, or `coupling` `total_time`/`n_steps` for dt), state it in this README as a
-modelling/numerical parameter (the MMS verified the operator with sigma_surface = 0.0025 b and no pruning),
-and rerun `smoke` and `make_cases.py` if dt changes. `studies/common/baseline` (Table 3: U dt/c = 0.067,
-no plunge, sigma bounds 0.1-5 x sigma_vpm removed every step) was not tested here.
+**Candidate fix (testing).** Generalized-alpha numerical dissipation, `alpha_inf: 0.0` (alpha_m -1,
+alpha_f 0): algorithmic damping 4.7 % at 18.4 Hz, 0.03 % at 2.7 Hz, 0.008 % at the k_G 1.82 forcing
+(dt 5 ms); no change to the plate model.
+
+**First comparison with the experiment** (paper-resolution smoke tests with this baseline, 3T ramp + 3T,
+harmonic fit over t/T 4-6; the fit over 5-6 differs by < 0.005 in R and < 0.2 deg):
+
+| case | R sim | R exp | lag sim | lag exp |
+|---|---|---|---|---|
+| inflexible, k_G 1.82 | 1.165 | 1.13 | 3.1 deg | 4.9 deg |
+| flexible, k_G 1.82 | 1.86 | 1.64 | 15.9 deg | 26.1 deg |
+| flexible, k_G 1.90 | 1.98 | 1.64 | 17.5 deg | 25.0 deg |
+| flexible, k_G 1.82, fine level (80 stations, 20x240 plate) | 1.858 | 1.64 | 15.9 deg | 26.1 deg |
+
+The same values came out at dt 0.01 and with correctedpedrizzetti, so they do not depend on the
+time step, the wake setting or the resolution (fine level vs paper level: R 1.858 vs 1.859, lag equal). The inflexible plate agrees within 3 % and 2 deg. The flexible plate moves
+13 % too much and lags 10 deg too little: in the one-mode model of `analysis/calibrate_plates.py` the
+simulation has a damping ratio of about 0.3 at the forcing against about 0.55 in the experiment. Likely
+causes are effects the attached-flow VLM/rVPM model omits (separation at the tip, where the effective
+angle of attack reaches ~45 deg at k_G 1.82, and PDMS material damping).
+
+`strength_max_abs` (fluid key, m^3/s, 0 = off) is a new production option: an absolute upper limit on
+the particle strength instead of the example scaling.
 
 ## Running
 
 ```bash
-cd studies/heathcote_validation
+cd studies/heathcote_validation && source ../common/env.sh
 ./run.sh --list
-./run.sh --set smoke                       # a few minutes per case
-./run.sh stability --shard 0/4 --port 9501  # (+ shards 1..3 on 9502..9504) fluid-stability candidates
-./run.sh confirm   --shard 0/2 --port 9511  # (+ shard 1 on 9512) the fix, 3T ramp, 6T, twice
-./run.sh --analyse-only                    # -> tables/heathcote_stability_candidates.csv
-./run.sh paper     --shard 0/4 --port 9521  # (+ shards 1..3 on 9522..9524) fig3_kg182, resolution, ramp,
-                                           #   sphere_sensitivity, fig4 at kG 0.5/0.9/1.3, with HC_FIX
-HC_FIG4=full ./run.sh paper ...            # the full 10-point Fig. 4 sweep instead
-./run.sh --analyse-only                    # figures/ and tables/ from every completed case
+./run.sh --set smoke                        # pipeline check, a few minutes per case
+./run.sh paper --shard 0/6 --port 9501      # the 22 paper cases split over 6 terminals:
+./run.sh paper --shard 1/6 --port 9502      #   --shard I/N runs slice I of N (longest cases spread evenly),
+./run.sh paper --shard 2/6 --port 9503      #   --port gives each slice its own coupling port
+./run.sh paper --shard 3/6 --port 9504
+./run.sh paper --shard 4/6 --port 9505
+./run.sh paper --shard 5/6 --port 9506
+./run.sh --analyse-only                     # once all slices have finished
 ```
 
-`./run.sh all` chains stability, confirm, the analysis and paper in one process (per shard).
-
-Cases run one after another on the coupling port of `baseline/coupling_params.yaml` (9103).
+Every target resumes (`--resume`: finished cases are skipped) and continues after a failed case
+(`--keep-going`).
 
 ## Analysis (`analysis/heathcote_analysis.py`)
 

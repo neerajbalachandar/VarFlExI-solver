@@ -20,10 +20,15 @@ audit_transfer_metrics: true
 span_sampling_mode: midpoint
 custom_span_stride: null
 
-force_transfer_mode: crm
-# Correct CRM panel weights so each panel force keeps its moment about its
-# point of application (the bound vortex, fluid eta_force = 1/4 chord).
-crm_moment_conservative: true
+# Production load transfer (December 2026): line_mccrm = consistent line load on the bound-vortex
+# segment, assembled on the P2 trace DOFs (line_trace_degree 2). MC-CRM (crm + crm_moment_conservative
+# true, the former default) loses its convergence order at the finest transfer MMS level; line_mccrm
+# keeps order 2 (studies/mms/results/MMS_REPORT.md) and is the coupled-MMS-verified choice
+# (studies/mms/results/line_mccrm/).
+force_transfer_mode: line_mccrm
+# Only used by force_transfer_mode crm: correct CRM panel weights so each panel force keeps its moment
+# about its point of application (the bound vortex, fluid eta_force = 1/4 chord).
+crm_moment_conservative: false
 crm_mixed_moment_constraint: false   # opt-in 4th MC-CRM constraint (zero mixed second moment); second-order twist work conservation on non-matching meshes, see studies/work_conservation/THEORY.md
 line_trace_degree: 2   # force_transfer_mode line_mccrm only: 2 = P2 trace DOFs (consistent line load), 1 = vertex-only diagnostic
 rbf_source_space: cg1    # rbf only: cg1 = interface vertices (default), p2_trace = P2 vertices + edge midpoints (TODO 1.5)

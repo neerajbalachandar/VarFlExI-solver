@@ -11,7 +11,8 @@ figures are written inside the folder.
 | `mms/` | Sec. 6-7 (Tables 7-12, Fig. 5) | method of manufactured solutions (`verification/mms_2`) |
 | `parameter_sweeps/` | Appendix A.1 (Table 13, Figs. 6-9) | dt, N_span, particles/step and structural-mesh sensitivity with observed order / GCI |
 
-`COMMANDS.md` lists the commands in paper order.
+`COMMANDS.md` lists the commands in paper order. `STUDIES_OVERVIEW.md` explains every study in plain words
+(question, cases, paper outputs, status) and gives the remaining runs in order.
 
 ## Conventions shared by every study
 

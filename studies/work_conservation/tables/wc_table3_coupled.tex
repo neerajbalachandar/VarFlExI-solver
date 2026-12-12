@@ -1,0 +1,16 @@
+\begin{table}[t]
+\centering
+\caption{Coupled interface energy balance (Table~3 discretisation, 499 intervals of $10^{-3}$\,s). Per interval $k$: $W_f^k=\mathbf F^k\cdot(\mathbf X^{k+1}-\mathbf X^k)$ (fluid force times the motion of its own force points), $W_s^k=\mathbf f^k\cdot(\mathbf q^k-\mathbf q^{k-1})$; $e_W^k=|W_f^k-W_s^k|/\max(|W_f^k|,|W_s^k|)$ (not interchangeable with the static $e_W$ of Table~\ref{tab:wc_conservation}); cumulative: $|\sum_k(W_f^k-W_s^k)|/\sum_k\sum_a|\mathbf F_a^k||\Delta\mathbf X_a^k|$; mean $e_F$, $e_M$ over the run; CP geometry: relative RMS control-point displacement error. git 708ee1cd+, baseline \texttt{studies/common/baseline}.}
+\label{tab:wc_coupled}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+Loads / geometry & intervals & median $e_W^k$ & max $e_W^k$ & cumulative & mean $e_F$ & mean $e_M$ & CP geom. \\
+\midrule
+CRM / CRM & 499 & $2.0\times10^{-3}$ & $1.7\times10^{-1}$ & $-5.9\times10^{-5}$ & $5.1\times10^{-15}$ & $7.4\times10^{-2}$ & $2.1\times10^{-3}$ \\
+MC-CRM$_\ell$ / CRM & 499 & $2.3\times10^{-3}$ & $2.0\times10^{-1}$ & $-7.4\times10^{-5}$ & $1.2\times10^{-15}$ & $1.5\times10^{-15}$ & $2.1\times10^{-3}$ \\
+RBF / RBF & 499 & $2.3\times10^{-3}$ & $1.7\times10^{-1}$ & $-7.5\times10^{-5}$ & $1.7\times10^{-15}$ & $1.4\times10^{-15}$ & $2.2\times10^{-3}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}

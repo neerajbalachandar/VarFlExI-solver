@@ -75,41 +75,47 @@ cd studies/mms               && ./run.sh paper            && cd ../..  # P4 + RB
 cd studies/finite_rotations  && ./run.sh paper            && cd ../..  # coupled smoke/flexible/finite-range (6 cases, ~1 h) + gate table
 cd studies/flutter           && ./run.sh pk               && cd ../..  # linear p-k (~1 min)
 
-# ---- Phase B: long runs, all at the same time (separate terminals / tmux windows; 10 processes)
-# B1 Heathcote (P0): stability candidates -> 6T confirmation -> analysis -> paper sets with the fix
-#    (HC_FIX=inner5 default: --override fluid.inner_gamma_iterations=5 --override fluid.relaxation=1.0;
-#     HC_FIG4=full for the whole 10-point Fig. 4 sweep instead of kG 0.5/0.9/1.3 + 1.82)
-cd studies/heathcote_validation
-./run.sh all --shard 0/4 --port 9501      # terminal 1
-./run.sh all --shard 1/4 --port 9502      # terminal 2
-./run.sh all --shard 2/4 --port 9503      # terminal 3
-./run.sh all --shard 3/4 --port 9504      # terminal 4
-#    (or in stages: ./run.sh stability ...; ./run.sh confirm ...; ./run.sh --analyse-only;
-#     check tables/heathcote_stability_candidates.csv; ./run.sh paper ...)
-# B2 work conservation (P2): operator verification (9 pairs incl. rbf_p2) + Table 3 coupled `operators` set
+# ---- Phase A2 (2026-12-08): coupled MMS with the production line_mccrm transfer (~1.5 h)
+cd studies/mms && ./run.sh coupled_line && cd ../..
+
+# ---- Phase B: work conservation, flutter, Appendix A (all at the same time; 8 processes)
+# B2 work conservation: Table 3 coupled `operators` set = crm_crm, rbf_rbf, line_mccrm_crm (0.5 s each)
 cd studies/work_conservation
-./run.sh paper --shard 0/2 --port 9601 --balance   # terminal 5
-./run.sh paper --shard 1/2 --port 9602 --balance   # terminal 6
-# B3 Appendix A (P5): conv_dt, conv_dt_fixed_sigma, conv_nspan, conv_pps, conv_solid_mesh, physical_stiffness
-cd studies/parameter_sweeps
-./run.sh paper --shard 0/3 --port 9311 --balance   # terminal 7
-./run.sh paper --shard 1/3 --port 9312 --balance   # terminal 8
-./run.sh paper --shard 2/3 --port 9313 --balance   # terminal 9
-./run.sh --analyse-only                   # after all three shards finished
-# B4 aeroelastic U-sweep (P1)
+SKIP_OPV=1 ./run.sh paper --only crm_crm        --port 9601   # without SKIP_OPV=1: first ~15 min offline operator check
+SKIP_OPV=1 ./run.sh paper --only rbf_rbf        --port 9602
+SKIP_OPV=1 ./run.sh paper --only line_mccrm_crm --port 9603
+# B4 aeroelastic U-sweep with line_mccrm (remove the old MC-CRM results/u_sweep first)
 cd studies/flutter
-./run.sh paper --port 9801                # terminal 10 (8 cases; or --shard 0/2 + 1/2 on 9801/9802)
+./run.sh paper --shard 0/2 --port 9801
+./run.sh paper --shard 1/2 --port 9802
+# B3 Appendix A: conv_dt, conv_nspan, conv_pps, conv_solid_mesh
+cd studies/parameter_sweeps
+./run.sh paper --shard 0/3 --port 9311 --balance
+./run.sh paper --shard 1/3 --port 9312 --balance
+./run.sh paper --shard 2/3 --port 9313 --balance
+./run.sh --analyse-only                   # after all three shards finished
 
-# ---- Phase C: cost (P3), on an otherwise idle machine, after phase B
-cd studies/time_complexity && ./run.sh paper --cpu-list 2-5 && cd ../..   # Table 6, Table 6b, figure (~8-15 h)
+# ---- Phase C: Heathcote validation (22 cases: Fig. 3, k_G sweep, resolution; ~9 h on 6 slices)
+cd studies/heathcote_validation
+./run.sh paper --shard 0/6 --port 9501 --balance
+./run.sh paper --shard 1/6 --port 9502 --balance
+./run.sh paper --shard 2/6 --port 9503 --balance
+./run.sh paper --shard 3/6 --port 9504 --balance
+./run.sh paper --shard 4/6 --port 9505 --balance
+./run.sh paper --shard 5/6 --port 9506 --balance
+./run.sh --analyse-only                   # after all six slices finished
+cd ../..
 
-# ---- Phase D: every paper figure and table
+# ---- Phase D: cost, ONLY WHEN ASKED, on an otherwise idle machine, after validation
+# cd studies/time_complexity && ./run.sh paper --cpu-list 2-5 && cd ../..   # Table 6, Table 6b (~10-15 h)
+
+# ---- Phase E: every paper figure and table
 cd studies/paper && ./run.sh              # executes paper_results.ipynb; see tables/paper_results_report.md
 ```
 
-`--balance` assigns the cases to shards by estimated cost, longest first, instead of taking every N-th case. It is used by the Heathcote targets internally. All shards of one target must get the same arguments apart from `--shard` and `--port`.
+`--balance` assigns the cases to shards by estimated cost, longest first, instead of taking every N-th case. The Heathcote `paper` target uses it internally. All shards of one target must get the same arguments apart from `--shard` and `--port`.
 
-Failed cases do not stop a target (`--keep-going`). Stability candidates and flutter speeds that failed are not rerun on restart (`--skip-failed`): their failure is the result.
+Failed cases do not stop a target (`--keep-going`). Flutter speeds that failed are not rerun on restart (`--skip-failed`): their failure is the result.
 
 The `paper` targets run the study analysis at the end of each shard, so the last shard to finish leaves the complete tables. `./run.sh --analyse-only` in any study recomputes them from `results/`.
 
@@ -122,29 +128,22 @@ The work-conservation and finite-rotation `paper` targets re-run the operator ve
 | A: MMS `paper` | 4 studies, coupled r = 8 x 4 variants | ~4-5 h | – |
 | A: MMS `finite` (only the finite-rotation parts) | plate spatial + temporal, coupled two_way_finite r = 1-8 | ~1.5-2 h | – |
 | A: finite rotations `paper` | 6 | ~1 h | – |
-| B1: Heathcote `stability` | 20 | ~27 h | ~7 h |
-| B1: Heathcote `stability_confirm` | 2 | ~12 h | ~6 h |
-| B1: Heathcote `fig3_kg182` | 2 | ~36 h | – |
-| B1: Heathcote `resolution` | 3 | ~120 h (the fine level alone is ~105 h) | – |
-| B1: Heathcote `ramp` | 3 | ~40 h | – |
-| B1: Heathcote `sphere_sensitivity` | 1 | ~8 h | – |
-| B1: Heathcote reduced Fig. 4 | 6 | ~270 h | – |
-| B1: Heathcote total (stability + confirm + paper sets) | – | ~500 h | ~5.5 days (balanced: ~117 h of paper sets per shard) |
-| B2: work conservation `operators` | 9 | ~100 h (10-15 h per case) | ~2-2.5 days |
-| B3: `conv_*` + `physical_stiffness` | 18 | ~140 h | ~2 days |
-| B4: flutter `u_sweep` | 8 | ~5-15 h | – |
-| C: time complexity | – | ~8-15 h | – |
-| D: paper notebook | – | ~2 min | – |
+| C: Heathcote `paper` (fig3_kg182 2 + fig4_kg_sweep 18 + resolution 2; 1T ramp, 1-2 fitted periods) | 22 | ~55 h | ~9 h on 6 slices |
+| A2: MMS `coupled_line` | 2 variants x r = 1-8 | ~1.5 h | – |
+| B2: work conservation `operators` (0.5 s each) | 3 | ~6 h | ~2 h, 3 in parallel |
+| B3: `conv_*` (wake cut ~3 spans behind the wing) | 12 + shared | ~45 h | ~16 h on 3 shards |
+| B4: flutter `u_sweep` | 8 | ~8 h | ~4 h on 2 shards |
+| D: time complexity (only when asked) | – | ~10-15 h | – |
+| E: paper notebook | – | ~2 min | – |
 
-- The Heathcote paper-set times are the README figures at 0.7 ms per particle; the inner Gamma iteration adds a few per cent.
-- The Heathcote paper sets start only after the shard's stability/confirm runs. The check of the fix's result is advisory: a warning is printed if `inner5_r1.0` has not passed in `tables/heathcote_stability_candidates.csv`.
+- Heathcote times: the `--balance` planner assumes 0.7 ms per particle; the December 2026 smoke tests measured ~0.17 ms (heathcote README "Wall time").
 
 **Decisions that change what is run** (defaults in brackets):
 
-- Heathcote fluid fix [`HC_FIX=inner5`].
-- Fig. 4 extent [`HC_FIG4=reduced`].
-- Heathcote plate properties: approximate presets, see the heathcote README.
-- Production transfer operator: decided from B2.
+- Heathcote fluid stability: `vpm_relaxation: pedrizzetti` in the Heathcote baseline (README "Fluid stability").
+- Heathcote 18 Hz plate-mode growth (cases > ~5 s blow up): eta_k 3.5e-4 was tried and rejected (changes R at kG 1.82 by -30 %); alpha_inf 0.0 under test (README "Fluid stability", second issue).
+- Heathcote plate properties: calibrated on Heathcote Fig. 5 (flexible E = 200 GPa, inflexible E = 1.85e10 Pa; README).
+- Production transfer operator: line_mccrm loads + CRM geometry (both baselines; MC-CRM fails the finest transfer MMS level).
 - `rotation_model` [small].
 - Flutter case: the homogeneous plate diverges first; see the flutter README.
 
@@ -201,35 +200,16 @@ cd ../..
 ## 3. Paper Sec. 5: Heathcote et al. (2008) validation (Table 5, Figs. 3-4)
 Runs through the production `run.sh` path (the separate validation solver files were removed).
 
-**3a. First resolve the known fluid instability (required).** With the current
-Heathcote baseline every coupled run above ~2 periods blew up (README, "Known
-issue": a span-smooth period-2 oscillation of the bound circulation on the
-upstroke when the plunge velocity reaches 0.3-1.0 U; worse at smaller dt).
-Run the 16 candidate cases (8 settings × 2 repeats, ~1-2 h each on 4 shards):
+The fluid instability at k_G 1.82 is resolved in the baseline (`vpm_relaxation: pedrizzetti`, README
+"Fluid stability"). The paper run is 22 cases: `fig3_kg182` (2), `fig4_kg_sweep` (2 plates x 9 k_G), `resolution` (2).
 ```bash
 cd studies/heathcote_validation
-./run.sh --set stability --shard 0/4 --port 9601 --resume   # and shards 1/4, 2/4, 3/4 on ports 9602-9604
-./run.sh --list | sed -n '/stability/,$p'                     # case names
-grep -H '^status:' results/stability/*/run_manifest.yaml                        # completed / failed per case
-```
-Pass = both repeats complete 4T. Take the least-filtering passing setting,
-confirm it at 6T (3T ramp) twice, write it into `baseline/` and report it as a
-modelling parameter (README explains how to judge the runs and the phase cost of
-Γ relaxation: 1.3° at r = 0.7, 3.1° at r = 0.5 at kG 1.82).
-
-**3b. Then the validation sets:**
-```bash
-cd studies/heathcote_validation
-./run.sh --set fig3_kg182 --resume                 # Fig. 3, both plates at kG = 1.82
-./run.sh --set resolution --resume                 # numerical-uncertainty bars (GCI) for Fig. 3
-./run.sh --set ramp --resume                       # ramp independence (answers the TODO in Sec. 5)
-./run.sh --set fig4_kg_sweep --shard 0/4 --port 9501 --resume   # Fig. 4 + phase lag vs Heathcote Fig. 5(b); 4 shards
-./run.sh --set legacy_properties --resume          # optional: why the published E values cannot be used
+./run.sh paper --shard 0/6 --port 9501           # ... --shard 5/6 --port 9506, one terminal each
 ./run.sh --analyse-only
+./run.sh --set legacy_properties --resume          # optional: why the published E values cannot be used
 cd ../..
 ```
-See `studies/heathcote_validation/README.md` for the plate properties (an open
-decision) and the cost of each set.
+See `studies/heathcote_validation/README.md` for the plate properties and the cost of each set.
 
 ## 4. Paper Sec. 6-7: method of manufactured solutions (Tables 7-12, Fig. 5)
 ```bash
@@ -267,7 +247,6 @@ cd ../..
 ---
 
 ## Suggested schedule
-Use section P above: phase A (verification, ~3-4 h), then phase B in 10 parallel processes (Heathcote
-`all` x 4, work conservation x 2, Appendix A x 3, flutter x 1; ~5-6 days, bounded by the Heathcote
-`resolution` fine level and kG 0.5), then phase C (time complexity, idle machine), then phase D
-(`cd studies/paper && ./run.sh`). Sections 1-5 are the per-study details.
+Use section P above: phase A (verification, done), phase B (work conservation x 2, Appendix A x 3,
+flutter x 1, at the same time; ~2-2.5 days), phase C (time complexity, idle machine), phase D (Heathcote
+validation x 6, ~1.5-3 days), then phase E (`cd studies/paper && ./run.sh`). Sections 1-5 are the per-study details.

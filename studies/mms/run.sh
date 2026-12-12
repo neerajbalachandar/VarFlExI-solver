@@ -14,6 +14,7 @@
 #   ./run.sh diagnostics   # force-transfer MMS on aligned + cut meshes (wc_table4)  (~15 min)
 #   ./run.sh coupled       # all four variants r = 1,2,4,8 (incl. two_way_finite)  (~3-4 h)
 #   ./run.sh coupled --variants prescribed_structure,bc_without_surface_velocity   # only the controls
+#   ./run.sh coupled_line  # coupled MMS (two_way, prescribed_structure) with the line_mccrm force transfer -> results/line_mccrm/ (~1.5 h)
 #   ./run.sh selftest      # analytic identities + Julia/Python agreement
 #   ./run.sh all | paper   # selftest scalar structural transfer diagnostics vpm coupled, then analysis (= the paper set)
 #   ./run.sh --analyse-only  (or: ./run.sh <study> --analyse-only: skip the run)
@@ -63,6 +64,10 @@ if [ "$ANALYSE_ONLY" -eq 0 ]; then
                    --out "$HERE/results/transfer_diagnostics" "${ARGS[@]+"${ARGS[@]}"}") ;;
     vpm)        mms vpm ;;
     coupled)    mms coupled ;;
+    coupled_line) (cd "$ROOT" && python verification/mms_2/run_mms.py coupled --config "$HERE/mms_config_line_mccrm.yaml" \
+                   --results "$HERE/results/line_mccrm" --variants two_way,prescribed_structure "${ARGS[@]+"${ARGS[@]}"}")
+                (cd "$ROOT" && python verification/mms_2/run_mms.py report --config "$HERE/mms_config_line_mccrm.yaml" \
+                   --results "$HERE/results/line_mccrm") ;;
     selftest)   mms selftest ;;
     paper|all)  mms selftest; mms structural --parts scalar,spatial,temporal,spatial_finite,temporal_finite; mms transfer
                 (cd "$ROOT" && python verification/mms_2/study_transfer_diagnostics.py --config "$CONFIG" \

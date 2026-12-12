@@ -64,7 +64,7 @@ Paper outputs (`studies/paper/run.sh`):
 - A damped sinusoid x_s + A exp(-sigma t) cos(omega t + phi) is fitted over t >= 0.1 s. It gives the static value, the frequency and zeta.
 - Regime:
   - `failed`: the solver stopped;
-  - `divergent`: the deflection still grows by more than 20 % over the last third;
+  - `divergent`: the tip twist or deflection still grows (largest value over the last third > 1.2 x that over the middle third), or the torsion fit has negative damping;
   - `converged`: otherwise.
 - Southwell: fit q/theta_s = 1/a - q/(a q_D) over at least 3 converged cases to get U_D.
 

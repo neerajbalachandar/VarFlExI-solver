@@ -1,0 +1,4 @@
+set,case,label,status,intervals,t_end_s,median_interval_rel_defect,max_interval_rel_defect,cum_defect_J,cum_work_solid_J,final_cum_relative_defect,mean_e_F,mean_e_M,mean_cp_geometry_rel_rms,mean_geometry_transfer_rel_error,identity_metric,rbf_radius_used
+operators,crm_crm,CRM / CRM,completed,499,0.499,0.002013258,0.1654719,-4.662486e-08,3.499925e-05,-5.939085e-05,5.0986079798e-15,0.0743870475,0.002108822320641283,3.577851852689485e-08,2.0554581005542123e-15,0.03
+operators,line_mccrm_crm,line MC-CRM / CRM,completed,499,0.499,0.00227235,0.1974947,-5.823223e-08,3.595409e-05,-7.407315e-05,1.24750451758e-15,1.5446707359999999e-15,0.002140829931863727,3.5917653894894845e-08,5.081613476318401e-16,0.03
+operators,rbf_rbf,RBF / RBF,completed,499,0.499,0.002262821,0.1680485,-5.900471e-08,3.595242e-05,-7.505015e-05,1.7130843615399999e-15,1.4339014e-15,0.002164164557114228,3.618546715489485e-08,1.4857500382142938e-15,0.03
