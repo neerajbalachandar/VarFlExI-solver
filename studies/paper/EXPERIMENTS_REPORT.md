@@ -22,6 +22,22 @@ Labels used below:
 
 ## 1. Overview
 
+**Figure set (figure revision, drawn by `paper_figures.py`, called from `paper_results.py`; caption drafts in `manuscript_figures.tex`):**
+
+| figure | file | content |
+|---|---|---|
+| 1 | `fig1_interface` | meshes, load map T_F (production MC-CRM_ℓ weights), geometry map G |
+| 2 | `fig2_time_step` | one staggered step, time levels as in the code |
+| 3 | `fig3_work_conservation` | work defect, twist / bending / force-MMS, 4 load maps, non-matching |
+| 4 | `fig4_mms_components` | plate space, plate time, transfer, rVPM space |
+| 5 | `fig5_mms_coupled` | coupled MMS: interface, plate, particle fields |
+| 6 | `fig6_heathcote_history` | tip history at k_G 1.82 (replaces fig3_heathcote_tip_history) |
+| 7 | `fig7_heathcote_sweep` | R and phase lag vs k_G (replaces fig4 + fig4b) |
+| 8 | `fig8_divergence` | V–f, static twist, twist histories (replaces fig_flutter) |
+| A1 | `figA1_convergence` | errors vs refinement, 4 sets |
+| A2 | `figA2_sweep_solutions` | N_span solutions |
+
+
 | # | study | what was run | headline result | paper items | decision |
 |---|---|---|---|---|---|
 | 1 | Baseline configuration | – | production settings: MC-CRM$_\ell$ loads / CRM geometry, ρ∞ 0.9, dt 1 ms, 80 stations, 50×150 plate | Table 3 | **MAIN** |
@@ -34,7 +50,7 @@ Labels used below:
 | 8 | Computational cost | **not run** | – | Table 6, Table 6b, cost figure | **MISSING** |
 | 9 | Stiffness study (E = 1 to 30 GPa) | **not run** | – | Table A2 | **MISSING** if the abstract keeps its claim of a structural-property study; otherwise **DROP** |
 | 10 | Reconstruction grid check | no data (the MMS does not save particle states) | – | Table 10 | **DROP** |
-| 11 | Legacy preprint sweeps | not run; replaced by study 5 | – | Figs. 6–9, Table 8b | **DROP** |
+| 11 | Legacy preprint sweeps | not run; replaced by study 5 | – | preprint Figs. 6–9, Table 8b | **DROP** |
 
 ---
 
@@ -58,7 +74,7 @@ Labels used below:
 - **Transfer:** the production load transfer is now MC-CRM$_\ell$, because MC-CRM fails its convergence test (2.2, 2.4).
 - **Heathcote setting:** say that Heathcote uses ρ∞ = 0 (2.7).
 
-### 2.2 Code verification, MMS: Table 7, Figs. 5 and 5b (MAIN); Tables 9 and 11 (APPENDIX)
+### 2.2 Code verification, MMS: Table 7, Figs. 4 and 5 (MAIN); Tables 9 and 11 (APPENDIX)
 
 Source: `mms/results/MMS_REPORT.md`. The coupled run with MC-CRM$_\ell$ is reported in `mms/results/line_mccrm/MMS_REPORT.md`.
 
@@ -194,15 +210,11 @@ Error of the **baseline level itself** (Table 3 values, against the Richardson e
 - Particles per step and plate mesh are converged at the baseline; their curves in Fig. A1 are non-monotone only because the changes are at the 0.1 % (particles) and 1e-6 (mesh) level.
 - The "oscillatory" and "divergent" labels (the plate-mesh C_D) occur only where the changes are at or below 0.3 %. State that the formal order is used there (Table A1 does this).
 
-**Fig. A2 (`figures/figA2_sweep_solutions.pdf`): the solution at every level.** One row per refined parameter, with levels coloured from coarse (dark) to fine (light). Columns:
-1. tip deflection s_tip/c against t* = tU/c, with a zoom on the averaging window (shaded) inset;
-2. C_L against t*, with the same zoom;
-3. time-mean spanwise C_l(y/b) over the window;
-4. time-mean spanwise C_d(y/b) over the window.
+**Fig. A2 (`figures/figA2_sweep_solutions.pdf`): the N_span solutions.** Since the figure revision it has only the N_span row (the parameter that dominates the uncertainty), in 3 panels without insets: (a) tip deflection and (b) C_L over the averaging window t* 40–66.7, (c) time-mean sectional C_l for y/b ≥ 0.7. The dt, particles-per-step and plate-mesh solutions overlap at print size, so their observations below are text only.
 
 Fig. A1 gives the numbers and Fig. A2 shows what converges. Show both: A2 first ("the solutions"), then A1 ("their errors").
 
-What Fig. A2 shows (worth one sentence each in the text):
+What the solutions show (worth one sentence each in the text):
 - **dt:** only Δt = 4 ms stands apart, with C_L about 1.2 % high, larger drag peaks near the tips, and a tip oscillation that decays more slowly. At 4 ms the 16 Hz plate mode gets only 16 steps per period. The other three levels lie on top of each other.
 - **N_span:** N_span = 20 is visibly off (C_L 0.623 vs 0.610, larger tip deflection, C_l too high near the tips). 40, 80 and 160 differ by under 1 %, and the converging differences are visible only in the zoom.
 - **Particles per step:** the means agree within 0.3 %. However, p = 4 has a larger start-up transient (tip deflection up to 1.7e-3 c vs 1.35e-3 c) that has not fully decayed in the window, and its C_L wiggles at t* < 15. Note this if you quote p = 4.
@@ -212,7 +224,7 @@ What Fig. A2 shows (worth one sentence each in the text):
 
 **Not run:** `conv_dt_fixed_sigma` (optional) and `physical_stiffness` (Table A2, see 3).
 
-### 2.6 Aeroelastic instability: flutter table and figure (MAIN)
+### 2.6 Aeroelastic instability: flutter table and Fig. 8 `fig8_divergence` (MAIN)
 
 Setup: the Table 3 plate softened to E = 2e7 Pa, at AoA 2°. The coupled runs use 24 stations, a 12×48 plate, dt 2 ms and 3 s.
 
@@ -246,7 +258,7 @@ Setup: the Table 3 plate softened to E = 2e7 Pa, at AoA 2°. The coupled runs us
 - **Caveat to address:** at 16 m/s the static tip deflection is 448 mm, 56 % of the span. That is beyond the moderate-rotation range in which the small-rotation plate was checked; 2.3 found a 4 % difference at 0.75 rad. Either say that the post-critical amplitudes are indicative only, or rerun U = 16 and 20 with `rotation_model: finite` (2 cases, a few hours).
 - This homogeneous plate diverges; it does not flutter. A true flutter or limit-cycle case would need a chordwise mass offset. The paper should claim an aeroelastic instability (divergence), not flutter.
 
-### 2.7 Heathcote validation: Table 5, 5b, 5c, Figs. 3, 4, 4b (MAIN)
+### 2.7 Heathcote validation: Table 5, 5b, 5c, Figs. 6 and 7 (MAIN)
 
 Experiment: Heathcote, Wang & Gursul (2008). Two plates, heaved at the root in water at 0.3 m/s (Re 30 000), with k_G from 0.3 to 1.9.
 
@@ -281,7 +293,7 @@ Experiment: Heathcote, Wang & Gursul (2008). Two plates, heaved at the root in w
 | 1.82 | 1.864 / 1.643 (+13.4 %) | 16.0° / 26.1° | +3.1 % | −1.8° |
 | 1.9 | 1.984 / – | 17.5° / – | – | – |
 
-**Fig. 3 (tip history at k_G 1.82).** The inflexible plate's history lies on the experiment. The flexible plate has the right shape and phase sign, but the amplitude is too large and the lag too small.
+**Fig. 6 (tip history at k_G 1.82).** The inflexible plate's history lies on the experiment. The flexible plate has the right shape and phase sign, but the amplitude is too large and the lag too small.
 
 **Table 5c (resolution check, flexible plate, k_G 1.82).** N_span and the plate mesh were refined together (r = 2):
 - R = 1.865 against an extrapolated 1.865, GCI 0.003 % (p 5.3);
@@ -312,7 +324,7 @@ The flexible-plate discrepancy is therefore not a resolution error.
 
 **Cosmetics, optional:**
 - Table 5b prints "± 0.000" because the GCI is below 0.001.
-- The Fig. 3 legend has an entry for a GCI band that is too thin to see.
+- ~~The Fig. 3 legend has an entry for a GCI band that is too thin to see.~~ Done: Fig. 6 has no GCI band.
 - The CSV flag "Fig. 3 window shorter than 2 periods" on the sweep cases is misleading. It does not appear in the .tex.
 
 ### 2.8 Computational cost: Table 6, Table 6b, cost figure (MISSING)
@@ -344,9 +356,9 @@ The flexible-plate discrepancy is therefore not a resolution error.
 
 1. **Computational cost:** run `time_complexity`, or remove Sec. 5.1 and the cost claims.
 2. **Stiffness study:** run `physical_stiffness` (Table A2), or remove the claim from the abstract.
-3. **Table 7 coupled rows:** switch to the MC-CRM$_\ell$ coupled MMS (2.2, note 3). This is a change in the notebook; the run is done.
-4. **Caption git hashes:** remove them from the captions of Tables 4b, 4c, 4d and the flutter table. 708ee1cd no longer exists.
-5. **Flutter figure and caption:** run U = 16 longer or use its final twist (Southwell then gives 21.2 m/s, not 24.8); plot max |θ| (or nothing) for 20/24 m/s in panel (b); drop the 20/24 m/s ζ points from panel (c) (2.6).
+3. ~~**Table 7 coupled rows:** switch to the MC-CRM$_\ell$ coupled MMS.~~ Done in the figure revision. The two-way and prescribed rows now use line_mccrm; the negative-control and finite-rotation rows are labelled "CRM loads" (only CRM runs exist).
+4. ~~**Caption git hashes.**~~ Done: `paper_results.py` strips them when copying (`strip_git`).
+5. **Divergence (Fig. 8 and flutter table):** the figure is fixed: no Southwell, arrows for 20/24 m/s, no damping panel. Still open: U = 16 has not settled (fit 2.58° vs final 3.33°). Run it longer, or quote its final twist; the Southwell value in the table caption is then 21.2 m/s, not 24.8. The fitted columns of `flutter_sweep.csv` are filled for the divergent cases; decide before changing `flutter_analysis.py`. The p-k torsion and mode-1 branches merge from 18 m/s (mode tracking).
 6. **Flutter, large deflection:** state that the 16–20 m/s amplitudes are beyond the small-rotation range, or rerun those 2 cases with the finite-rotation plate.
 7. **Text updates from this report:**
    - Eq. (30) (2.1);
@@ -355,7 +367,7 @@ The flexible-plate discrepancy is therefore not a resolution error.
    - Heathcote calibration and stability paragraph (2.7);
    - thrust claim (2.7);
    - "divergence", not "flutter" (2.6).
-8. **Cosmetics, optional:** the Table 5b "± 0.000", the Fig. 3 GCI legend entry, and the CSV flag.
+8. **Cosmetics, optional:** the Table 5b "± 0.000" and the CSV flag.
 
 Older status files are out of date. These describe the state before the runs and should not be trusted:
 - `studies/paper/RESULTS_STATUS.md` (2026-12-05);

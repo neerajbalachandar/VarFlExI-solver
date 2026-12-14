@@ -55,13 +55,124 @@ def set_style() -> None:
         "ytick.right": True,
         "legend.frameon": False,
         "axes.prop_cycle": mpl.cycler(color=PALETTE),
-        "savefig.bbox": "tight",
-        "savefig.pad_inches": 0.02,
+        # Paper figures set their size exactly (layout="constrained"); no cropping of a larger canvas.
+        "savefig.bbox": "standard",
+        "savefig.pad_inches": 0.0,
+        "figure.constrained_layout.h_pad": 0.02,
+        "figure.constrained_layout.w_pad": 0.02,
+        "legend.handlelength": 2.0,
+        "legend.columnspacing": 1.2,
         "savefig.dpi": 600,
         "pdf.fonttype": 42,
         "ps.fonttype": 42,
         "figure.dpi": 150,
     })
+
+
+# --------------------------------------------------------------------------
+# Fixed colour meaning for the whole paper (figure instructions, Section 2)
+# --------------------------------------------------------------------------
+C_SIM = "#0072B2"        # VarFlExI result (any case)
+C_EXP = "k"              # experiment (Heathcote): open circle, no line
+C_REF = "0.35"           # independent reference (p-k, exact, extrapolated): dashed, no marker
+C_CTRL = "0.55"          # negative control / failed or rejected variant: dotted, open marker
+
+# Transfer operators (used only in panels that compare operators).
+OPERATOR: dict[str, dict[str, Any]] = {
+    "line_mccrm": {"color": "#0072B2", "marker": "o", "ls": "-", "filled": True, "label": r"MC-CRM$_\ell$"},
+    "crm": {"color": "#D55E00", "marker": "s", "ls": "-", "filled": True, "label": "CRM"},
+    "rbf": {"color": "#009E73", "marker": "^", "ls": "-", "filled": True, "label": "RBF"},
+    "mc_crm": {"color": C_CTRL, "marker": "s", "ls": "--", "filled": False, "label": "MC-CRM"},
+}
+
+# Quantities in the verification / convergence panels: one colour and marker per quantity, so a
+# quantity looks the same in every panel. The operator colours above are not used here, except blue
+# for the circulation, which the coupled figure requires.
+QUANTITY: dict[str, dict[str, Any]] = {
+    "gamma": {"color": "#0072B2", "marker": "o", "label": r"$\Gamma$"},
+    "force": {"color": "#000000", "marker": "s", "label": r"$F$"},
+    "cp_geom": {"color": "#44AA99", "marker": "X", "label": "CP geometry"},
+    "w": {"color": "#CC79A7", "marker": "D", "label": r"$w$"},
+    "theta": {"color": "#E69F00", "marker": "v", "label": r"$\theta$"},
+    "u0": {"color": "#56B4E9", "marker": "^", "label": r"$u_0$"},
+    "velocity": {"color": "#332288", "marker": "h", "label": r"$u$"},
+    "vorticity": {"color": "#999933", "marker": "*", "label": r"$\omega$"},
+    "scalar": {"color": "#AA4499", "marker": "p", "label": r"scalar gen.-$\alpha$"},
+    "CL": {"color": "#000000", "marker": "s", "label": r"$\overline{C}_L$"},
+    "CD": {"color": "#882255", "marker": "P", "label": r"$\overline{C}_D$"},
+    "s_tip": {"color": "#CC79A7", "marker": "D", "label": r"$\overline{s}_\mathrm{tip}$"},
+    "f1": {"color": "#AA4499", "marker": "p", "label": r"$f_1$"},
+}
+
+
+def style(color: str, marker: str | None = None, ls: str = "-", filled: bool = True, lw: float = 1.0,
+          ms: float = 3.6, **extra: Any) -> dict[str, Any]:
+    """Line2D keyword arguments: filled marker = small rotation / main result, open = companion."""
+    kw = {"color": color, "ls": ls, "lw": lw, "marker": marker, "ms": ms, "mec": color, "mew": 0.8,
+          "mfc": color if filled else "white"}
+    kw.update(extra)
+    return kw
+
+
+def refinement_axis(ax, levels: Sequence[float], axis: str = "x", fractions: bool = True) -> None:
+    """log2 axis with ticks at the refinement levels only (1, 1/2, 1/4, ... or 1, 2, 4, ...)."""
+    import matplotlib.ticker as mt
+    lv = sorted({float(v) for v in levels if np.isfinite(v) and v > 0})
+    a = ax.xaxis if axis == "x" else ax.yaxis
+    (ax.set_xscale if axis == "x" else ax.set_yscale)("log", base=2)
+    a.set_major_locator(mt.FixedLocator(lv))
+    a.set_minor_locator(mt.NullLocator())
+
+    def lab(v):
+        if fractions and v < 1:
+            n = 1 / v
+            return f"1/{round(n):d}" if abs(n - round(n)) < 1e-3 * n else f"{v:.2f}"
+        return f"{round(v):d}" if abs(v - round(v)) < 1e-3 * v else f"{v:.2g}"
+    a.set_major_formatter(mt.FixedFormatter([lab(v) for v in lv]))
+    lo, hi = min(lv), max(lv)
+    pad = (hi / lo) ** 0.07 if hi > lo else 1.3
+    (ax.set_xlim if axis == "x" else ax.set_ylim)(lo / pad, hi * pad)
+
+
+def log_y(ax, lo: float, hi: float) -> None:
+    """log10 y-axis with labels only at whole decades (10^k)."""
+    import matplotlib.ticker as mt
+    ax.set_yscale("log")
+    ax.set_ylim(lo, hi)
+    ax.yaxis.set_major_locator(mt.LogLocator(base=10, numticks=30))
+    ax.yaxis.set_minor_locator(mt.LogLocator(base=10, subs=np.arange(2, 10) * 0.1, numticks=30))
+    ax.yaxis.set_minor_formatter(mt.NullFormatter())
+
+
+def slope_triangle(ax, x: float, y: float, p: float, below: bool = True, width: float = 1.0,
+                   color: str = C_REF, fontsize: float = 7) -> None:
+    """Small slope triangle of order p with its right corner at (x, y), spanning ``width`` octaves
+    in x (log2) to the left. ``below``: the triangle hangs under the hypotenuse (label under it)."""
+    x0, x1 = x / 2 ** width, x
+    y0, y1 = y / (x1 / x0) ** p, y
+    if below:
+        xs, ys = [x0, x1, x1, x0], [y0, y1, y0, y0]
+        tx, ty, ha, va = np.sqrt(x0 * x1), y0, "center", "top"
+    else:
+        xs, ys = [x0, x1, x0, x0], [y0, y1, y1, y0]
+        tx, ty, ha, va = np.sqrt(x0 * x1), y1, "center", "bottom"
+    ax.plot(xs, ys, color=color, lw=0.6, zorder=1, solid_joinstyle="miter")
+    off = (0, -1.5) if below else (0, 1.5)
+    ax.annotate(f"{p:g}", (tx, ty), xytext=off, textcoords="offset points", ha=ha, va=va,
+                fontsize=fontsize, color=color)
+
+
+def direct_label(ax, x: float, y: float, text: str, color: str, dx_pt: float = 3.0, dy_pt: float = 0.0,
+                 ha: str = "left", va: str = "center", fontsize: float = 7) -> None:
+    """Label at a curve end in the curve's colour (instead of a legend)."""
+    ax.annotate(text, (x, y), xytext=(dx_pt, dy_pt), textcoords="offset points", ha=ha, va=va,
+                fontsize=fontsize, color=color)
+
+
+def panel_letter(ax, letter: str, title: str | None = None, x: float = 0.03, y: float = 0.97) -> None:
+    """"(a)" in the upper-left corner inside the axes, optionally followed by a short condition."""
+    txt = f"({letter})" + (f" {title}" if title else "")
+    ax.text(x, y, txt, transform=ax.transAxes, ha="left", va="top", fontsize=8)
 
 
 def savefig(fig, path: Path | str) -> Path:

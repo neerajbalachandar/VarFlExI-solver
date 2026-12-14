@@ -1,0 +1,122 @@
+% Figure environments and caption drafts for the CMAME manuscript.
+% Files: studies/paper/figures/<stem>.pdf (written by paper_results.py); copy them to the
+% manuscript's figures/ folder. Numbers in the captions are from the result files of the run
+% recorded in studies/paper/tables/paper_results_report.md.
+
+% --- Section 3 (coupling methodology) ------------------------------------------------------
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_interface.pdf}
+  \caption{Interface discretisation. (a) P2 plate mesh and two aerodynamic panels whose edges cut plate
+  cells; each panel carries its force at the force point $\mathbf{x}_a$ on the bound vortex ($c/4$) and
+  imposes no-penetration at the control point ($3c/4$). (b) Load map $T_F$ (MC-CRM$_\ell$): nodal loads of
+  panel~1 for a vertical unit force, computed with the production operator; the weights sum to one,
+  reproduce the moment about $\mathbf{x}_a$ and can be negative. (c) Geometry map $G$: the leading-edge
+  station displacement is the mean of the plate trace over the panel's edge segment (illustrative field
+  $w=(y/b)^2$).}
+  \label{fig:interface}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_time_step.pdf}
+  \caption{One staggered step. The plate state $\mathbf{q}^n$ gives the wing geometry
+  $\mathbf{X}^n=\mathbf{X}^0+G\mathbf{q}^n$; the rVPM, whose particles were advanced with the wing at
+  $\mathbf{X}^{n-1}$, moves the wing to $\mathbf{X}^n$, solves $\Gamma^n$ and returns the panel forces
+  $\mathbf{F}^n$. The plate takes one generalized-$\alpha$ step to $t_{n+1}$ with the load extrapolated to
+  the stage time $t_{n+1-\alpha_f}$ ($\alpha_f=0.474$, $\rho_\infty=0.9$); there are no sub-iterations and
+  no relaxation.}
+  \label{fig:time_step}
+\end{figure*}
+
+% --- Section 4.1 (work conservation) --------------------------------------------------------
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_work_conservation.pdf}
+  \caption{Interface work defect on non-matching meshes for the CRM, MC-CRM, MC-CRM$_\ell$ and RBF load
+  maps (CRM geometry map, elliptic load) under panel refinement: (a) twist field, (b) bending field;
+  (c) error of the plate response to the transferred load against the response to the continuum line
+  load. The plain CRM does not converge for twist ($e_W\approx0.50$ at every resolution); the
+  moment-conserving maps converge at second order (MC-CRM$_\ell$: $e_W=1.3\times10^{-5}$ at
+  $n_\mathrm{span}=160$).}
+  \label{fig:work_conservation}
+\end{figure*}
+
+% --- Section 4.2 (verification, MMS) --------------------------------------------------------
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig4_mms_components.pdf}
+  \caption{Component MMS. (a) Plate spatial errors, $L^2$ of $u_0$, $w$, $\theta_y$ and $H^1$ of $w$
+  (dashed), small rotations filled, finite rotations open; (b) plate temporal errors with the production
+  generalized-$\alpha$ parameters and the scalar generalized-$\alpha$ test; (c) force transfer (solid,
+  plate response) and geometry transfer (dashed, leading-edge displacement) under panel refinement;
+  (d) free-space rVPM velocity and vorticity errors. Observed orders in Table~\ref{tab:mms_orders}.}
+  \label{fig:mms_components}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig5_mms_coupled.pdf}
+  \caption{Coupled MMS under simultaneous refinement $r$ of all discretisation parameters. (a) Interface:
+  circulation $\Gamma$ of the two-way, prescribed-structure and negative-control (surface velocity
+  omitted) runs, panel force $F$ and control-point geometry; (b) plate errors, small rotations
+  (MC-CRM$_\ell$ loads, filled) and finite rotations (CRM loads, open); (c) particle-field errors at the
+  control points and on the reconstruction grid. Omitting the surface velocity stalls $\Gamma$ at about
+  1\,\% (order 0.43).}
+  \label{fig:mms_coupled}
+\end{figure*}
+
+% --- Section 4.3 (validation, Heathcote et al. 2008) ----------------------------------------
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig6_heathcote_history.pdf}
+  \caption{Tip displacement over two heave periods at $k_G=1.82$ for the flexible (a) and inflexible (b)
+  plate: prescribed root motion, VarFlExI tip and the measurements of Heathcote et al.\ (2008). The
+  amplitude ratio is 1.864 (flexible) and 1.165 (inflexible) against 1.643 and 1.130 measured
+  (Table~\ref{tab:heathcote_results}).}
+  \label{fig:heathcote_history}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig7_heathcote_sweep.pdf}
+  \caption{Tip-to-root amplitude ratio (a, b) and tip phase lag (c, d) against $k_G$ for the flexible
+  (left) and inflexible (right) plate, VarFlExI against Heathcote et al.\ (2008). For the flexible plate
+  the amplitude is over-predicted and the phase lag under-predicted above $k_G\approx1$ (13\,\% and
+  $10^\circ$ at $k_G=1.82$).}
+  \label{fig:heathcote_sweep}
+\end{figure*}
+
+% --- Section 4.4 (static divergence) --------------------------------------------------------
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig8_divergence.pdf}
+  \caption{Static aeroelastic divergence of the soft plate ($E=2\times10^7$\,Pa, AoA $2^\circ$).
+  (a) First torsion frequency from the coupled runs and from the linear p-k analysis, with the p-k
+  divergence speed $U_D=19.8$\,m/s; (b) static tip twist of the runs that reach a steady state
+  ($0.42^\circ$, $1.15^\circ$, $2.58^\circ$ at 8, 12, 16\,m/s), while the runs at 20 and 24\,m/s diverge;
+  (c) tip-twist histories at 16 and 20\,m/s.}
+  \label{fig:divergence}
+\end{figure*}
+
+% --- Appendix A (discretisation convergence) ------------------------------------------------
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/figA1_convergence.pdf}
+  \caption{Relative difference to the Richardson extrapolate of the mean lift and drag coefficients, mean
+  tip deflection and first structural frequency under refinement of (a) $\Delta t$, (b)
+  $N_\mathrm{span}$, (c) particles shed per step and (d) the plate mesh ($h/h_\mathrm{finest}=1$ is the
+  finest level). All differences are below 5\,\% on the coarsest level, and GCI$_\mathrm{fine}\le0.66$\,\%
+  (Table~\ref{tab:convergence_gci}).}
+  \label{fig:convergence}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/figA2_sweep_solutions.pdf}
+  \caption{Solutions of the $N_\mathrm{span}$ refinement over the averaging window $t^*\in[40,66.7]$:
+  (a) tip deflection, (b) lift coefficient, (c) time-averaged sectional lift near the tip. $C_L$ decreases
+  monotonically with $N_\mathrm{span}$ (0.614, 0.609, 0.607 for $N_\mathrm{span}=40$, 80, 160), and the
+  coarsest level over-predicts the tip-deflection amplitude.}
+  \label{fig:nspan_solutions}
+\end{figure*}

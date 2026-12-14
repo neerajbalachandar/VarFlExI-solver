@@ -19,9 +19,10 @@
 # This notebook (paired with `paper_results.py`) is the **only** place that writes paper
 # figures and tables. It reads the results of the study folders and writes
 #
-# * `studies/paper/figures/` : `fig3_heathcote_tip_history`, `fig4_heathcote_amplitude_ratio`,
-#   `fig4b_heathcote_phase_lag`, `fig5_mms`, `fig_time_complexity`,
-#   `figA1_convergence` (Appendix A, conv_* sets), `fig_flutter` (U-sweep, revision plan P1); the legacy
+# * `studies/paper/figures/` (drawn by `paper_figures.py`): `fig1_interface`, `fig2_time_step`,
+#   `fig3_work_conservation`, `fig4_mms_components`, `fig5_mms_coupled`, `fig6_heathcote_history`,
+#   `fig7_heathcote_sweep`, `fig8_divergence`, `figA1_convergence`, `figA2_sweep_solutions`,
+#   `fig_time_complexity` (only when the time-complexity set exists); the legacy
 #   `fig6_dt_tip_displacement`, `fig7_dt_lift`, `fig8_nspan_lift`, `fig9_pps_lift_drag` only if the old
 #   paper_* sweeps were run (PDF for the manuscript + PNG preview);
 # * `studies/paper/tables/` : `table3_baseline`, `table4_work_conservation`, `table4b_wc_refinement`,
@@ -43,6 +44,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import tempfile
 import math
@@ -72,6 +74,9 @@ if "ipykernel" not in sys.modules:
 import matplotlib.pyplot as plt  # noqa: E402
 
 import varflexi_post as vp  # noqa: E402
+
+sys.path.insert(0, str(HERE))
+import paper_figures as PF  # noqa: E402  (all paper figures; style rules in its docstring)
 
 warnings.filterwarnings("ignore", category=RuntimeWarning, message="Mean of empty slice")
 vp.set_style()
@@ -159,6 +164,13 @@ def yload(p: Path) -> dict:
 BASE = {g: yload(STUDIES / "common" / "baseline" / f"{g}_params.yaml") for g in ("solid", "fluid", "coupling")}
 
 
+def strip_git(text: str) -> str:
+    """Remove provenance stamps ("git 708ee1cd+, baseline \\texttt{...}." / ". git 8a2b3a14+.") from captions;
+    provenance stays in the result files, not in the manuscript."""
+    text = re.sub(r"\s*git [0-9a-f]{7,40}\+?, baseline \\texttt\{[^}]*\}\.", "", text)
+    return re.sub(r"\s*git [0-9a-f]{7,40}\+?\.", "", text)
+
+
 def copy_table(item: str, src: Path, stem: str, why: str, allow_smoke: bool | None = None) -> None:
     """Copy a study's LaTeX table (and its .csv, if any) to the paper tables. A table whose caption says
     it was built from a smoke set is only accepted in --smoke mode."""
@@ -166,7 +178,7 @@ def copy_table(item: str, src: Path, stem: str, why: str, allow_smoke: bool | No
     if not src.exists():
         skip(item, stem, TAB, why)
         return
-    text = src.read_text()
+    text = strip_git(src.read_text())
     if "SMOKE" in text.upper() and not allow_smoke:
         skip(item, stem, TAB, f"{src.relative_to(STUDIES)} was built from a smoke set; {why}")
         return
@@ -269,7 +281,32 @@ copy_table("Table 4d (coupled interface energy balance)", WCT / "wc_table3_coupl
            "run work_conservation ./run.sh paper (set operators) + --analyse-only")
 
 # %% [markdown]
-# ## Heathcote validation: Table 5, Fig. 3, Fig. 4
+# ## Figs. 1-3: interface schematic (production operators), staggered step, work conservation
+
+# %%
+p = PF.fig1_interface(save)
+if p:
+    done("Fig. 1 (interface: meshes, load map T_F, geometry map G)", p,
+         "line_mccrm / CRM operators of coupling/utils on a 3x5 plate with 2 non-matching panels")
+else:
+    skip("Fig. 1 (interface: meshes, load map T_F, geometry map G)", "fig1_interface", FIG,
+         f"FEniCS operators not available in this kernel: {PF.IMPORT_ERROR} (source studies/common/env.sh)")
+p = PF.fig2_time_step(BASE["solid"], save)
+if p:
+    done("Fig. 2 (staggered time step)", p, f"load_time_level {BASE['solid'].get('load_time_level', 'extrapolated')}")
+else:
+    skip("Fig. 2 (staggered time step)", "fig2_time_step", FIG, "alpha_f missing in common/baseline/solid_params.yaml")
+WC_METRICS = STUDIES / "work_conservation" / "results" / "operator" / "metrics.csv"
+p = PF.fig3_work_conservation(WC_METRICS, ROOT / yload(STUDIES / "mms" / "mms_config.yaml").get(
+    "output_dir", "studies/mms/results") / "transfer", save)
+if p:
+    done("Fig. 3 (work defect of the transfer operators, non-matching)", p)
+else:
+    skip("Fig. 3 (work defect of the transfer operators, non-matching)", "fig3_work_conservation", FIG,
+         "run work_conservation ./run.sh operator")
+
+# %% [markdown]
+# ## Heathcote validation: Table 5, Fig. 6, Fig. 7
 
 # %%
 import heathcote_analysis as ha  # noqa: E402
@@ -319,23 +356,19 @@ done("Table 5 (Heathcote parameters)", p, "" if p else "heathcote cases.yaml mis
 hc_results = ha.collect(HC / "results", HC_SETS) if (HC / "results").is_dir() else []
 hc_exp = ha.load_experiment()
 hc_gci = ha.resolution_gci(hc_results)
-if any(r.set_name in HC_SETS and abs(r["kG"] - 1.82) < 1e-6 and "R" in r.info for r in hc_results):
-    done("Fig. 3 (Heathcote tip history, kG 1.82)", ha.fig3(hc_results, hc_exp, hc_gci, outdir=FIG,
-                                                            fname="fig3_heathcote_tip_history"))
+for _old in ("fig3_heathcote_tip_history", "fig4_heathcote_amplitude_ratio", "fig4b_heathcote_phase_lag"):
+    _forget(_old, FIG)                     # superseded by fig6_heathcote_history / fig7_heathcote_sweep
+p = PF.fig6_heathcote_history(ha, hc_results, hc_exp, save)
+if p:
+    done("Fig. 6 (Heathcote tip history, kG 1.82)", p)
 else:
-    skip("Fig. 3 (Heathcote tip history, kG 1.82)", "fig3_heathcote_tip_history", FIG,
-         "no completed fig3_kg182 case (fluid-stability candidate first, README)")
-if sum(1 for r in hc_results if "R" in r.info) >= 3:
-    done("Fig. 4 (Heathcote a_tip/a_root vs kG)", ha.fig4(hc_results, hc_exp, outdir=FIG,
-                                                          fname="fig4_heathcote_amplitude_ratio"))
+    skip("Fig. 6 (Heathcote tip history, kG 1.82)", "fig6_heathcote_history", FIG,
+         "no completed fig3_kg182 case")
+p = PF.fig7_heathcote_sweep(ha, hc_results, hc_exp, save) if sum(1 for r in hc_results if "R" in r.info) >= 3 else None
+if p:
+    done("Fig. 7 (Heathcote a_tip/a_root and phase lag vs kG)", p)
 else:
-    skip("Fig. 4 (Heathcote a_tip/a_root vs kG)", "fig4_heathcote_amplitude_ratio", FIG,
-         "fewer than 3 fitted cases (run fig4_kg_sweep)")
-if sum(1 for r in hc_results if "R" in r.info) >= 3:
-    done("Fig. 4b (Heathcote phase lag vs kG, cf. Heathcote Fig. 5b)",
-         ha.fig_phase(hc_results, hc_exp, outdir=FIG, fname="fig4b_heathcote_phase_lag"))
-else:
-    skip("Fig. 4b (Heathcote phase lag vs kG, cf. Heathcote Fig. 5b)", "fig4b_heathcote_phase_lag", FIG,
+    skip("Fig. 7 (Heathcote a_tip/a_root and phase lag vs kG)", "fig7_heathcote_sweep", FIG,
          "fewer than 3 fitted cases (run fig4_kg_sweep)")
 # The ramp-independence, wake-sphere and stability sets were dropped from the validation (only the
 # resolution check is kept, heathcote_validation/README.md).
@@ -612,10 +645,10 @@ else:
     done("Table 6b (cost exponents)", p)
 
 # %% [markdown]
-# ## MMS: Table 7 (observed orders), Fig. 5, Table 9 (reconstruction), Table 11 (parameters)
+# ## MMS: Table 7 (observed orders), Figs. 4-5, Table 9 (reconstruction), Table 11 (parameters)
 
 # %%
-from fig5_plot import ls_order, plot_fig5, plot_fig5_finite  # noqa: E402
+from fig5_plot import ls_order  # noqa: E402
 
 MMS_CFG = yload(STUDIES / "mms" / "mms_config.yaml")
 MMS_RES = ROOT / MMS_CFG.get("output_dir", "studies/mms/results")
@@ -626,9 +659,12 @@ def _rd(rel: str) -> pd.DataFrame | None:
     return pd.read_csv(f) if f.exists() else None
 
 
-def _coupled(variant: str) -> pd.DataFrame | None:
+MMS_PROD = MMS_RES / "line_mccrm"        # coupled runs with the production load transfer (MC-CRM_l)
+
+
+def _coupled(variant: str, base: Path = MMS_PROD) -> pd.DataFrame | None:
     recs = []
-    for d in sorted((MMS_RES / "coupled" / variant).glob("level_*"), key=lambda p: int(p.name.split("_")[1])):
+    for d in sorted((base / "coupled" / variant).glob("level_*"), key=lambda p: int(p.name.split("_")[1])):
         f = d / "case_errors.json"
         if f.exists():
             e = json.loads(f.read_text())
@@ -654,7 +690,10 @@ def table7_mms() -> Path | None:
     F = {m: _rd(f"transfer/transfer_force_{m}.csv") for m in ("crm", "mc_crm", "line_mccrm", "rbf", "rbf_p2")}
     D = {m: _rd(f"transfer/transfer_displacement_{m}.csv") for m in ("crm", "rbf", "trace", "rbf_p2")}
     vs, vt = _rd("vpm/vpm_spatial.csv"), _rd("vpm/vpm_temporal_selfconvergence.csv")
-    tw, pr, ng = _coupled("two_way"), _coupled("prescribed_structure"), _coupled("bc_without_surface_velocity")
+    # two-way and prescribed structure: production transfer (line_mccrm); the negative control and the
+    # finite-rotation coupled case exist only as CRM runs and are labelled as such.
+    tw, pr = _coupled("two_way"), _coupled("prescribed_structure")
+    ng = _coupled("bc_without_surface_velocity", MMS_RES)
     for df in (tw, pr, ng):
         if df is not None:
             df["x"] = 1.0 / df["r"]
@@ -678,13 +717,13 @@ def table7_mms() -> Path | None:
          rf"{_o(tw, 'x', 'solid_e_theta_y')}, {_o(tw, 'x', 'solid_e_u')}; particle fields (control-point velocity, "
          rf"grid velocity, grid vorticity): {_o(tw, 'x', 'e_vvpm_cp')}, {_o(tw, 'x', 'e_grid_u_ring')}, "
          rf"{_o(tw, 'x', 'e_grid_omega')}"],
-        ["Control cases", rf"Prescribed-structure circulation: {_o(pr, 'x', 'e_gamma')}; surface velocity omitted: "
-         rf"{_o(ng, 'x', 'e_gamma')}"],
+        ["Control cases", rf"Prescribed-structure circulation: {_o(pr, 'x', 'e_gamma')}; surface velocity omitted "
+         rf"(CRM loads): {_o(ng, 'x', 'e_gamma')}"],
     ]
     # Finite rotations (rotation_model finite, geometrically exact director plate)
     spf = _rd("structural/structural_spatial_finite.csv")
     tmf = _rd("structural/structural_temporal_finite_production_alpha_selfconvergence.csv")
-    twf = _coupled("two_way_finite")
+    twf = _coupled("two_way_finite", MMS_RES)
     if twf is not None:
         twf["x"] = 1.0 / twf["r"]
     if spf is not None or tmf is not None:
@@ -698,13 +737,14 @@ def table7_mms() -> Path | None:
                      rf"temporal, successive-$\Delta t$ differences ($u_0$, $w$, $\theta_x$, $\theta_y$): "
                      rf"{_o(tmf, 'dt', 'd_u')}, {_o(tmf, 'dt', 'd_w')}, {_o(tmf, 'dt', 'd_theta_x')}, {_o(tmf, 'dt', 'd_theta_y')}"])
     if twf is not None:
-        rows.append([f"Coupled, two-way, finite rotations ({lv(twf)})",
+        rows.append([f"Coupled, two-way, finite rotations, CRM loads ({lv(twf)})",
                      rf"Circulation, panel force: {_o(twf, 'x', 'e_gamma')}, {_o(twf, 'x', 'e_force')}; "
                      rf"plate ($w$, $\theta_x$, $\theta_y$, $u_0$): {_o(twf, 'x', 'solid_e_w')}, {_o(twf, 'x', 'solid_e_theta_x')}, "
                      rf"{_o(twf, 'x', 'solid_e_theta_y')}, {_o(twf, 'x', 'solid_e_u')}"])
     p = TAB / "table7_mms_orders.tex"
     lines = ["\\begin{table*}[t]", "\\centering",
-             "\\caption{Least-squares observed orders in the MMS studies (all refinement levels).}",
+             "\\caption{Least-squares observed orders in the MMS studies (all refinement levels). Coupled rows "
+             "use the production load transfer MC-CRM$_\\ell$ unless marked CRM.}",
              "\\label{tab:mms_orders}", "\\begin{tabularx}{\\textwidth}{lX}", "\\toprule",
              "Study & Observed orders \\\\", "\\midrule", *[f"{a} & {b} \\\\" for a, b in rows],
              "\\bottomrule", "\\end{tabularx}", "\\end{table*}", ""]
@@ -714,24 +754,26 @@ def table7_mms() -> Path | None:
 
 p = table7_mms()
 done("Table 7 (MMS observed orders)", p, "" if p else "run studies/mms ./run.sh all")
-paths = plot_fig5(MMS_RES, FIG) if MMS_RES.is_dir() else []
-if paths:
-    done("Fig. 5 (MMS convergence)", paths[0])
+for _old in ("fig5_mms", "fig5b_mms_finite"):
+    _forget(_old, FIG)                     # superseded by fig4_mms_components / fig5_mms_coupled
+p = PF.fig4_mms_components(MMS_RES, save) if MMS_RES.is_dir() else None
+if p:
+    done("Fig. 4 (MMS components: plate space/time, transfer, rVPM space)", p)
 else:
-    skip("Fig. 5 (MMS convergence)", "fig5_mms", FIG, "no MMS results")
-paths = plot_fig5_finite(MMS_RES, FIG) if MMS_RES.is_dir() else []
-if paths:
-    done("Fig. 5b (MMS, finite rotations)", paths[0])
+    skip("Fig. 4 (MMS components: plate space/time, transfer, rVPM space)", "fig4_mms_components", FIG,
+         "no MMS component results (studies/mms ./run.sh all)")
+p = PF.fig5_mms_coupled(MMS_RES, save) if MMS_RES.is_dir() else None
+if p:
+    done("Fig. 5 (coupled MMS)", p, "two-way and prescribed: line_mccrm; negative control and finite rotations: CRM")
 else:
-    skip("Fig. 5b (MMS, finite rotations)", "fig5b_mms_finite", FIG,
-         "run studies/mms ./run.sh finite (structural finite parts + coupled two_way_finite)")
+    skip("Fig. 5 (coupled MMS)", "fig5_mms_coupled", FIG, "no coupled MMS levels")
 
 
 def table9_reconstruction() -> Path | None:
     """Eulerian reconstruction settings per coupled two-way level (paper Appendix Table 9)."""
     g = MMS_CFG.get("coupled", {}).get("grid", {})
     lv = []
-    for d in sorted((MMS_RES / "coupled" / "two_way").glob("level_*"), key=lambda p: int(p.name.split("_")[1])):
+    for d in sorted((MMS_PROD / "coupled" / "two_way").glob("level_*"), key=lambda p: int(p.name.split("_")[1])):
         f = d / "fluid_mms_history.jsonl"
         if not f.exists():
             continue
@@ -991,131 +1033,6 @@ def tableA1_gci():
     return p, data
 
 
-def figA1_convergence(data) -> Path | None:
-    use = [k for k in CONV if k in data]
-    if not use:
-        return None
-    ncol = min(3, len(use))
-    nrow = int(math.ceil(len(use) / ncol))
-    fig, axes = plt.subplots(nrow, ncol, figsize=(vp.DOUBLE_COLUMN, 0.3 * vp.DOUBLE_COLUMN * nrow), squeeze=False)
-    for ax, set_name in zip(axes.flat, use):
-        cases, meta, ct = data[set_name]
-        lev = sorted([c for c in cases if c.complete and np.isfinite(c.h)], key=lambda c: c.h)
-        if len(lev) < 2:
-            ax.axis("off")
-            continue
-        h = np.array([c.h for c in lev])
-        drawn = []
-        for i, q in enumerate(A_QOIS):
-            fv = np.array([c.scalars.get(q, np.nan) for c in lev])
-            row = ct[ct.qoi == q]
-            fe = float(row["f_ext"].iloc[0]) if not row.empty and "f_ext" in row and np.isfinite(row["f_ext"].iloc[0]) else np.nan
-            if np.isfinite(fe) and fe != 0:
-                e, hh = np.abs(fv - fe) / abs(fe), h
-            elif np.isfinite(fv[0]) and fv[0] != 0:
-                e, hh = np.abs(fv[1:] - fv[0]) / abs(fv[0]), h[1:]
-            else:
-                continue
-            ok = np.isfinite(e) & (e > 0)
-            if ok.sum() < 2:
-                continue
-            ax.loglog(hh[ok] / h.min(), e[ok], marker=vp.MARKERS[i % len(vp.MARKERS)], ms=3, lw=0.8, mfc="white",
-                      color=vp.PALETTE[i], label=sa.QOIS[q]["tex"])
-            drawn.append(e[ok])
-        pf = meta.get("formal_order")
-        if drawn and pf:
-            x = np.array([1.0, (h.max() / h.min())])
-            y0 = np.nanmedian([d[0] for d in drawn])
-            ax.loglog(x, y0 * x ** pf, "k--", lw=0.6, label=f"slope {pf:g}")
-        ax.set_title(CONV_TITLE.get(set_name, set_name), fontsize=7)
-        ax.set_xlabel(r"$h/h_\mathrm{finest}$")
-        ax.set_ylabel(r"$|f_h-f_\mathrm{ext}|/|f_\mathrm{ext}|$")
-        ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
-        ax.legend(fontsize=5.5, loc="lower right")
-    for ax in list(axes.flat)[len(use):]:
-        ax.axis("off")
-    fig.tight_layout()
-    return save(fig, "figA1_convergence")
-
-
-def figA2_sweep_solutions() -> Path | None:
-    """The solution itself for every refinement level (complements the error plot of Fig. A1).
-
-    One row per refined parameter; columns: tip deflection and C_L against t* over the whole run (zoom on
-    the averaging window inset), and the time-mean spanwise C_l(y/b) and C_d(y/b) over that window.
-    Levels are coloured coarse (dark) to fine (light).
-    """
-    rows = []
-    for set_name in CONV:
-        cases, meta = sweep(set_name)
-        cases = sorted(cases, key=lambda c: -c.h if np.isfinite(c.h) else 0.0)
-        if len(cases) >= 2 and "stations" in cases[0].series:
-            rows.append((set_name, cases, meta))
-    if not rows:
-        return None
-    ls = ["-", "--", "-.", ":"]
-    fig, axes = plt.subplots(len(rows), 4, figsize=(vp.DOUBLE_COLUMN, 0.245 * vp.DOUBLE_COLUMN * len(rows)),
-                             squeeze=False)
-    for r, (set_name, cases, meta) in enumerate(rows):
-        a = axes[r]
-        win = meta.get("mean_window_tstar") or [0.6 * cases[0].series["aero_tstar"].max(),
-                                                cases[0].series["aero_tstar"].max()]
-        win = (float(win[0]), float(win[1]))
-        n = len(cases)
-        cols = [matplotlib.cm.viridis(0.85 * i / max(1, n - 1)) for i in range(n)]
-        for i, c in enumerate(cases):
-            kw = dict(color=cols[i], ls=ls[i % 4], lw=0.9, label=c.label)
-            a[0].plot(c.series["tip_tstar"], 1e3 * c.series["tip_sstar"], **kw)
-            a[1].plot(c.series["aero_tstar"], c.series["cl"], **kw)
-            st = c.series["stations"]
-            sub = st[(st["tstar"] >= win[0]) & (st["tstar"] <= win[1] + 1e-9)]
-            prof = sub.groupby("station").agg(y=("y_cp_m", "mean"), l=("cl_section", "mean"),
-                                              d=("cd_section", "mean")).sort_values("y")
-            yb = prof["y"] / c.series["scales"]["span"]
-            a[2].plot(yb, prof["l"], **kw)
-            a[3].plot(yb, prof["d"], **kw)
-        t_end = min(c.series["aero_tstar"].max() for c in cases)
-        for k, key, tkey, scale in ((0, "tip_sstar", "tip_tstar", 1e3), (1, "cl", "aero_tstar", 1.0)):
-            a[k].axvspan(*win, color="0.92", lw=0, zorder=0)
-            a[k].set_xlim(0, t_end)
-            late = np.concatenate([scale * c.series[key][c.series[tkey] >= 2.0] for c in cases])
-            late = late[np.isfinite(late)]
-            lo, hi = np.percentile(late, [0.2, 99.8])
-            # headroom above the curves for the zoom inset
-            a[k].set_ylim(min(0.0, lo), hi + (0.75 if k == 0 else 0.9) * (hi - min(0.0, lo)))
-            ins = a[k].inset_axes([0.30, 0.60, 0.50, 0.37])
-            vals = []
-            for i, c in enumerate(cases):
-                t, v = c.series[tkey], scale * c.series[key]
-                m = (t >= win[0]) & (t <= win[1] + 1e-9)
-                ins.plot(t[m], v[m], color=cols[i], ls=ls[i % 4], lw=0.7)
-                vals.append(v[m])
-            v = np.concatenate(vals)
-            v = v[np.isfinite(v)]
-            lo, hi = np.percentile(v, [0.5, 99.5])
-            pad = 0.12 * (hi - lo if hi > lo else abs(hi) + 1e-12)
-            ins.set_xlim(*win)
-            ins.set_ylim(lo - pad, hi + pad)
-            ins.tick_params(labelsize=4.5, length=1.5, pad=1)
-            ins.yaxis.tick_right()
-            ins.patch.set_alpha(0.9)
-        a[0].set_ylabel(r"$10^3\,s_\mathrm{tip}/c_\mathrm{ref}$")
-        a[1].set_ylabel(r"$C_L$")
-        a[2].set_ylabel(r"$\overline{C}_l$")
-        a[3].set_ylabel(r"$\overline{C}_d$")
-        for k in (2, 3):
-            a[k].set_xlim(0, 1)
-        a[2].legend(fontsize=5.2, loc="lower center", title=CONV_TITLE.get(set_name, set_name), title_fontsize=5.5,
-                    handlelength=2.2)
-        for k in range(4):
-            _tag(a[k], f"{'abcdefgh'[r]}{k + 1}", "ul" if k < 2 else "lr")
-        if r == len(rows) - 1:
-            for k, xl in enumerate([r"$tU_\infty/c_\mathrm{ref}$"] * 2 + [r"$y/b$"] * 2):
-                a[k].set_xlabel(xl)
-    fig.tight_layout(h_pad=0.5, w_pad=0.6)
-    return save(fig, "figA2_sweep_solutions")
-
-
 def tableA2_stiffness() -> Path | None:
     if SMOKE or "physical_stiffness" not in SPEC["sets"]:
         return None
@@ -1146,13 +1063,21 @@ if pA1 is None:
     skip("Table A1 (convergence, observed order, GCI)", "tableA1_convergence_gci", TAB,
          "conv_* sets not run (parameter_sweeps ./run.sh paper)")
     skip("Fig. A1 (convergence)", "figA1_convergence", FIG, "conv_* sets not run")
+    skip("Fig. A2 (N_span solutions: tip deflection, C_L, spanwise C_l per level)", "figA2_sweep_solutions", FIG,
+         "conv_* sets not run")
 else:
     done("Table A1 (convergence, observed order, GCI)", pA1)
-    p = figA1_convergence(A_DATA)
-    done("Fig. A1 (convergence)", p, "" if p else "fewer than 2 completed levels")
-    p = figA2_sweep_solutions()
-    done("Fig. A2 (sweep solutions: tip deflection, C_L, spanwise C_l and C_d per level)", p,
-         "" if p else "fewer than 2 completed levels with station loads")
+    p = PF.figA1_convergence(A_DATA, save)
+    if p:
+        done("Fig. A1 (convergence)", p)
+    else:
+        skip("Fig. A1 (convergence)", "figA1_convergence", FIG, "fewer than 2 completed levels")
+    p = PF.figA2_nspan_solutions(*A_DATA["conv_nspan"][:2], save) if "conv_nspan" in A_DATA else None
+    if p:
+        done("Fig. A2 (N_span solutions: tip deflection, C_L, spanwise C_l per level)", p)
+    else:
+        skip("Fig. A2 (N_span solutions: tip deflection, C_L, spanwise C_l per level)", "figA2_sweep_solutions", FIG,
+             "conv_nspan has fewer than 2 completed levels with station loads")
 p = tableA2_stiffness()
 if p is None:
     skip("Table A2 (stiffness parameter study)", "tableA2_physical_stiffness", TAB, "set physical_stiffness not run")
@@ -1286,20 +1211,25 @@ def flutter_items() -> tuple[Path | None, Path | None]:
     sw = fa.southwell(t)
     t.to_csv(TAB / "table_flutter.csv", index=False)
     pt = fa.latex(t, sw, pk, TAB / "table_flutter.tex")
+    pt.write_text(strip_git(pt.read_text()))
     if SMOKE:
         pt.write_text(pt.read_text().replace(r"\caption{", r"\caption{SMOKE TEST, NOT A RESULT. ", 1))
-    pf = fa.figure(cases, t, sw, pk, roots, path=FIG / "fig_flutter")
+    p8 = PF.fig8_divergence(fa, cases, t, pk, roots, save)
     plt.close("all")
-    return pt, pf
+    return pt, p8
 
 
-pt, pf = flutter_items()
+_forget("fig_flutter", FIG)                # superseded by fig8_divergence
+pt, p8 = flutter_items()
 if pt is None:
     skip("Table flutter (U-sweep)", "table_flutter", TAB, f"flutter set {FL_SET} not run (flutter ./run.sh paper)")
-    skip("Fig. flutter (U-sweep)", "fig_flutter", FIG, f"flutter set {FL_SET} not run")
+    skip("Fig. 8 (static divergence, U-sweep)", "fig8_divergence", FIG, f"flutter set {FL_SET} not run")
 else:
     done("Table flutter (U-sweep)", pt)
-    done("Fig. flutter (U-sweep)", pf)
+    if p8:
+        done("Fig. 8 (static divergence, U-sweep)", p8)
+    else:
+        skip("Fig. 8 (static divergence, U-sweep)", "fig8_divergence", FIG, "no twist_static in the sweep table")
 
 # %% [markdown]
 # ## Finite-rotation plate: verification gate (`studies/finite_rotations`, TODO 2)
@@ -1312,7 +1242,19 @@ copy_table("Table finite-rotation gate", STUDIES / "finite_rotations" / "tables"
 # ## Report
 
 # %%
+RENAMED = [  # figure files replaced in the figure revision (old files are deleted by this script)
+    ("fig3_heathcote_tip_history", "fig6_heathcote_history"),
+    ("fig4_heathcote_amplitude_ratio + fig4b_heathcote_phase_lag", "fig7_heathcote_sweep"),
+    ("fig5_mms (component panels)", "fig4_mms_components"),
+    ("fig5_mms (coupled panel) + fig5b_mms_finite", "fig5_mms_coupled"),
+    ("fig_flutter", "fig8_divergence"),
+    ("figA1_convergence (old layout)", "figA1_convergence"),
+    ("figA2_sweep_solutions (4x4 with insets)", "figA2_sweep_solutions (N_span row only)"),
+    ("(new)", "fig1_interface, fig2_time_step, fig3_work_conservation"),
+]
 rep = pd.DataFrame(REPORT)
 (TAB / "paper_results_report.md").write_text(
-    f"# Paper results ({'SMOKE TEST, not results' if SMOKE else 'paper'})\n\n" + rep.to_markdown(index=False) + "\n")
+    f"# Paper results ({'SMOKE TEST, not results' if SMOKE else 'paper'})\n\n" + rep.to_markdown(index=False) + "\n\n"
+    "## Figure files renamed in the figure revision\n\n"
+    + pd.DataFrame(RENAMED, columns=["old", "new"]).to_markdown(index=False) + "\n")
 print(rep.to_string(index=False))

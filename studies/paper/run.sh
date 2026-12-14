@@ -17,7 +17,15 @@ case "${1:-}" in
   --script) python paper_results.py ;;
   --smoke)  [ $# -ge 2 ] || { echo "usage: $0 --smoke DIR" >&2; exit 2; }
             python paper_results.py --smoke --out "$2" ;;
-  "")       jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1800 paper_results.ipynb
+  # Executed with nbclient under the env's python: the `jupyter` on PATH may belong to another
+  # interpreter (then the kernel has no dolfin, and Fig. 1, built from the FEniCS operators, is skipped).
+  "")       python - <<'EOF'
+import nbformat
+from nbclient import NotebookClient
+nb = nbformat.read("paper_results.ipynb", as_version=4)
+NotebookClient(nb, timeout=1800, kernel_name="python3", resources={"metadata": {"path": "."}}).execute()
+nbformat.write(nb, "paper_results.ipynb")
+EOF
             cat tables/paper_results_report.md ;;
   *)        echo "usage: $0 [--script | --smoke DIR]" >&2; exit 2 ;;
 esac
