@@ -1,0 +1,34 @@
+\begin{table*}[t]
+\centering
+\caption{Observed order $p$, Richardson extrapolate $f_\mathrm{ext}$ and GCI$_\mathrm{fine}$ ($F_s=1.25$, Celik et al. 2008) of the time-averaged lift and drag coefficients, mean tip deflection and first structural frequency ($f_1$ finest). Means over $t^*\in[40,66.7]$.}
+\label{tab:convergence_gci}
+\begin{tabular}{lccccccl}
+\toprule
+QoI & $f_1$ & $f_2$ & $f_3$ & $p$ & $f_\mathrm{ext}$ & GCI$_\mathrm{fine}$ [\%] & type \\
+\midrule
+\multicolumn{8}{l}{\emph{$\Delta t$, fixed $\lambda$ ($\sigma\propto\Delta t$)}} \\
+$\overline{C}_L$ & 0.6115 & 0.6092 & 0.6104 & -- & 0.6123 & 0.158 & oscillatory ($p$ formal) \\
+$\overline{C}_D$ & 0.01749 & 0.01756 & 0.01773 & 1.44 & 0.01746 & 0.264 & monotone \\
+$\overline{s}^*_\mathrm{tip}$ & 0.00105 & 0.001047 & 0.001047 & -- & 0.00105 & 0.102 & oscillatory ($p$ formal) \\
+$f_1$ & 15.91 & 15.9 & 15.87 & 1.33 & 15.92 & 0.0682 & monotone \\
+\midrule
+\multicolumn{8}{l}{\emph{$N_\mathrm{span}$}} \\
+$\overline{C}_L$ & 0.6067 & 0.6092 & 0.614 & 0.944 & 0.6039 & 0.561 & monotone \\
+$\overline{C}_D$ & 0.01752 & 0.01756 & 0.01762 & 0.904 & 0.01748 & 0.272 & monotone \\
+$\overline{s}^*_\mathrm{tip}$ & 0.001042 & 0.001047 & 0.001057 & 0.959 & 0.001036 & 0.658 & monotone \\
+$f_1$ & 15.9 & 15.9 & 15.91 & 2.16 & 15.9 & 0.00344 & monotone \\
+\midrule
+\multicolumn{8}{l}{\emph{particles per step $p$}} \\
+$\overline{C}_L$ & 0.6091 & 0.6103 & 0.6092 & -- & 0.6087 & 0.0826 & oscillatory ($p$ formal) \\
+$\overline{C}_D$ & 0.01753 & 0.01749 & 0.01756 & -- & 0.01754 & 0.0917 & oscillatory ($p$ formal) \\
+$\overline{s}^*_\mathrm{tip}$ & 0.001045 & 0.001048 & 0.001047 & -- & 0.001043 & 0.154 & oscillatory ($p$ formal) \\
+$f_1$ & 15.91 & 15.91 & 15.9 & 2.92 & 15.91 & 0.00112 & monotone \\
+\midrule
+\multicolumn{8}{l}{\emph{plate mesh}} \\
+$\overline{C}_L$ & 0.6092 & 0.6092 & 0.6092 & -- & 0.6092 & 8.36e-05 & oscillatory ($p$ formal) \\
+$\overline{C}_D$ & 0.01756 & 0.01756 & 0.01756 & 0.915 & 0.01756 & 0.00034 & divergent \\
+$\overline{s}^*_\mathrm{tip}$ & 0.001047 & 0.001047 & 0.001047 & 3.82 & 0.001047 & 2.8e-05 & monotone \\
+$f_1$ & 15.9 & 15.9 & 15.9 & 2.34 & 15.9 & 0.000104 & monotone \\
+\bottomrule
+\end{tabular}
+\end{table*}

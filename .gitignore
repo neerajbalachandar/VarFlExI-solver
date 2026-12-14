@@ -5,6 +5,8 @@
 # =====================================================================
 studies/*/results/
 verification/*/results/
+/results/
+/solid/results/
 studies/logs/
 *.log
 

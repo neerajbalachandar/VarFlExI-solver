@@ -304,8 +304,10 @@ def table5_heathcote() -> Path | None:
         [r"$U_\infty$", f"{U:.2f} m/s", r"$a_\mathrm{root}/c$", f"{float(fx['solid']['root_heave_amplitude']) / chord:.3f}"],
         ["$k_G$", f"{n['kG']:g} (sweep {min(ks):g}--{max(ks):g})" if ks else f"{n['kG']:g}", r"$\Delta t$",
          f"{n['dt']:g} s"],
-        [r"$T_\mathrm{ramp}$", f"{n['ramp_periods']:g}$T$", "cycles simulated", f"{cyc:.0f} (fit over {n['fit_periods']:g})"],
-        ["rVPM relaxation", str(b["fluid"].get("vpm_relaxation", "")), "", ""],
+        [r"$T_\mathrm{ramp}$", f"{n['ramp_periods']:g}$T$", r"cycles simulated ($k_G=1.82$)",
+         f"{cyc:.0f} (fit over {n['fit_periods']:g})"],
+        ["rVPM relaxation", str(b["fluid"].get("vpm_relaxation", "")), r"generalized-$\alpha$ $\rho_\infty$",
+         f"{float(b['solid'].get('alpha_inf', 0.9)):g}"],
     ]
     return write_tex("table5_heathcote", "llll", ["Symbol", "Value", "Symbol", "Value"], rows,
                      r"Parameters for the validation against Heathcote et al. (2008).", "tab:val_table")
@@ -402,9 +404,9 @@ def table5c_heathcote_numerics() -> Path | None:
     if not rows:
         return None
     pd.DataFrame(out).to_csv(TAB / "table5c_heathcote_numerics.csv", index=False)
-    cap = (r"Numerical checks of the validation at $k_G=1.82$ (flexible plate): discretisation uncertainty, "
-           r"start-up ramp, wake-removal sphere, repeatability and the fluid-stability fix (inner fixed-point "
-           r"iteration on $\Gamma$ with Aitken relaxation).")
+    cap = (r"Numerical checks of the validation at $k_G=1.82$ (flexible plate): discretisation uncertainty "
+           r"(GCI$_\mathrm{fine}$, $N_\mathrm{span}$ and plate mesh refined together, $r=2$)"
+           + (", sensitivity cases" if len(sens) else "") + ".")
     if SMOKE:
         cap = "SMOKE TEST, NOT A RESULT. " + cap
     return write_tex("table5c_heathcote_numerics", "lllll", ["Check", "Value", "Reference", "Change", "Note"], rows, cap,
