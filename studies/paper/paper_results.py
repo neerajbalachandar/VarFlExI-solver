@@ -1038,6 +1038,84 @@ def figA1_convergence(data) -> Path | None:
     return save(fig, "figA1_convergence")
 
 
+def figA2_sweep_solutions() -> Path | None:
+    """The solution itself for every refinement level (complements the error plot of Fig. A1).
+
+    One row per refined parameter; columns: tip deflection and C_L against t* over the whole run (zoom on
+    the averaging window inset), and the time-mean spanwise C_l(y/b) and C_d(y/b) over that window.
+    Levels are coloured coarse (dark) to fine (light).
+    """
+    rows = []
+    for set_name in CONV:
+        cases, meta = sweep(set_name)
+        cases = sorted(cases, key=lambda c: -c.h if np.isfinite(c.h) else 0.0)
+        if len(cases) >= 2 and "stations" in cases[0].series:
+            rows.append((set_name, cases, meta))
+    if not rows:
+        return None
+    ls = ["-", "--", "-.", ":"]
+    fig, axes = plt.subplots(len(rows), 4, figsize=(vp.DOUBLE_COLUMN, 0.245 * vp.DOUBLE_COLUMN * len(rows)),
+                             squeeze=False)
+    for r, (set_name, cases, meta) in enumerate(rows):
+        a = axes[r]
+        win = meta.get("mean_window_tstar") or [0.6 * cases[0].series["aero_tstar"].max(),
+                                                cases[0].series["aero_tstar"].max()]
+        win = (float(win[0]), float(win[1]))
+        n = len(cases)
+        cols = [matplotlib.cm.viridis(0.85 * i / max(1, n - 1)) for i in range(n)]
+        for i, c in enumerate(cases):
+            kw = dict(color=cols[i], ls=ls[i % 4], lw=0.9, label=c.label)
+            a[0].plot(c.series["tip_tstar"], 1e3 * c.series["tip_sstar"], **kw)
+            a[1].plot(c.series["aero_tstar"], c.series["cl"], **kw)
+            st = c.series["stations"]
+            sub = st[(st["tstar"] >= win[0]) & (st["tstar"] <= win[1] + 1e-9)]
+            prof = sub.groupby("station").agg(y=("y_cp_m", "mean"), l=("cl_section", "mean"),
+                                              d=("cd_section", "mean")).sort_values("y")
+            yb = prof["y"] / c.series["scales"]["span"]
+            a[2].plot(yb, prof["l"], **kw)
+            a[3].plot(yb, prof["d"], **kw)
+        t_end = min(c.series["aero_tstar"].max() for c in cases)
+        for k, key, tkey, scale in ((0, "tip_sstar", "tip_tstar", 1e3), (1, "cl", "aero_tstar", 1.0)):
+            a[k].axvspan(*win, color="0.92", lw=0, zorder=0)
+            a[k].set_xlim(0, t_end)
+            late = np.concatenate([scale * c.series[key][c.series[tkey] >= 2.0] for c in cases])
+            late = late[np.isfinite(late)]
+            lo, hi = np.percentile(late, [0.2, 99.8])
+            # headroom above the curves for the zoom inset
+            a[k].set_ylim(min(0.0, lo), hi + (0.75 if k == 0 else 0.9) * (hi - min(0.0, lo)))
+            ins = a[k].inset_axes([0.30, 0.60, 0.50, 0.37])
+            vals = []
+            for i, c in enumerate(cases):
+                t, v = c.series[tkey], scale * c.series[key]
+                m = (t >= win[0]) & (t <= win[1] + 1e-9)
+                ins.plot(t[m], v[m], color=cols[i], ls=ls[i % 4], lw=0.7)
+                vals.append(v[m])
+            v = np.concatenate(vals)
+            v = v[np.isfinite(v)]
+            lo, hi = np.percentile(v, [0.5, 99.5])
+            pad = 0.12 * (hi - lo if hi > lo else abs(hi) + 1e-12)
+            ins.set_xlim(*win)
+            ins.set_ylim(lo - pad, hi + pad)
+            ins.tick_params(labelsize=4.5, length=1.5, pad=1)
+            ins.yaxis.tick_right()
+            ins.patch.set_alpha(0.9)
+        a[0].set_ylabel(r"$10^3\,s_\mathrm{tip}/c_\mathrm{ref}$")
+        a[1].set_ylabel(r"$C_L$")
+        a[2].set_ylabel(r"$\overline{C}_l$")
+        a[3].set_ylabel(r"$\overline{C}_d$")
+        for k in (2, 3):
+            a[k].set_xlim(0, 1)
+        a[2].legend(fontsize=5.2, loc="lower center", title=CONV_TITLE.get(set_name, set_name), title_fontsize=5.5,
+                    handlelength=2.2)
+        for k in range(4):
+            _tag(a[k], f"{'abcdefgh'[r]}{k + 1}", "ul" if k < 2 else "lr")
+        if r == len(rows) - 1:
+            for k, xl in enumerate([r"$tU_\infty/c_\mathrm{ref}$"] * 2 + [r"$y/b$"] * 2):
+                a[k].set_xlabel(xl)
+    fig.tight_layout(h_pad=0.5, w_pad=0.6)
+    return save(fig, "figA2_sweep_solutions")
+
+
 def tableA2_stiffness() -> Path | None:
     if SMOKE or "physical_stiffness" not in SPEC["sets"]:
         return None
@@ -1072,6 +1150,9 @@ else:
     done("Table A1 (convergence, observed order, GCI)", pA1)
     p = figA1_convergence(A_DATA)
     done("Fig. A1 (convergence)", p, "" if p else "fewer than 2 completed levels")
+    p = figA2_sweep_solutions()
+    done("Fig. A2 (sweep solutions: tip deflection, C_L, spanwise C_l and C_d per level)", p,
+         "" if p else "fewer than 2 completed levels with station loads")
 p = tableA2_stiffness()
 if p is None:
     skip("Table A2 (stiffness parameter study)", "tableA2_physical_stiffness", TAB, "set physical_stiffness not run")
