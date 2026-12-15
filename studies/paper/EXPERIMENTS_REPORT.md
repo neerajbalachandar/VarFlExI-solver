@@ -28,7 +28,7 @@ Labels used below:
 |---|---|---|
 | 1 | `fig1_interface` | meshes, load map T_F (production MC-CRM_ℓ weights), geometry map G |
 | 2 | `fig2_time_step` | one staggered step, time levels as in the code |
-| 3 | `fig3_work_conservation` | work defect, twist / bending / force-MMS, 4 load maps, non-matching |
+| 3 | `fig3_work_conservation` | work defect, twist / bending / force-MMS, 3 pairs (CRM/CRM, MC-CRM_ℓ/CRM, RBF/RBF), non-matching |
 | 4 | `fig4_mms_components` | plate space, plate time, transfer, rVPM space |
 | 5 | `fig5_mms_coupled` | coupled MMS: interface, plate, particle fields |
 | 6 | `fig6_heathcote_history` | tip history at k_G 1.82 (replaces fig3_heathcote_tip_history) |
@@ -43,7 +43,7 @@ Labels used below:
 | 1 | Baseline configuration | – | production settings: MC-CRM$_\ell$ loads / CRM geometry, ρ∞ 0.9, dt 1 ms, 80 stations, 50×150 plate | Table 3 | **MAIN** |
 | 2 | Code verification (MMS) | plate, integrator, transfer operators, rVPM, coupled solver at r = 1, 2, 4, 8; negative control; finite-rotation plate | every component converges at or near its design order; the negative control fails as it should | Table 7, Fig. 5, Fig. 5b, Table 9, Table 11 | **MAIN** (Tables 9, 11: **APPENDIX**) |
 | 3 | Finite-rotation plate checks | 12 standalone and coupled checks | 12 of 12 pass; the small- and finite-rotation plates differ by 4 % in tip deflection at 0.75 rad tip rotation | finite-rotation gate table | **APPENDIX** (or MAIN if the finite plate is a claimed contribution) |
-| 4 | Work conservation at the interface | offline checks of 7 operator pairs; refinement study; 3 coupled runs, 500 steps each | MC-CRM$_\ell$ conserves force and moment to round-off, and its work defect falls at order 2. CRM does not conserve moment, and its twist work defect stays at 0.5 | Tables 4, 4b, 4c, 4d | Table 4: **MAIN**; 4b, 4c, 4d: **MAIN** or **APPENDIX** |
+| 4 | Work conservation at the interface | offline checks of 3 operator pairs (CRM/CRM, RBF/RBF, MC-CRM$_\ell$/CRM); refinement study; 3 coupled runs, 500 steps each | MC-CRM$_\ell$ conserves force and moment to round-off, and its work defect falls at order 2. CRM does not conserve moment, and its twist work defect stays at 0.5 | operator conservation; work defect refinement; force-transfer consistency; coupled energy balance | conservation: **MAIN**; others: **MAIN** or **APPENDIX** |
 | 5 | Convergence of the coupled solution | 4 refinement sets (dt, N_span, particles per step, plate mesh), 13 cases | numerical uncertainty (GCI) ≤ 0.66 % for every quantity; N_span is the largest source | Table 8, Table A1, Fig. A1 (errors), Fig. A2 (solutions) | **APPENDIX** |
 | 6 | Aeroelastic instability | linear p-k analysis + 8 coupled runs at U = 8 to 40 m/s | coupled solver: stable at 16 m/s, diverges at 20 m/s; p-k predicts divergence at 19.8 m/s and flutter only at 58 m/s | flutter table, flutter figure | **MAIN** |
 | 7 | Heathcote validation | 22 coupled runs: 2 plates × 10 k_G + 2 resolution levels | inflexible plate: R within 3.1 %, lag within 1.8°. Flexible plate: matches up to k_G 0.9, then R too high and lag too low (+13 % and −10° at k_G 1.82) | Table 5, 5b, 5c, Figs. 3, 4, 4b | **MAIN** |
@@ -129,51 +129,55 @@ Least-squares observed orders over all levels:
 
 **For the text:** the 4 % figure bounds the error of the default small-rotation plate at 0.75 rad. Use it where the flutter and Heathcote cases bend a lot (2.6).
 
-### 2.4 Work conservation: Table 4 (MAIN); Tables 4b, 4c, 4d (MAIN or APPENDIX)
+### 2.4 Work conservation (MAIN; refinement, consistency, coupled tables MAIN or APPENDIX)
 
-**Table 4: offline transfer errors (elliptic load).**
+Only three pairs (loads / geometry) are in the study: CRM/CRM, RBF/RBF and MC-CRM$_\ell$/CRM (production).
+Paper tables (`studies/paper/tables/`):
+* `table_wc_operator_conservation`;
+* `table_wc_work_defect_refinement`;
+* `table_wc_force_transfer_consistency`;
+* `table_wc_coupled_energy_balance`.
+
+**Operator conservation (Table 3 mesh, elliptic load).**
 
 | loads / geometry | e_F | e_M | e_W rigid | e_W bend | e_W twist |
 |---|---|---|---|---|---|
-| RBF / RBF | 7.2e-16 | 4.8e-15 | 7e-17 | 2.5e-4 | 9.4e-6 |
 | CRM / CRM | 8.5e-15 | **8.8e-2** | **1.6e-2** | 2.3e-4 | **0.50** |
-| MC-CRM / CRM | 1.8e-15 | 4.2e-16 | 4e-17 | 2.0e-4 | 2.0e-5 |
-| MC-CRM + μ / CRM | 1.6e-15 | 1.7e-15 | 5e-17 | 2.0e-4 | 3.8e-5 |
-| **MC-CRM$_\ell$ / CRM (production)** | 8.8e-16 | 5.3e-16 | 2e-16 | 2.5e-4 | 5.3e-5 |
-| MC-CRM$_\ell$ / P2 trace | 8.8e-16 | 5.3e-16 | 1.5e-16 | 1.9e-4 | 4.0e-5 |
-| RBF on the P2 trace | 6.2e-15 | 3.5e-15 | 3e-16 | 2.3e-4 | 4.1e-5 |
+| RBF / RBF | 7.2e-16 | 4.8e-15 | <1e-16 | 2.5e-4 | 9.4e-6 |
+| **MC-CRM$_\ell$ / CRM (production)** | 8.8e-16 | 5.3e-16 | 1.9e-16 | 2.5e-4 | 5.3e-5 |
 
-**Table 4b: work defect under refinement, n_span 80 → 160.**
-- All operators except CRM converge at order 2.0 in both bending and twist.
-- CRM's twist defect stays at 0.50 (order 0).
-- Non-matching meshes: MC-CRM twist falls to order 1.3; MC-CRM$_\ell$ / CRM stays at 2.0.
+**Work defect under refinement, n_span 80 → 160.**
+- Bending: order 2.0 for all three pairs.
+- Twist:
+  - CRM stays at 0.50 (order 0).
+  - MC-CRM$_\ell$ / CRM: order 2.00 on matched and non-matching meshes.
+  - RBF / RBF: order 2.00 on matched meshes and 2.67 on non-matching ones, where μ/(ch) ≈ 1e-2 and the rate is not clean.
 
-**Table 4c: force-transfer consistency (MMS).**
+**Force-transfer consistency (MMS).**
 
-| operator | order on the finest pair |
-|---|---|
-| MC-CRM | **−1.32** (diverges) |
-| MC-CRM$_\ell$ | 2.00 |
-| RBF | 2.00 (aligned) and 2.76 (cut) |
+| operator | e_w (n_span 64) | order |
+|---|---|---|
+| CRM | 8.6e-5 | 2.00 |
+| MC-CRM$_\ell$ | 7.0e-5 | 2.00 (aligned and cut) |
+| RBF | 3.5e-5 | 2.00 (aligned); cut non-monotone (2.00, 0.75, 2.76) |
 
-**Table 4d: coupled runs**, Table 3 discretisation, 499 steps.
+**Coupled energy balance** (Table 3 discretisation, 499 intervals). The cumulative defect is the absolute value.
 
-| loads / geometry | median per-step e_W | cumulative defect | mean e_M |
+| loads / geometry | median e_W^k | abs. cumulative defect | mean e_M |
 |---|---|---|---|
 | CRM / CRM | 2.0e-3 | 5.9e-5 | **7.4e-2** |
 | MC-CRM$_\ell$ / CRM | 2.3e-3 | 7.4e-5 | 1.5e-15 |
 | RBF / RBF | 2.3e-3 | 7.5e-5 | 1.4e-15 |
 
-The three pairs give the same cumulative energy defect (6–7.5e-5). CRM is the only one that fails to conserve moment.
+Status: **provisional**. These runs were made at revision 708ee1cd (2026-12-08/09), before the 2026-12-12 code changes. Rerun them with `cd studies/work_conservation && ./run.sh paper`.
 
 **For the text:**
-- The coupled energy balance is not what distinguishes the operators.
-- The moment error and the convergence order are what distinguish them, and they justify MC-CRM$_\ell$.
-- In the text after Table 4, change CRM e_M 1.17e-1 → 8.8e-2 and RBF e_M 3.15e-14 → 4.8e-15. Replace "Table ??" with `\ref{tab:work_conservation}`.
-
-**Fix before submission:**
-- **Dead git hash.** The captions of Tables 4b, 4c and 4d contain "git 708ee1cd+". That commit no longer exists after the history rewrite. Remove the git hashes from all paper captions (also "git 8a2b3a14+" in the flutter table).
-- **Check this row.** In Table 4b, the non-matching MC-CRM$_\ell$ / RBF twist order is 0.16, though its error (4.1e-6) is the smallest in the column. It is probably at an error floor, so check it before quoting it, or leave that row out. The production row is fine.
+- The coupled energy balance does not distinguish the operators.
+- The moment error, and a clean second-order rate on every mesh without a support radius, justify MC-CRM$_\ell$.
+- MC-CRM$_\ell$ is **not** uniformly more accurate than RBF: RBF has the smaller MMS error constant.
+- One mesh and 0.5 s is a coupled comparison, not a convergence study.
+- The no-transpose result is conditional: exact for rigid modes when T_F conserves force and moment, and second order under H1–H5.
+- In the text after the conservation table, change CRM e_M 1.17e-1 → 8.8e-2 and RBF e_M 3.15e-14 → 4.8e-15. Replace "Table ??" with `\ref{tab:work_conservation}`.
 
 ### 2.5 Convergence of the coupled solution: Table 8, Table A1, Figs. A1 and A2 (APPENDIX)
 
@@ -362,7 +366,7 @@ The flexible-plate discrepancy is therefore not a resolution error.
 6. **Flutter, large deflection:** state that the 16–20 m/s amplitudes are beyond the small-rotation range, or rerun those 2 cases with the finite-rotation plate.
 7. **Text updates from this report:**
    - Eq. (30) (2.1);
-   - the CRM and RBF e_M values in the text after Table 4 (2.4);
+   - the CRM and RBF e_M values in the text after the operator-conservation table (2.4);
    - Table 9 / Eq. (73) wording (2.2, note 4);
    - Heathcote calibration and stability paragraph (2.7);
    - thrust claim (2.7);

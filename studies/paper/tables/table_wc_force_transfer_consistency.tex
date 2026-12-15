@@ -1,0 +1,16 @@
+\begin{table}[t]
+\centering
+\caption{Force-transfer consistency (method of manufactured solutions): relative $L^2$ error of the linear plate response to the transferred panel resultants against the response to the continuum line load on $x=c/4$, on the finest level, and observed order on the finest pair. MMS: the transfer study of Table~\ref{tab:mms_orders}; aligned: $x=c/4$ and the panel edges are mesh lines; cut: they cut cells ($n_\mathrm{span}=8\to64$). The aligned/cut diagnostic was run for MC-CRM$_\ell$ and RBF only. Conservation of force and moment (Table~\ref{tab:wc_conservation}) does not imply consistency.}
+\label{tab:wc_consistency}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+Loads & $e_w$ MMS & order & $e_w$ aligned & order & $e_w$ cut & order \\
+\midrule
+CRM & $8.6\times10^{-5}$ & 2.00 & -- & -- & -- & -- \\
+Wendland-C2 RBF & $3.5\times10^{-5}$ & 2.00 & $3.5\times10^{-5}$ & 2.00 & $5.7\times10^{-5}$ & 2.76 \\
+MC-CRM$_\ell$ & $7.0\times10^{-5}$ & 2.00 & $7.0\times10^{-5}$ & 2.00 & $7.0\times10^{-5}$ & 2.00 \\
+\bottomrule
+\end{tabular}}
+\end{table}

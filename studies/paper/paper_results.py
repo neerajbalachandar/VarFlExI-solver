@@ -25,8 +25,9 @@
 #   `fig_time_complexity` (only when the time-complexity set exists); the legacy
 #   `fig6_dt_tip_displacement`, `fig7_dt_lift`, `fig8_nspan_lift`, `fig9_pps_lift_drag` only if the old
 #   paper_* sweeps were run (PDF for the manuscript + PNG preview);
-# * `studies/paper/tables/` : `table3_baseline`, `table4_work_conservation`, `table4b_wc_refinement`,
-#   `table4c_wc_consistency`, `table4d_wc_coupled`, `table5_heathcote`, `table5b_heathcote_results`,
+# * `studies/paper/tables/` : `table3_baseline`, `table_wc_operator_conservation`,
+#   `table_wc_work_defect_refinement`, `table_wc_force_transfer_consistency`,
+#   `table_wc_coupled_energy_balance`, `table5_heathcote`, `table5b_heathcote_results`,
 #   `table5c_heathcote_numerics`, `table6_time_complexity`, `table6b_tc_exponents`, `table7_mms_orders`,
 #   `table8_sweeps`, `tableA1_convergence_gci`, `tableA2_physical_stiffness`, `table8b_sweep_qois` (legacy),
 #   `table9_reconstruction`, `table11_mms_parameters`, `table_flutter`, `table_finite_rotation_gate`
@@ -234,20 +235,20 @@ def table3_baseline() -> Path:
 done("Table 3 (baseline)", table3_baseline())
 
 # %% [markdown]
-# ## Table 4: interface-transfer metrics (`studies/work_conservation`, operator verification)
+# ## Work-conservation tables (`studies/work_conservation`): CRM / CRM, RBF / RBF, MC-CRM$_\ell$ / CRM only
 
 # %%
-WC = STUDIES / "work_conservation" / "tables" / "wc_table1_conservation.csv"
-WC_ROWS = [("rbf", "rbf", r"Wendland C2 RBF (van Schie et al.)", "RBF"),
-           ("crm", "crm", "CRM", "CRM"),
-           ("mc_crm", "crm", "MC-CRM (ours)", "CRM"),
-           ("mc_crm_mixed", "crm", r"MC-CRM+$\mu$ (ours)", "CRM"),
-           ("line_mccrm", "crm", r"MC-CRM$_\ell$ (ours)", "CRM"),
-           ("line_mccrm", "trace", r"MC-CRM$_\ell$ (ours)", "P2 trace"),
-           ("rbf_p2", "rbf_p2", r"Wendland C2 RBF on the P2 trace", "RBF (P2 trace)")]
+WCT = STUDIES / "work_conservation" / "tables"
+WC = WCT / "wc_operator_conservation.csv"
+# The three operator pairs of the study (loads, geometry, loads label, geometry label).
+WC_ROWS = [("crm", "crm", "CRM", "CRM"),
+           ("rbf", "rbf", r"Wendland C2 RBF (van Schie et al.)", "RBF"),
+           ("line_mccrm", "crm", r"MC-CRM$_\ell$ (ours)", "CRM")]
+for _old in ("table4_work_conservation", "table4b_wc_refinement", "table4c_wc_consistency", "table4d_wc_coupled"):
+    _forget(_old, TAB)                     # renamed to table_wc_* (descriptive names)
 
 
-def table4_wc() -> Path | None:
+def table_wc_operator_conservation() -> Path | None:
     if not WC.exists():
         return None
     d = pd.read_csv(WC)
@@ -259,8 +260,8 @@ def table4_wc() -> Path | None:
         r = r.iloc[0]
         rows.append([lab, glab, sci(r.e_F), sci(r.e_M), sci(r.e_W_rigid), sci(r.e_W_bend), sci(r.e_W_twist)])
         out.append({"loads": fo, "geometry": go, **{k: r[k] for k in ("e_F", "e_M", "e_W_rigid", "e_W_bend", "e_W_twist")}})
-    pd.DataFrame(out).to_csv(TAB / "table4_work_conservation.csv", index=False)
-    return write_tex("table4_work_conservation", "llccccc",
+    pd.DataFrame(out).to_csv(TAB / "table_wc_operator_conservation.csv", index=False)
+    return write_tex("table_wc_operator_conservation", "llccccc",
                      ["Loads", "Geometry", "$e_F$", "$e_M$", r"$e_W^\mathrm{rigid}$", r"$e_W^\mathrm{bend}$",
                       r"$e_W^\mathrm{twist}$"], rows,
                      r"Interface-transfer metrics on the Table~3 discretisation ($N_\mathrm{span}=80$, "
@@ -270,15 +271,15 @@ def table4_wc() -> Path | None:
                      r"field with an elliptic load.", "tab:work_conservation", wide=True)
 
 
-p = table4_wc()
-done("Table 4 (work conservation)", p, "" if p else "run work_conservation ./run.sh operator + --analyse-only")
-WCT = STUDIES / "work_conservation" / "tables"
-copy_table("Table 4b (work defect under refinement)", WCT / "wc_table2_refinement.tex", "table4b_wc_refinement",
-           "run work_conservation --analyse-only")
-copy_table("Table 4c (force-transfer consistency, MMS)", WCT / "wc_table4_consistency.tex", "table4c_wc_consistency",
-           "run work_conservation --analyse-only")
-copy_table("Table 4d (coupled interface energy balance)", WCT / "wc_table3_coupled.tex", "table4d_wc_coupled",
-           "run work_conservation ./run.sh paper (set operators) + --analyse-only")
+p = table_wc_operator_conservation()
+done("Table: operator conservation (e_F, e_M, e_W per pair)", p,
+     "" if p else "run work_conservation ./run.sh operator + --analyse-only")
+copy_table("Table: work defect under refinement (matched / non-matching)", WCT / "wc_work_defect_refinement.tex",
+           "table_wc_work_defect_refinement", "run work_conservation --analyse-only")
+copy_table("Table: force-transfer consistency (MMS)", WCT / "wc_force_transfer_consistency.tex",
+           "table_wc_force_transfer_consistency", "run work_conservation --analyse-only")
+copy_table("Table: coupled interface energy balance", WCT / "wc_coupled_energy_balance.tex",
+           "table_wc_coupled_energy_balance", "run work_conservation ./run.sh paper (set operators) + --analyse-only")
 
 # %% [markdown]
 # ## Figs. 1-3: interface schematic (production operators), staggered step, work conservation
@@ -687,8 +688,8 @@ def table7_mms() -> Path | None:
         _rd("structural/scalar_genalpha_production.csv")
     if sp is None and tm is None:
         return None
-    F = {m: _rd(f"transfer/transfer_force_{m}.csv") for m in ("crm", "mc_crm", "line_mccrm", "rbf", "rbf_p2")}
-    D = {m: _rd(f"transfer/transfer_displacement_{m}.csv") for m in ("crm", "rbf", "trace", "rbf_p2")}
+    F = {m: _rd(f"transfer/transfer_force_{m}.csv") for m in ("crm", "line_mccrm", "rbf")}
+    D = {m: _rd(f"transfer/transfer_displacement_{m}.csv") for m in ("crm", "rbf")}
     vs, vt = _rd("vpm/vpm_spatial.csv"), _rd("vpm/vpm_temporal_selfconvergence.csv")
     # two-way and prescribed structure: production transfer (line_mccrm); the negative control and the
     # finite-rotation coupled case exist only as CRM runs and are labelled as such.
@@ -703,12 +704,10 @@ def table7_mms() -> Path | None:
          rf"($u_0$, $w$, $\theta_y$): {_o(sp, 'h_span', 'e_u')}, {_o(sp, 'h_span', 'e_w')}, {_o(sp, 'h_span', 'e_theta_y')}; "
          rf"plate spatial $H^1$ ($w$, $\boldsymbol\theta$): {_o(sp, 'h_span', 'e_w_h1')}, {_o(sp, 'h_span', 'e_theta_h1')}; "
          rf"plate temporal ($u_0$, $w$, $\theta_y$): {_o(tm, 'dt', 'e_u')}, {_o(tm, 'dt', 'e_w')}, {_o(tm, 'dt', 'e_theta_y')}"],
-        ["Interface transfer", rf"Force transfer, plate response $e_w$ (CRM, MC-CRM, MC-CRM$_\ell$, RBF, RBF on the "
-         rf"P2 trace): {_o(F['crm'], 'h_panel', 'e_response_w')}, {_o(F['mc_crm'], 'h_panel', 'e_response_w')}, "
-         rf"{_o(F['line_mccrm'], 'h_panel', 'e_response_w')}, {_o(F['rbf'], 'h_panel', 'e_response_w')}, "
-         rf"{_o(F['rbf_p2'], 'h_panel', 'e_response_w')}; "
-         rf"displacement, leading edge (CRM, RBF, P2 trace, RBF on the P2 trace): {_o(D['crm'], 'h_panel', 'e_le')}, "
-         rf"{_o(D['rbf'], 'h_panel', 'e_le')}, {_o(D['trace'], 'h_panel', 'e_le')}, {_o(D['rbf_p2'], 'h_panel', 'e_le')}"],
+        ["Interface transfer", rf"Force transfer, plate response $e_w$ (CRM, MC-CRM$_\ell$, RBF): "
+         rf"{_o(F['crm'], 'h_panel', 'e_response_w')}, {_o(F['line_mccrm'], 'h_panel', 'e_response_w')}, "
+         rf"{_o(F['rbf'], 'h_panel', 'e_response_w')}; "
+         rf"displacement, leading edge (CRM, RBF): {_o(D['crm'], 'h_panel', 'e_le')}, {_o(D['rbf'], 'h_panel', 'e_le')}"],
         ["Free-space rVPM", rf"Spatial ($u$, $\omega$): {_o(vs, 'h', 'e_u')}, {_o(vs, 'h', 'e_omega')}; temporal "
          rf"self-convergence: {_o(vt, 'dt', 'self_diff_u')}, {_o(vt, 'dt', 'self_diff_omega')}"],
         [f"Coupled, two-way ({lv(tw)})", rf"Circulation, panel force, control-point geometry, edge geometry: "

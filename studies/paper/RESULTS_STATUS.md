@@ -16,7 +16,7 @@ be updated; **TO RUN** = simulations not run yet (command in `studies/COMMANDS.m
 | Paper item | Output file | Status | Source results |
 |---|---|---|---|
 | Table 3 baseline | `tables/table3_baseline.tex` | CHANGES | `studies/common/baseline/*.yaml` |
-| Table 4 transfer metrics | `tables/table4_work_conservation.tex` | CHANGES | `work_conservation/tables/wc_table1_conservation.csv` |
+| Table: operator conservation (was Table 4) | `tables/table_wc_operator_conservation.tex` | CHANGES | `work_conservation/tables/wc_operator_conservation.csv` |
 | Table 5 Heathcote parameters | `tables/table5_heathcote.tex` | CHANGES (open decision) | `heathcote_validation/cases.yaml`, `baseline/` |
 | Fig. 3 Heathcote tip history | `figures/fig3_heathcote_tip_history.pdf` | TO RUN (blocked) | `heathcote_validation/results/fig3_kg182/`, `resolution/` |
 | Fig. 4 Heathcote a_tip/a_root | `figures/fig4_heathcote_amplitude_ratio.pdf` | TO RUN (blocked) | `heathcote_validation/results/fig4_kg_sweep/` |
@@ -34,9 +34,9 @@ be updated; **TO RUN** = simulations not run yet (command in `studies/COMMANDS.m
 | Table 9 reconstruction settings | `tables/table9_reconstruction.tex` | CHANGES (was empty) | `mms/results/coupled/two_way/level_*` |
 | Table 10 reconstruction grid check | none | NO DATA | needs a new MMS hook (below) |
 | Table 11 MMS parameters | `tables/table11_mms_parameters.tex` | CHANGES (caption) | `mms/mms_config.yaml` |
-| (new) Table 4b work defect under refinement | `tables/table4b_wc_refinement.tex` | OK (copied) | `work_conservation/tables/wc_table2_refinement.*` |
-| (new) Table 4c force-transfer consistency | `tables/table4c_wc_consistency.tex` | OK (copied) | `work_conservation/tables/wc_table4_consistency.*` |
-| (new) Table 4d coupled energy balance | `tables/table4d_wc_coupled.tex` | TO RUN | `work_conservation/results/operators/` |
+| (new) Table: work defect under refinement (was 4b) | `tables/table_wc_work_defect_refinement.tex` | OK (copied) | `work_conservation/tables/wc_work_defect_refinement.*` |
+| (new) Table: force-transfer consistency (was 4c) | `tables/table_wc_force_transfer_consistency.tex` | OK (copied) | `work_conservation/tables/wc_force_transfer_consistency.*` |
+| (new) Table: coupled energy balance (was 4d) | `tables/table_wc_coupled_energy_balance.tex` | PROVISIONAL (reproduced from the 708ee1cd histories; rerun pending) | `work_conservation/results/operators/`, `tables/coupled_operators.csv` |
 | (new) Fig. 4b Heathcote phase lag (cf. Heathcote Fig. 5b) | `figures/fig4b_heathcote_phase_lag.pdf` | TO RUN | `heathcote_validation/results/fig4_kg_sweep/`, `fig3_kg182/` |
 | (new) Heathcote ramp independence | `figures/fig_heathcote_ramp.pdf` | TO RUN | `heathcote_validation/results/ramp/` |
 | (new) Table 5b R and phase vs experiment (GCI bands) | `tables/table5b_heathcote_results.tex` | TO RUN | Heathcote paper sets |
@@ -55,29 +55,23 @@ be updated; **TO RUN** = simulations not run yet (command in `studies/COMMANDS.m
 ### Table 3 / Eq. (30)
 * alpha_m, alpha_f = **0.4211, 0.4737** (rho_inf = 0.9), not 0.1, 0.2. Eq. (30) must state the
   Chung-Hulbert relations alpha_m = (2 rho_inf - 1)/(rho_inf + 1), alpha_f = rho_inf/(rho_inf + 1).
-* Transfer method: production uses **MC-CRM loads / CRM geometry** (`crm_moment_conservative: true`),
-  not plain CRM. If you switch production to MC-CRM_l + P2 trace, do it before the long runs
-  (decision 2 below); the table picks it up automatically.
+* Transfer method: production uses **MC-CRM_l loads / CRM geometry** (`force_transfer_mode: line_mccrm`,
+  `displacement_transfer_mode: crm`).
 * t_tot = 5 s is the baseline value; the sweeps run 1.5 s (t* = 100), stated in the Table 8 caption.
 
-### Table 4 (Sec. 4.1)
-| Loads / geometry | e_F | e_M | e_W bend | e_W twist |
-|---|---|---|---|---|
-| RBF / RBF, paper | 7.2e-16 | 4.8e-15 | 2.5e-4 | 9.4e-6 |
-| RBF / RBF, now | 7.2e-16 | 4.8e-15 | 2.5e-4 | 9.4e-6 |
-| CRM / CRM, paper | 8.5e-15 | 8.8e-2 | 2.3e-4 | 5.0e-1 |
-| CRM / CRM, now | 8.5e-15 | 8.8e-2 | 2.3e-4 | 5.0e-1 |
-| MC-CRM / CRM, paper | 1.6e-15 | 1.7e-15 | 1.9e-4 | 3.8e-5 |
-| MC-CRM / CRM, now | 1.8e-15 | **4.2e-16** | 2.0e-4 | **2.0e-5** |
-| MC-CRM+mu / CRM, now (new row) | 1.6e-15 | 1.7e-15 | 2.0e-4 | 3.8e-5 |
-| MC-CRM_l / CRM, now (new row) | 8.8e-16 | 5.3e-16 | 2.5e-4 | 5.3e-5 |
-| MC-CRM_l / P2 trace, now (new row) | 8.8e-16 | 5.3e-16 | 1.9e-4 | 4.0e-5 |
+### Operator conservation table (was Table 4, Sec. 4.1)
+Only three pairs are reported: CRM/CRM, RBF/RBF and MC-CRM_l/CRM (production).
 
-The preprint's MC-CRM row is the current MC-CRM+mu row. A rigid-motion e_W column was added
-(CRM 1.6e-2, all others ≤ 2e-16). The text after the table is wrong: it says CRM e_M = 1.17e-1
-(now 8.8e-2) and RBF e_M = 3.15e-14 (now 4.8e-15). "Table ??" should be `\ref{tab:work_conservation}`.
-The full section text is in `work_conservation/tex/work_conservation_section.tex`. The coupled-run
-table `work_conservation/tables/wc_table3_coupled.tex` stays labelled SMOKE until the `operators` set has run.
+| Loads / geometry | e_F | e_M | e_W rigid | e_W bend | e_W twist |
+|---|---|---|---|---|---|
+| CRM / CRM | 8.5e-15 | 8.8e-2 | 1.6e-2 | 2.3e-4 | 5.0e-1 |
+| RBF / RBF | 7.2e-16 | 4.8e-15 | <1e-16 | 2.5e-4 | 9.4e-6 |
+| MC-CRM_l / CRM | 8.8e-16 | 5.3e-16 | 1.9e-16 | 2.5e-4 | 5.3e-5 |
+
+The text after the table in the preprint is wrong. It says CRM e_M = 1.17e-1 (now 8.8e-2) and
+RBF e_M = 3.15e-14 (now 4.8e-15). "Table ??" should be `\ref{tab:work_conservation}`. The full
+section text is in `work_conservation/tex/work_conservation_section.tex`. The coupled energy
+balance table is provisional until the three `operators` cases are rerun at the current revision.
 
 ### Table 5, Figs. 3-4 (Sec. 5)
 * The preprint values (E = 3.4e9 / 2.6e10 Pa, nu = 0.35, 80 cycles) are not what the study runs:
@@ -196,9 +190,7 @@ has the fourth level.
 
 ## Decisions for the authors before the long runs
 1. Heathcote plate properties: keep the study presets, or something else? (Table 5, Figs. 3-4.)
-2. Production transfer operator: MC-CRM / CRM (current default) or MC-CRM_l / P2 trace?
-   * Run the work-conservation `operators` set first; it is designed to decide this.
-   * The choice changes Table 3 and every coupled result (time complexity, sweeps, Heathcote).
+2. Production transfer operator: **decided**, MC-CRM_l loads / CRM geometry (`line_mccrm` / `crm`).
 3. Rotation model: `rotation_model: small` stays the production default.
 4. Tables 9-10: change the text, or refine the grid / add the hook.
 5. Heathcote fluid fix (`HC_FIX`, default the inner Gamma iteration with relaxation 1.0) and Fig. 4 extent

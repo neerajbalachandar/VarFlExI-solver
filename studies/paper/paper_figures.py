@@ -323,14 +323,17 @@ def fig2_time_step(solid_cfg: dict, save: Callable) -> Path | None:
 # --------------------------------------------------------------------------
 # Fig. 3: work conservation of the transfer operators (non-matching meshes)
 # --------------------------------------------------------------------------
-FIG3_OPS = ("crm", "mc_crm", "line_mccrm", "rbf")
+# The three operator pairs of the work-conservation study (loads, geometry); nothing else is plotted.
+FIG3_PAIRS = (("crm", "crm"), ("line_mccrm", "crm"), ("rbf", "rbf"))
+FIG3_OPS = tuple(f for f, _ in FIG3_PAIRS)
 
 
 def fig3_work_conservation(metrics_csv: Path, transfer_dir: Path, save: Callable) -> Path | None:
     if not metrics_csv.exists():
         return None
     m = pd.read_csv(metrics_csv)
-    d = m[(m.family == "nonmatching") & (m.force == "elliptic") & (m.geom_op == "crm")]
+    d = m[(m.family == "nonmatching") & (m.force == "elliptic")]
+    d = d[[(f, g) in FIG3_PAIRS for f, g in zip(d.force_op, d.geom_op)]]
     if d.empty:
         return None
     fig, ax = _fig(1, 3, 58)
@@ -365,7 +368,7 @@ def fig3_work_conservation(metrics_csv: Path, transfer_dir: Path, save: Callable
         t = pd.read_csv(p).sort_values("h_panel", ascending=False)
         st = OP[op]
         x, y = _plot(a, t.h_panel / t.h_panel.max(), t.e_response_w,
-                     **vp.style(st["color"], st["marker"], st["ls"], st["filled"], zorder=4 if op == "mc_crm" else 3))
+                     **vp.style(st["color"], st["marker"], st["ls"], st["filled"]))
         ys.append(y)
         hs.append(x)
     if not ys:
@@ -380,7 +383,7 @@ def fig3_work_conservation(metrics_csv: Path, transfer_dir: Path, save: Callable
     for a, l in zip(ax[0], "abc"):
         vp.panel_letter(a, l)
     _legend_top(fig, [_h(**vp.style(OP[o]["color"], OP[o]["marker"], OP[o]["ls"], OP[o]["filled"])) for o in FIG3_OPS],
-                [OP[o]["label"] for o in FIG3_OPS])
+                [f"{OP[f]['label']} / {OP[g]['label']}" for f, g in FIG3_PAIRS])
     return save(fig, "fig3_work_conservation")
 
 
