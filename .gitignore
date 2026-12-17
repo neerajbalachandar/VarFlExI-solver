@@ -68,3 +68,6 @@ torch_extensions/
 .env.*
 *.swp
 .DS_Store
+
+# PNG check copies of the MMS paper figures
+studies/paper/figures/mms/.cache/

@@ -95,7 +95,12 @@ def coupled_frame(results: Path, variant: str) -> pd.DataFrame | None:
         f = d / "case_errors.json"
         if f.exists():
             e = json.loads(f.read_text())
-            recs.append({"r": e["level"]["r"], **e["final"], "solid_e_w_max_t": e["time_max"].get("solid_e_w")})
+            tmax = e.get("time_max", {})
+            # *_max_t: max over time of the error norm / max over time of the reference norm
+            recs.append({"r": e["level"]["r"], **e["final"],
+                         "solid_e_w_max_t": tmax.get("solid_e_w"),
+                         "solid_e_theta_y_max_t": tmax.get("solid_e_theta_y"),
+                         "solid_e_u_max_t": tmax.get("solid_e_u")})
     return pd.DataFrame(recs) if recs else None
 
 

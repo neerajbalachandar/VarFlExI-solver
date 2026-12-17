@@ -20,8 +20,11 @@
 # figures and tables. It reads the results of the study folders and writes
 #
 # * `studies/paper/figures/` (drawn by `paper_figures.py`): `fig1_interface`, `fig2_time_step`,
-#   `fig3_work_conservation`, `fig4_mms_components`, `fig5_mms_coupled`, `fig6_heathcote_history`,
+#   `fig3_work_conservation`, `fig6_heathcote_history`,
 #   `fig7_heathcote_sweep`, `fig8_divergence`, `figA1_convergence`, `figA2_sweep_solutions`,
+#   and the seven single-axes MMS figures in `figures/mms/` (drawn by `mms_figures.py`):
+#   `mms_plate_space`, `mms_plate_time`, `mms_transfer`, `mms_particles` (fig:mms_components) and
+#   `mms_coupled_interface`, `mms_coupled_plate`, `mms_negative_control` (fig:mms_coupled),
 #   `fig_time_complexity` (only when the time-complexity set exists); the legacy
 #   `fig6_dt_tip_displacement`, `fig7_dt_lift`, `fig8_nspan_lift`, `fig9_pps_lift_drag` only if the old
 #   paper_* sweeps were run (PDF for the manuscript + PNG preview);
@@ -646,7 +649,7 @@ else:
     done("Table 6b (cost exponents)", p)
 
 # %% [markdown]
-# ## MMS: Table 7 (observed orders), Figs. 4-5, Table 9 (reconstruction), Table 11 (parameters)
+# ## MMS: Table 7 (observed orders), MMS figures (figures/mms/), Table 9 (reconstruction), Table 11 (parameters)
 
 # %%
 from fig5_plot import ls_order  # noqa: E402
@@ -753,19 +756,30 @@ def table7_mms() -> Path | None:
 
 p = table7_mms()
 done("Table 7 (MMS observed orders)", p, "" if p else "run studies/mms ./run.sh all")
-for _old in ("fig5_mms", "fig5b_mms_finite"):
-    _forget(_old, FIG)                     # superseded by fig4_mms_components / fig5_mms_coupled
-p = PF.fig4_mms_components(MMS_RES, save) if MMS_RES.is_dir() else None
-if p:
-    done("Fig. 4 (MMS components: plate space/time, transfer, rVPM space)", p)
-else:
-    skip("Fig. 4 (MMS components: plate space/time, transfer, rVPM space)", "fig4_mms_components", FIG,
-         "no MMS component results (studies/mms ./run.sh all)")
-p = PF.fig5_mms_coupled(MMS_RES, save) if MMS_RES.is_dir() else None
-if p:
-    done("Fig. 5 (coupled MMS)", p, "two-way and prescribed: line_mccrm; negative control and finite rotations: CRM")
-else:
-    skip("Fig. 5 (coupled MMS)", "fig5_mms_coupled", FIG, "no coupled MMS levels")
+import mms_figures as MF  # noqa: E402
+
+for _old in ("fig4_mms_components", "fig5_mms_coupled", "fig5_mms", "fig5b_mms_finite"):
+    _forget(_old, FIG)                     # multi-panel MMS figures, replaced by the seven files in figures/mms/
+MMS_FIG = FIG / "mms"
+_MMS_ITEMS = {
+    "mms_plate_space": "Fig. MMS plate, space (fig:mms_components)",
+    "mms_plate_time": "Fig. MMS plate, time (fig:mms_components)",
+    "mms_transfer": "Fig. MMS interface transfer (fig:mms_components)",
+    "mms_particles": "Fig. MMS particles, space (fig:mms_components)",
+    "mms_coupled_interface": "Fig. MMS coupled interface, MC-CRM_l (fig:mms_coupled)",
+    "mms_coupled_plate": "Fig. MMS coupled plate, max over time, MC-CRM_l (fig:mms_coupled)",
+    "mms_negative_control": "Fig. MMS negative control, CRM runs (fig:mms_coupled)",
+}
+for _name, (_p, _note) in MF.make_all(MMS_RES, MMS_FIG, verbose=False).items():
+    if _p:
+        done(_MMS_ITEMS[_name], _p, "PNG check copy in figures/mms/.cache/")
+    else:
+        skip(_MMS_ITEMS[_name], _name, MMS_FIG, _note)
+_t = MF.coupled_error_table(MMS_RES, STUDIES / "mms" / "tables" / "coupled_line_mccrm_two_way_errors.csv")
+REPORT.append({"item": "Table coupled MMS errors and orders (line_mccrm two-way, final + time_max)",
+               "status": "written" if _t is not None else "SKIPPED",
+               "file": "../mms/tables/coupled_line_mccrm_two_way_errors.csv" if _t is not None else "",
+               "note": "" if _t is not None else "results/line_mccrm/coupled/two_way missing (mms ./run.sh coupled_line)"})
 
 
 def table9_reconstruction() -> Path | None:
@@ -1244,8 +1258,10 @@ copy_table("Table finite-rotation gate", STUDIES / "finite_rotations" / "tables"
 RENAMED = [  # figure files replaced in the figure revision (old files are deleted by this script)
     ("fig3_heathcote_tip_history", "fig6_heathcote_history"),
     ("fig4_heathcote_amplitude_ratio + fig4b_heathcote_phase_lag", "fig7_heathcote_sweep"),
-    ("fig5_mms (component panels)", "fig4_mms_components"),
-    ("fig5_mms (coupled panel) + fig5b_mms_finite", "fig5_mms_coupled"),
+    ("fig5_mms, fig5b_mms_finite, fig4_mms_components (1x4), fig5_mms_coupled (1x3)",
+     "deleted; replaced by seven single-axes files in figures/mms/: mms_plate_space, mms_plate_time, "
+     "mms_transfer, mms_particles (fig:mms_components, 2x2 subfigures) and mms_coupled_interface, "
+     "mms_coupled_plate, mms_negative_control (fig:mms_coupled, 1x3 subfigures)"),
     ("fig_flutter", "fig8_divergence"),
     ("figA1_convergence (old layout)", "figA1_convergence"),
     ("figA2_sweep_solutions (4x4 with insets)", "figA2_sweep_solutions (N_span row only)"),

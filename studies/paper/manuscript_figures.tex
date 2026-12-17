@@ -1,5 +1,5 @@
 % Figure environments and caption drafts for the CMAME manuscript.
-% Files: studies/paper/figures/<stem>.pdf (written by paper_results.py); copy them to the
+% Files: studies/paper/figures/<stem>.pdf and figures/mms/<name>.pdf (written by paper_results.py); copy them to the
 % manuscript's figures/ folder. Numbers in the captions are from the result files of the run
 % recorded in studies/paper/tables/paper_results_report.md.
 
@@ -44,26 +44,73 @@
 \end{figure*}
 
 % --- Section 4.2 (verification, MMS) --------------------------------------------------------
+% Seven single-axes files in figures/mms/ (80 x 62 mm each, written by mms_figures.py via
+% paper_results.py). Requires \usepackage{subcaption}. Production configuration: MC-CRM_l loads,
+% CRM geometry, small-rotation plate. Observed orders: Table~\ref{tab:mms_orders} and
+% studies/mms/tables/coupled_line_mccrm_two_way_errors.csv.
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{figures/fig4_mms_components.pdf}
-  \caption{Component MMS. (a) Plate spatial errors, $L^2$ of $u_0$, $w$, $\theta_y$ and $H^1$ of $w$
-  (dashed), small rotations filled, finite rotations open; (b) plate temporal errors with the production
-  generalized-$\alpha$ parameters and the scalar generalized-$\alpha$ test; (c) force transfer (solid,
-  plate response) and geometry transfer (dashed, leading-edge displacement) under panel refinement;
-  (d) free-space rVPM velocity and vorticity errors. Observed orders in Table~\ref{tab:mms_orders}.}
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/mms/mms_plate_space.pdf}
+    \caption{Plate, spatial refinement ($L^2$ errors)}
+    \label{fig:mms_plate_space}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/mms/mms_plate_time.pdf}
+    \caption{Plate, temporal refinement (generalized-$\alpha$, $\rho_\infty=0.9$)}
+    \label{fig:mms_plate_time}
+  \end{subfigure}\\[2mm]
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/mms/mms_transfer.pdf}
+    \caption{Interface transfer (MC-CRM$_\ell$ loads, CRM geometry)}
+    \label{fig:mms_transfer}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/mms/mms_particles.pdf}
+    \caption{Free-space particle field, spatial refinement}
+    \label{fig:mms_particles}
+  \end{subfigure}
+  \caption{Component MMS in the production configuration. Relative errors against the manufactured
+  solution; the dashed line marks the expected order. (a) Plate: least-squares orders 3.58--3.86, above
+  the expected 3. (b) Plate: second order for $w$ and $\theta_y$; the $u_0$ error levels off on the
+  finest step. (c) Load transfer (plate deflection response) and geometry transfer (leading- and
+  trailing-edge stations): second order. (d) Velocity and vorticity: orders 1.11 and 1.02 over all
+  levels, rising towards 1.5 with refinement (pre-asymptotic). Orders in Table~\ref{tab:mms_orders}.}
   \label{fig:mms_components}
 \end{figure*}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{figures/fig5_mms_coupled.pdf}
-  \caption{Coupled MMS under simultaneous refinement $r$ of all discretisation parameters. (a) Interface:
-  circulation $\Gamma$ of the two-way, prescribed-structure and negative-control (surface velocity
-  omitted) runs, panel force $F$ and control-point geometry; (b) plate errors, small rotations
-  (MC-CRM$_\ell$ loads, filled) and finite rotations (CRM loads, open); (c) particle-field errors at the
-  control points and on the reconstruction grid. Omitting the surface velocity stalls $\Gamma$ at about
-  1\,\% (order 0.43).}
+  \begin{subfigure}[t]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/mms/mms_coupled_interface.pdf}
+    \caption{Interface quantities at $t_c$}
+    \label{fig:mms_coupled_interface}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/mms/mms_coupled_plate.pdf}
+    \caption{Plate, maximum over time}
+    \label{fig:mms_coupled_plate}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/mms/mms_negative_control.pdf}
+    \caption{Negative control (CRM loads)}
+    \label{fig:mms_negative_control}
+  \end{subfigure}
+  \caption{Coupled MMS under simultaneous refinement $r$ of all discretisation parameters, two-way
+  coupling. (a, b) Production configuration (MC-CRM$_\ell$ loads, CRM geometry). (a) Circulation, panel
+  force, edge and control-point positions at $t_c$; least-squares orders 2.22, 2.13, 1.97, 1.71.
+  (b) Plate errors in the norm $\max_n\|e(t_n)\|/\max_n\|f^*(t_n)\|$; orders 1.66 ($w$), 1.70
+  ($\theta_y$), 2.05 ($u_0$). (c) Both runs with CRM loads, the only loads with which the negative control
+  was run: omitting the surface velocity from the source stalls the circulation error at about
+  $10^{-2}$ (order 0.43), while the complete coupling converges (order 2.22). The dashed line marks
+  order 1.}
   \label{fig:mms_coupled}
 \end{figure*}
 
