@@ -194,9 +194,10 @@ Sum \eqref{eq:A_ea} against $\mathbf F_a$ and use (H4).
   $\mu^G_a=\bigl[(1-\eta_{bv})(-\eta_{bv}c)+\eta_{bv}(1-\eta_{bv})c\bigr]\sum_js_j\eta_j=0$
   for the rectangular planform.  (For the RBF edge transfer $\mu^G_a$ is the RBF
   interpolation error of the quadratic $\xi\eta$, small but not zero.)
-\item \emph{MC-CRM}: (H1)--(H2) are imposed panel by panel, but $\mu^W_a$ is not.  On
-  non-matching meshes it is $O(ch)$ (Table~\ref{tab:wc_refinement}), and the twist
-  defect is first order.  MC-CRM+$\mu$ imposes $\mu^W_a=0$.
+\item \emph{Conservative RBF} (transpose of the Wendland-C2 interpolant): (H1)--(H2)
+  hold, since the interpolant reproduces affine fields, but $\mu^W_a$ is the
+  interpolation error of $\xi\eta$ and is not controlled by $h^2$.  On non-matching
+  meshes it is $\mu^W_a/(ch)\approx10^{-2}$ (Table~\ref{tab:wc_refinement}).
 \item \emph{Line operator} MC-CRM$_\ell$: $w_{ia}=\int_{\Gamma_a}N_i\,\rho_a\,ds$ with
   $\int_{\Gamma_a}\rho_a\,ds=1$ and $\int_{\Gamma_a}\mathbf x\rho_a\,ds=\mathbf x_a$.  The P2
   basis reproduces every quadratic polynomial, $\sum_iN_i(\mathbf x)\,p(\mathbf x_i)=p(\mathbf x)$,

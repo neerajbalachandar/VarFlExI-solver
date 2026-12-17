@@ -81,7 +81,7 @@ cd studies/mms && ./run.sh coupled_line && cd ../..
 # ---- Phase B: work conservation, flutter, Appendix A (all at the same time; 8 processes)
 # B2 work conservation: Table 3 coupled `operators` set = crm_crm, rbf_rbf, line_mccrm_crm (0.5 s each)
 cd studies/work_conservation
-SKIP_OPV=1 ./run.sh paper --only crm_crm        --port 9601   # without SKIP_OPV=1: first ~15 min offline operator check
+SKIP_OPV=1 ./run.sh paper --only crm_crm        --port 9601   # without SKIP_OPV=1: first ~4 min offline operator check
 SKIP_OPV=1 ./run.sh paper --only rbf_rbf        --port 9602
 SKIP_OPV=1 ./run.sh paper --only line_mccrm_crm --port 9603
 # B4 aeroelastic U-sweep with line_mccrm (remove the old MC-CRM results/u_sweep first)
@@ -160,18 +160,22 @@ python verification/mms_2/study_transfer_diagnostics.py \
        --out studies/mms/results/transfer_diagnostics   # MC-CRM plateau diagnosis, aligned + cut meshes (~15 min) -> DIAGNOSIS.md
 python coupling/tests/test_line_transfer.py         # regression tests of the line operator and trace geometry (~1 min)
 cd studies/work_conservation
-./run.sh operator                          # offline verification, all operators x geometry maps x mesh families (~15 min)
-./run.sh coupled --set smoke --resume      # 8 operator pairs, small case (~25 min)
-./run.sh coupled --set operators --resume  # 8 coupled runs at the Table 3 discretisation, 1.5 s each (~2 h each, ~16 h; shard with --shard/--port)
-./run.sh --analyse-only                    # tables/wc_table1..4_*.tex (figures only with VARFLEXI_DIAGNOSTICS=1)
+./run.sh operator                          # offline verification, 3 pairs (CRM/CRM, RBF/RBF, MC-CRM_l/CRM) x mesh families (~4 min)
+./run.sh coupled --set smoke --resume      # 3 pairs, small case (~10 min)
+./run.sh paper                             # 3 coupled runs at the Table 3 discretisation (n_span 80, 50x150, dt 1e-3 s,
+                                           # 0.5 s = 500 steps; ~2 h each; split with --shard I/3 --port P or --only <case>)
+./run.sh --analyse-only                    # tables/wc_*.{tex,csv} (figures only with VARFLEXI_DIAGNOSTICS=1)
 cd ../..
 ```
 Paper material:
 * `tex/work_conservation_section.tex`: the section (definitions, metrics, results, geometry transfer).
 * `tex/appendix_interface_work.tex`: the full derivation.
-* `tables/wc_table1_conservation.tex`, `wc_table2_refinement.tex`, `wc_table3_coupled.tex`, `wc_table4_consistency.tex`.
+* `tables/wc_operator_conservation.tex` (tab:wc_conservation), `wc_work_defect_refinement.tex` (tab:wc_refinement),
+  `wc_force_transfer_consistency.tex` (tab:wc_consistency), `wc_coupled_energy_balance.tex` (tab:wc_coupled; data in `coupled_operators.csv`).
 
-`wc_table3_coupled.tex` is labelled SMOKE until the `operators` set has completed.
+`./run.sh paper` uses `--resume`, which skips completed cases. To rerun the coupled set from scratch, first
+`mv results/operators results/operators_708ee1cd`.  The coupled table is provisional until that rerun:
+it is reproduced from the 2026-12-08/09 histories of revision 708ee1cd.
 
 ### 1b. Finite-rotation plate (TODO §2; feature switch, production default stays `rotation_model: small`)
 ```bash
@@ -181,7 +185,7 @@ cd studies/finite_rotations
 ./run.sh coupled --set coupled_smoke --resume      # small vs finite, line_mccrm + trace (~10 min)
 ./run.sh coupled --set coupled_flexible --resume   # E = 3e7, larger deflection (~20 min)
 ./run.sh --analyse-only                     # tables/finite_rotation_gate.{md,tex,csv} (figures only with VARFLEXI_DIAGNOSTICS=1)
-cd ../work_conservation && ./run.sh operator && ./run.sh --analyse-only   # finite modes frot_x/y/z, f_roll in Table 1 metrics
+cd ../work_conservation && ./run.sh operator && ./run.sh --analyse-only   # finite modes frot_x/y/z, f_roll in the operator metrics
 cd ../..
 ```
 The gate table reads `studies/work_conservation/results/operator/metrics.csv`, so run

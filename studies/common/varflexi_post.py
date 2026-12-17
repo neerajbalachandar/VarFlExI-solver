@@ -82,7 +82,6 @@ OPERATOR: dict[str, dict[str, Any]] = {
     "line_mccrm": {"color": "#0072B2", "marker": "o", "ls": "-", "filled": True, "label": r"MC-CRM$_\ell$"},
     "crm": {"color": "#D55E00", "marker": "s", "ls": "-", "filled": True, "label": "CRM"},
     "rbf": {"color": "#009E73", "marker": "^", "ls": "-", "filled": True, "label": "RBF"},
-    "mc_crm": {"color": C_CTRL, "marker": "s", "ls": "--", "filled": False, "label": "MC-CRM"},
 }
 
 # Quantities in the verification / convergence panels: one colour and marker per quantity, so a

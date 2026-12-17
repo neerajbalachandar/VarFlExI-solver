@@ -19,17 +19,14 @@ smooth deformations linear in the chordwise coordinate when T_F^T and G both
 reproduce affine fields at x_a and the weights have vanishing mixed moment
 (Theorem 2). This script measures it on the production operators:
 
-* force maps  : crm (plain), mc_crm (moment-constrained, production default),
-                mc_crm_mixed (MC-CRM + zero mixed moment, opt-in key
-                crm_mixed_moment_constraint),
-                rbf (F15: conservative transpose of the Wendland-C2 interpolant),
-                line_mccrm (consistent line load on the bound-vortex segment,
-                P2 trace DOFs; coupling/utils/line_transfer.py),
-                line_mccrm_p1 (the same line integral of the CG1 basis,
-                vertex DOFs only: diagnostic);
-                the retired Shepard filter is no longer evaluated;
-* geometry    : crm, rbf (separate operators, production), transpose (T_F^T,
-                the van Schie et al. 2023 construction);
+* operator pairs (loads / geometry), PAIRS below; no other map is evaluated:
+                crm / crm         plain common-refinement loads (no moment
+                                  constraint), 1-D CRM LE/TE geometry;
+                rbf / rbf         Wendland-C2 RBF: conservative transpose loads
+                                  (H^T) and the interpolant H for the geometry;
+                line_mccrm / crm  production: consistent line load on the
+                                  bound-vortex segment on the P2 trace DOFs
+                                  (coupling/utils/line_transfer.py), CRM geometry;
 * modes       : 3 translations, 3 infinitesimal rotations, affine, bending,
                 twist about the bound vortex, chordwise camber, the MMS plate
                 target (verification/mms_2/target.py), random smooth;
@@ -43,8 +40,8 @@ one displacement through the production Julia code on a FLOWVLM wing
 
 Outputs (results/operator/): metrics.csv (one row per level x mesh x force op x
 geometry op x mode x force), wrench.csv (e_F, e_M, moment residual components),
-stencil_moments.csv (moments of the transpose stencils), operators.csv
-(self-checks against the production apply_* methods, MC-CRM statistics,
+stencil_moments.csv (moments of the load stencils), operators.csv
+(self-checks against the production apply_* methods, line-operator statistics,
 setup times), replica_check.json (Python vs Julia fluid geometry), run_info.json.
 """
 
@@ -80,8 +77,10 @@ FAMILIES = {
     "baseline": lambda n: (50, 150),
 }
 FAMILY_LEVELS = {"baseline": [80]}
-FORCE_OPS = ["crm", "mc_crm", "mc_crm_mixed", "rbf", "rbf_p2", "line_mccrm", "line_mccrm_p1"]
-GEOM_OPS = ["crm", "rbf", "rbf_p2", "trace", "transpose"]
+# The three operator pairs of the study (loads, geometry). Nothing else is evaluated.
+PAIRS = [("crm", "crm"), ("rbf", "rbf"), ("line_mccrm", "crm")]
+FORCE_OPS = [f for f, _ in PAIRS]
+GEOM_OPS = sorted({g for _, g in PAIRS})
 RIGID_MODES = ["tx", "ty", "tz", "rx", "ry", "rz"]
 DEFORM_MODES = ["affine", "bending", "twist_mid", "twist_bv", "camber", "mms_target", "random_smooth"]
 # Finite-rotation displacement fields (studies/TODO.md Sec. 2.3): rigid rotations of
@@ -138,15 +137,10 @@ def fluid_force_point_map(n_span, span, eta_bv):
 # ----------------------------------------------------------------------------
 # One refinement level: production operators as matrices
 # ----------------------------------------------------------------------------
-# The rbf_p2 operator (Wendland RBF on the P2 trace, ~4x the CG1 vertices, fixed physical radius)
-# needs a sparse LU whose fill-in grows steeply with refinement: the matched n_span = 160 level
-# (51 921 trace nodes) takes ~8 min, the non-matching one (62 997) exhausts 62 GB of memory. Levels
-# whose P2 trace exceeds this many nodes skip rbf_p2 (recorded in operators.csv: rbf_p2_skipped).
-RBF_P2_MAX_NODES = 55000
 
 
 class Level:
-    def __init__(self, n_span, family, base, rbf_p2_max_nodes=RBF_P2_MAX_NODES):
+    def __init__(self, n_span, family, base):
         from dolfin import Constant
         from utils import ReissnerMindlinModel, SolidDomain
         from coupling.utils.coupling_transfer import CouplingTransfer
@@ -163,7 +157,6 @@ class Level:
         self.eta_bv = float(fl["eta_bv"])
         self.eta_force = float(fl["eta_force"])
         timings = {}
-        t0 = time.perf_counter()
         dom = SolidDomain(span=self.span, root_chord=self.chord, tip_chord=float(s["tip_chord"]),
                           thickness_ratio=float(s["thickness_ratio"]), leading_edge_sweep=0.0,
                           nx=self.nx, ny=self.ny, n_span_comm=n_span, span_sampling_mode="midpoint")
@@ -173,34 +166,19 @@ class Level:
         common = dict(domain=dom, model=model, eta_span_comm=dom.eta_span_comm, eta_cp=self.eta_cp,
                       eta_force=self.eta_force, rbf_radius=float(cp["rbf_radius"]),
                       rbf_neighbors=int(cp["rbf_neighbors"]), max_abs_force_component=None)
+        # One CouplingTransfer per pair, configured as in the coupled cases (cases.yaml).
         t0 = time.perf_counter()
         tr_crm = CouplingTransfer(force_transfer_mode="crm", displacement_transfer_mode="crm",
-                                  crm_moment_conservative=True, **common)
+                                  crm_moment_conservative=False, **common)
         timings["crm_operators_s"] = time.perf_counter() - t0
         t0 = time.perf_counter()
         tr_rbf = CouplingTransfer(force_transfer_mode="rbf", displacement_transfer_mode="rbf",
                                   crm_moment_conservative=False, **common)
         timings["rbf_operators_s"] = time.perf_counter() - t0
-        t0 = time.perf_counter()
-        # Wendland-C2 RBF with source points on the P2 trace (rbf_source_space: p2_trace, TODO 1.5)
-        self.n_p2_trace = (2 * self.nx + 1) * (2 * self.ny + 1)
-        self.rbf_p2_skipped = self.n_p2_trace > rbf_p2_max_nodes
-        tr_rbf2 = None
-        if not self.rbf_p2_skipped:
-            tr_rbf2 = CouplingTransfer(force_transfer_mode="rbf", displacement_transfer_mode="rbf",
-                                       crm_moment_conservative=False, rbf_source_space="p2_trace", **common)
-            timings["rbf_p2_operators_s"] = time.perf_counter() - t0
-        else:
-            print(f"  rbf_p2 skipped: {self.n_p2_trace} P2 trace nodes > {rbf_p2_max_nodes}", flush=True)
-        self.tr_rbf2 = tr_rbf2
-        t0 = time.perf_counter()
-        tr_line = CouplingTransfer(force_transfer_mode="line_mccrm", displacement_transfer_mode="trace",
+        tr_line = CouplingTransfer(force_transfer_mode="line_mccrm", displacement_transfer_mode="crm",
                                    crm_moment_conservative=False, line_trace_degree=2, **common)
         timings["line_mccrm_operator_s"] = tr_line.line_setup_time
-        tr_line1 = CouplingTransfer(force_transfer_mode="line_mccrm", displacement_transfer_mode="crm",
-                                    crm_moment_conservative=False, line_trace_degree=1, **common)
-        timings["line_mccrm_p1_operator_s"] = tr_line1.line_setup_time
-        self.tr_crm, self.tr_rbf, self.tr_line, self.tr_line1 = tr_crm, tr_rbf, tr_line, tr_line1
+        self.tr_crm, self.tr_rbf, self.tr_line = tr_crm, tr_rbf, tr_line
         self.timings = timings
         self.line_stats = tr_line.line_operator.stats
 
@@ -211,53 +189,29 @@ class Level:
         self.N = len(X)
         self.xa = tr_crm.force_targets.copy()            # (n, 3), z = 0
         A = tr_crm.crm_panel_areas
-        # Opt-in MC-CRM with the 4th (mixed-moment) constraint, production builder.
-        t0 = time.perf_counter()
-        C_mix, self.mix_stats = tr_crm.crm_backend.build_moment_constrained_operator(
-            tr_crm.crm_plain_transfer_matrix, A, tr_crm.force_targets[:, :2],
-            tr_crm.crm_backend.force_dof_coords, mixed_moment_constraint=True)
-        timings["mc_crm_mixed_s"] = time.perf_counter() - t0
         # Scalar force maps T (N x n): nodal force = T @ F (componentwise).
         self.T = {
-            "crm": tr_crm.crm_plain_transfer_matrix / A[None, :],
-            "mc_crm": tr_crm.crm_transfer_matrix / A[None, :],
-            "mc_crm_mixed": C_mix / A[None, :],
+            "crm": tr_crm.crm_transfer_matrix / A[None, :],
             "rbf": tr_rbf.rbf_backend.H.T.copy(),
             "line_mccrm": tr_line.line_operator.W.toarray(),
-            "line_mccrm_p1": tr_line1.line_operator.W.toarray(),
         }
-        if tr_rbf2 is not None:
-            self.T["rbf_p2"] = tr_rbf2.rbf_backend.H.T.copy()
         # Solid points of each load map: CG1 vertices, or the P2 trace (vertices +
         # edge midpoints) for line_mccrm. Modes are sampled at these points, i.e.
         # dq is the nodal vector of the P2 interpolant restricted to the trace.
         X2 = tr_line.load_coords
         self.P = {k: self.X for k in self.T}
         self.P["line_mccrm"] = np.column_stack((X2, np.zeros(len(X2))))
-        if tr_rbf2 is not None:
-            X2r = tr_rbf2.load_coords
-            self.P["rbf_p2"] = np.column_stack((X2r, np.zeros(len(X2r))))
-        self.mc_stats = tr_crm.crm_moment_operator_stats
-        # Station maps (n x N) for the LE/TE geometry.
+        # Station maps (n x N) for the LE/TE geometry, acting on the CG1 vertex values.
         n = n_span
         self.Gst = {
             "crm": ((tr_crm.geometry_crm_le / tr_crm.geometry_crm_le_lengths[None, :]).T,
                     (tr_crm.geometry_crm_te / tr_crm.geometry_crm_te_lengths[None, :]).T),
             "rbf": (tr_rbf.geometry_rbf_H[:n, :], tr_rbf.geometry_rbf_H[n:, :]),
-            # exact P2 evaluation at the stations, acting on the P2 trace values
-            "trace": (tr_line.geometry_trace.E[:n, :].toarray(), tr_line.geometry_trace.E[n:, :].toarray()),
         }
-        if tr_rbf2 is not None:
-            self.Gst["rbf_p2"] = (tr_rbf2.geometry_rbf_H[:n, :], tr_rbf2.geometry_rbf_H[n:, :])
-        if not np.allclose(tr_line.geometry_trace.coords, tr_line.load_coords):
-            raise RuntimeError("trace geometry and line-load trace orderings differ")
         B_le, B_te, self.y_st, self.y_nodes = fluid_force_point_map(n, self.span, self.eta_bv)
         self.B_le, self.B_te = B_le, B_te
         self.G = {k: B_le @ le + B_te @ te for k, (le, te) in self.Gst.items()}
-        # source points of each geometry map (CG1 vertices, or the P2 trace)
-        self.Gsrc = {"crm": self.X, "rbf": self.X, "trace": self.P["line_mccrm"]}
-        if tr_rbf2 is not None:
-            self.Gsrc["rbf_p2"] = self.P["rbf_p2"]
+        self.Gsrc = {"crm": self.X, "rbf": self.X}
         self.rbf_radius_used = tr_rbf.rbf_radius
         self.selfcheck = self._selfcheck()
 
@@ -268,7 +222,7 @@ class Level:
         dq = rng.standard_normal((self.N, 3))
         out = {}
         _, f1 = self.tr_crm.apply_force_transfer(F)
-        out["force_mc_crm"] = float(np.max(np.abs(f1 - self.T["mc_crm"] @ F)))
+        out["force_crm"] = float(np.max(np.abs(f1 - self.T["crm"] @ F)))
         _, f2 = self.tr_rbf.apply_force_transfer(F)
         out["force_rbf"] = float(np.max(np.abs(f2 - self.T["rbf"] @ F)))
         _, f3 = self.tr_line.apply_force_transfer(F)
@@ -276,22 +230,15 @@ class Level:
         le, te, _, _ = self.tr_crm.apply_geometry_transfer(None, fallback_tree=None, fallback_vals=dq)
         out["geometry_crm"] = float(max(np.abs(le - self.Gst["crm"][0] @ dq).max(),
                                         np.abs(te - self.Gst["crm"][1] @ dq).max()))
+        # the production line_mccrm / crm pair uses the same CRM geometry map
+        le, te, _, _ = self.tr_line.apply_geometry_transfer(None, fallback_tree=None, fallback_vals=dq)
+        out["geometry_line_mccrm_crm"] = float(max(np.abs(le - self.Gst["crm"][0] @ dq).max(),
+                                                   np.abs(te - self.Gst["crm"][1] @ dq).max()))
         le, te, _, _ = self.tr_rbf.apply_geometry_transfer(None, fallback_tree=None, fallback_vals=dq)
         out["geometry_rbf"] = float(max(np.abs(le - self.Gst["rbf"][0] @ dq).max(),
                                         np.abs(te - self.Gst["rbf"][1] @ dq).max()))
-        if self.tr_rbf2 is not None:
-            _, f4 = self.tr_rbf2.apply_force_transfer(F)
-            out["force_rbf_p2"] = float(np.max(np.abs(f4 - self.T["rbf_p2"] @ F)))
-            dq3 = rng.standard_normal((self.P["rbf_p2"].shape[0], 3))
-            le, te, _, _ = self.tr_rbf2.apply_geometry_transfer(None, fallback_tree=None, fallback_vals=dq3)
-            out["geometry_rbf_p2"] = float(max(np.abs(le - self.Gst["rbf_p2"][0] @ dq3).max(),
-                                               np.abs(te - self.Gst["rbf_p2"][1] @ dq3).max()))
-        dq2 = rng.standard_normal((self.P["line_mccrm"].shape[0], 3))
-        le, te, _, _ = self.tr_line.apply_geometry_transfer(None, fallback_tree=None, fallback_vals=dq2)
-        out["geometry_trace"] = float(max(np.abs(le - self.Gst["trace"][0] @ dq2).max(),
-                                          np.abs(te - self.Gst["trace"][1] @ dq2).max()))
         # The old per-step metric (adjoint identity), for the record.
-        out["operator_adjointness_mc_crm"] = float(self._adjoint(self.tr_crm, rng))
+        out["operator_adjointness_crm"] = float(self._adjoint(self.tr_crm, rng))
         out["operator_adjointness_rbf"] = float(self._adjoint(self.tr_rbf, rng))
         return out
 
@@ -400,7 +347,7 @@ def panel_scale(mf, level):
 
 
 def stencil_moments(level: Level):
-    """Moments of the transpose stencils w_a = T[:, a] about x_a (THEORY.md, Lemma 1 /
+    """Moments of the load stencils w_a = T[:, a] about x_a (THEORY.md, Lemma 1 /
     Theorem 2): partition of unity, first-moment residual, mixed moment mu_a,
     and second moments, normalised by the panel width h and chord c."""
     out = []
@@ -430,13 +377,10 @@ def mixed_moments(level: Level, top, T, gop):
     xi = Xs[:, 0:1] - level.xa[None, :, 0]
     et = Xs[:, 1:2] - level.xa[None, :, 1]
     mu_w = (T * xi * et).sum(axis=0)
-    if gop == "transpose":
-        mu_g = mu_w
-    else:
-        Gm = level.G[gop]
-        xg = level.Gsrc[gop][:, 0][None, :] - level.xa[:, 0:1]
-        yg = level.Gsrc[gop][:, 1][None, :] - level.xa[:, 1:2]
-        mu_g = (Gm * xg * yg).sum(axis=1)
+    Gm = level.G[gop]
+    xg = level.Gsrc[gop][:, 0][None, :] - level.xa[:, 0:1]
+    yg = level.Gsrc[gop][:, 1][None, :] - level.xa[:, 1:2]
+    mu_g = (Gm * xg * yg).sum(axis=1)
     return mu_w, mu_g
 
 
@@ -461,15 +405,13 @@ def evaluate(level: Level, modes, x0, forces):
                 # F46: pitching residual about the root quarter chord, chord-normalised
                 "e_My_chord": float(abs(rM[1]) / (Fz * level.chord)),
             })
-            for gop in GEOM_OPS:
-                if gop != "transpose" and gop not in level.G:
-                    continue                       # rbf_p2 skipped at this level
+            for gop in [g for f_, g in PAIRS if f_ == top]:
                 for mname, (mf, theta) in modes.items():
                     dq = mf(Xs)                    # displacement on the load trace
                     du_a = mf(level.xa)
                     Tt_dq = T.T @ dq
                     # G acts on the CG1 vertex values (production geometry path).
-                    dx = Tt_dq if gop == "transpose" else level.G[gop] @ mf(level.Gsrc[gop])
+                    dx = level.G[gop] @ mf(level.Gsrc[gop])
                     Wf = float(np.sum(F * dx))
                     Ws = float(np.sum(f * dq))
                     D = Wf - Ws
@@ -497,8 +439,6 @@ def evaluate(level: Level, modes, x0, forces):
                         "geom_err_rel": rms_norm(dx - du_a) / ref if ref > 0 else float("nan"),
                         "geom_err_max_m": float(np.max(np.linalg.norm(dx - du_a, axis=1))),
                         "geom_err_rms_m": rms_norm(dx - du_a),
-                        "transpose_geom_err_rms_m": rms_norm(Tt_dq - du_a),
-                        "transpose_geom_err_rel": rms_norm(Tt_dq - du_a) / ref if ref > 0 else float("nan"),
                         "theorem2_bound_ratio": abs(D) / max(float(np.sum(np.linalg.norm(F, axis=1)))
                                                               * float(np.max(np.linalg.norm(op_def, axis=1))), 1e-300),
                         # The former metric: (T_F^T dq).F - dq.(T_F F), an adjoint identity
@@ -565,8 +505,6 @@ def main(argv=None):
     ap.add_argument("--out", default=str(HERE / "results" / "operator"))
     ap.add_argument("--no-julia-check", action="store_true")
     ap.add_argument("--julia-check-level", type=int, default=40)
-    ap.add_argument("--rbf-p2-max-nodes", type=int, default=RBF_P2_MAX_NODES,
-                    help="skip rbf_p2 at levels whose P2 trace has more nodes (memory)")
     ap.add_argument("--julia-project", default=os.environ.get("VARFLEXI_JULIA_PROJECT", str(ROOT.parent)))
     a = ap.parse_args(argv)
     out = Path(a.out)
@@ -582,7 +520,7 @@ def main(argv=None):
             if fam in FAMILY_LEVELS and n not in FAMILY_LEVELS[fam]:
                 continue
             t0 = time.perf_counter()
-            lev = Level(n, fam, base, a.rbf_p2_max_nodes)
+            lev = Level(n, fam, base)
             modes, x0 = make_modes(lev.span, lev.chord, lev.eta_force)
             forces = make_forces(lev.xa, lev.span)
             r, w = evaluate(lev, modes, x0, forces)
@@ -590,11 +528,8 @@ def main(argv=None):
             wrows += w
             mrows += stencil_moments(lev)
             oprows.append({"n_span": n, "family": fam, "nx": lev.nx, "ny": lev.ny, "n_interface_nodes": lev.N,
-                           "n_p2_trace": lev.n_p2_trace, "rbf_p2_skipped": lev.rbf_p2_skipped,
                            "rbf_radius_used_m": lev.rbf_radius_used,
                            **{f"selfcheck_{k}": v for k, v in lev.selfcheck.items()},
-                           **{f"mc_crm_{k}": v for k, v in lev.mc_stats.items() if not k.endswith("_ids")},
-                           **{f"mcmix_{k}": v for k, v in lev.mix_stats.items() if not k.endswith("_ids")},
                            **{f"line_{k}": v for k, v in lev.line_stats.items()},
                            **lev.timings, "level_wall_s": time.perf_counter() - t0})
             print(f"[{fam}] n_span={n}: N={lev.N}, {time.perf_counter() - t0:.1f}s, "
@@ -611,7 +546,7 @@ def main(argv=None):
     (out / "run_info.json").write_text(json.dumps({
         "levels": levels,
         "families": {f: {n: FAMILIES[f](n) for n in levels if n in FAMILY_LEVELS.get(f, levels)} for f in fams},
-        "force_ops": FORCE_OPS, "geom_ops": GEOM_OPS, "modes": MODES, "forces": FORCES,
+        "pairs": [f"{f}/{g}" for f, g in PAIRS], "modes": MODES, "forces": FORCES,
         "translation_m": TRANSLATION, "rotation_rad": ROTATION,
         "baseline": str(BASELINE), "wall_s": time.perf_counter() - t_start}, indent=2))
     print(f"wrote {out}")

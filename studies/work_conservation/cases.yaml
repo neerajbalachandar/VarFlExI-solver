@@ -12,22 +12,14 @@
 # per-interval defect is the operator defect D(F^k, dq^k) of THEORY.md on the
 # actual load and increment (no time-level error enters the balance).
 #
-# Operator pairs (force_transfer_mode / crm_moment_conservative / displacement_transfer_mode):
-#   crm_crm      plain CRM loads (no moment constraint) + 1-D CRM LE/TE geometry
-#   mccrm_crm    MC-CRM loads + CRM geometry (former production default; offline verification only)
-#   rbf_rbf      conservative RBF loads (H^T) + RBF geometry (H), audit F15 fix
-#   rbf_crm      conservative RBF loads + CRM geometry
-#   mccrm_mixed_crm  MC-CRM with the opt-in zero mixed-moment constraint
-#                (crm_mixed_moment_constraint: true; THEORY.md Theorem 2, A3) + CRM geometry.
-#   line_mccrm_crm   (production) consistent line load on the bound-vortex segment, assembled on
-#                the P2 trace DOFs (force_transfer_mode: line_mccrm; coupling/utils/
-#                line_transfer.py) + CRM geometry.
-#   rbf_p2_rbf_p2    Wendland-C2 RBF loads and geometry with source points on the P2
-#                trace (rbf_source_space: p2_trace; TODO 1.5).
-#
-# Coupled runs (December 2026): crm_crm, rbf_rbf and line_mccrm_crm (the production operator of every
-# other study) only; the other pairs are covered by the offline operator verification.
-# Ports: 9201-9204, 9210, 9211, 9213, 9215, 9217 smoke; 9205-9209, 9212, 9214, 9216, 9218 operators (cases run one after another).
+# Operator pairs (loads / geometry), the only three of the study:
+#   crm_crm          plain CRM loads (crm_moment_conservative: false) + 1-D CRM LE/TE geometry
+#   rbf_rbf          Wendland-C2 RBF: conservative loads (H^T) + RBF geometry (H)
+#   line_mccrm_crm   production MC-CRM_l: consistent line load on the bound-vortex segment on the
+#                    P2 trace DOFs (coupling/utils/line_transfer.py) + CRM geometry
+# Set `operators` (paper): Table 3 discretisation (n_span 80, 50x150 plate, dt 1e-3 s), 0.5 s = 500
+# steps per case; `./run.sh paper` adds fluid.sphere_factor 2.5 and nsteps_save 500. Each case has
+# its own port (below), so the three can run in parallel.
 study: work_conservation
 baseline: ../common/baseline
 default_sets: [smoke]
@@ -57,14 +49,9 @@ sets:
   operators:
     # Table 3 discretisation (n_span 80, 50x150 plate, dt = 1e-3 s) for 0.5 s: the impulsive
     # start plus about 8 periods of the first bending mode of the Table 3 plate (~15.8 Hz).
-    # The per-interval defect is an instantaneous operator property (THEORY.md, time-discrete
-    # statement) and needs no long record: in the first 1.5-s runs (mccrm_crm, rbf_crm) the
-    # median and max interval defect were fixed (3 digits) after 300 steps and the cumulative
-    # defect at 0.5 s was within 25 % of its 1.5-s value with the same operator ranking, while
-    # the last 1000 steps cost ~9 of the 11 h (the wake grows to ~143k particles). Cost now:
-    # ~4.4 s solid + 1-15 s VPM per step, ~2 h per case. Runs already made at 1.5 s are
-    # evaluated on the same 0.5-s window by the analysis (COUPLED_WINDOW_S).
-    description: "Table 3 discretisation, 0.5 s (500 steps): CRM/CRM, RBF/RBF, line MC-CRM/CRM (production)"
+    # One mesh and one time window: a coupled comparison of the three pairs, not a convergence
+    # study. Cost ~2 h per case (~4.4 s solid + 1-15 s VPM per step).
+    description: "Table 3 discretisation, 0.5 s (500 steps): CRM/CRM, RBF/RBF, line MC-CRM_l/CRM (production)"
     cases:
       - name: crm_crm
         fluid: {nsteps_save: 100}

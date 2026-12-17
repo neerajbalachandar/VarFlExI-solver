@@ -69,7 +69,11 @@ how big is the difference and does it vanish with refinement?
 (b) `operators`: 3 coupled runs at the paper discretisation (n_span 80, 50x150 plate, dt 1 ms), 0.5 s =
 500 steps each: CRM/CRM, RBF/RBF and line MC-CRM/CRM (production). The defect settles within ~300 steps.
 
-**Paper.** Tables 4, 4b, 4c (done), Table 4d (needs the coupled runs).
+**Paper.** Operator conservation, work defect under refinement and force-transfer consistency
+(`wc_operator_conservation`, `wc_work_defect_refinement`, `wc_force_transfer_consistency`): done.
+Coupled energy balance (`wc_coupled_energy_balance`): provisional. It is reproduced from the archived
+2026-12-08/09 runs (revision 708ee1cd); rerun at the current revision before submission. Only these
+three pairs are in the study.
 
 **Run time.** ~2 h per case, 3 in parallel.
 

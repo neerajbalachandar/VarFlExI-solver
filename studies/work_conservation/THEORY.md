@@ -3,7 +3,7 @@
 This note states and proves what the VarFlExI interface transfer conserves when
 the fluid geometry is **not** updated with the transpose of the load operator.
 It is written for Sec. 3.3 (or an appendix) of the paper. Equation numbers
-"(P.xx)" refer to the manuscript: (P.33)-(P.36) interface work, (P.44) MC-CRM,
+"(P.xx)" refer to the manuscript: (P.33)-(P.36) interface work,
 (P.47)-(P.49) the force/moment residuals e_F, e_M. Every hypothesis is checked
 against the code and measured by `operator_verification.py`; the numbers quoted
 in Sec. 6 come from `results/operator/` (see README.md).
@@ -27,9 +27,8 @@ in Sec. 6 come from `results/operator/` (see README.md).
   | operator | $T_{ia}$ | code |
   |---|---|---|
   | CRM | $\int_{P_a}\phi_i\,\mathrm{d}A / |P_a|$ ($\phi_i$ the P1 hat function, $P_a$ the panel) | `CommonRefinementMesh.build_common_refinement_operator` |
-  | MC-CRM (P.44) | closest nonnegative weights to CRM with $\sum_i T_{ia}=1$, $\sum_i T_{ia}(x_i,y_i) = (x_a,y_a)$ | `build_moment_constrained_operator` (targets `force_targets`, $\eta_F = 1/4$) |
-  | MC-CRM+$\mu$ (opt-in) | as MC-CRM plus $\sum_i T_{ia}(x_i-x_a)(y_i-y_a) = 0$ | same builder, `mixed_moment_constraint=True` (coupling key `crm_mixed_moment_constraint`, default false) |
   | RBF (audit F15) | $T = H_F^{\mathsf T}$, $H_F$ the Wendland-C2 + linear RBF interpolation from the nodes to $\mathbf{x}_a$ | `RBFTransfer` (`coupling/utils/rbf_transfer.py`) |
+  | MC-CRM$_\ell$ (production) | $\int_{\Gamma_a}N_i\rho_a\,\mathrm ds$, $N_i$ the P2 basis, $\Gamma_a$ the quarter-chord segment of panel $a$ | `LineLoadOperator` (`coupling/utils/line_transfer.py`), `force_transfer_mode: line_mccrm` |
 
 * Fluid geometry: the fluid moves its force points by
   $\delta\mathbf{x}_a = \sum_i G_{ai}\,\delta\mathbf{q}_i$, $\mathsf{G} = G\otimes I_3$, with
@@ -141,13 +140,10 @@ force point, at every resolution.
 | | (H1) force | (H1) moment about $\mathbf x_a$ | (H2) rigid / affine at $\mathbf x_a$ |
 |---|---|---|---|
 | CRM loads | yes | **no** ($c/4$ lever arm) | — |
-| MC-CRM loads | yes | yes (constraint, residual $\le10^{-11}$, measured $10^{-16}$) | — |
-| MC-CRM+$\mu$ loads | yes | yes | — (also (A3) of Theorem 2, exactly) |
 | RBF loads (F15) | yes | yes (exact, linear tail) | — |
 | MC-CRM$_\ell$ loads (line, P2 trace) | yes | yes (exact: P2 reproduces affine fields; density centroid at $\mathbf x_a$) | — (also $\mu_a=0$ exactly, unswept) |
 | CRM geometry $G$ | — | — | yes (exact). The edge average is now taken on the physical LE/TE line. The former $10^{-6}c$ inward offset left a $1.6\times10^{-7}$ rigid-rotation defect. |
 | RBF geometry $G$ (F15) | — | — | yes (exact) |
-| P2-trace geometry $G$ | — | — | yes (exact for quadratics) |
 
 $S$ reproduces affine functions of $y$ including the end extrapolation, the
 chordwise placement is exact for fields affine in $x$, and $A$ averages two
@@ -155,12 +151,7 @@ nodes, so (H2) for $G$ reduces to affine reproduction of the station maps. The
 1-D CRM average of a P1-interpolated affine field over the dual segment
 $[y_{a-1/2},y_{a+1/2}]$ equals its value at the segment midpoint, which is the
 station for the uniform `midpoint` sampling used by the code (for non-uniform
-stations it is $O(h)$ off). The MC-CRM equality constraints have a nonnegative
-solution iff $\mathbf x_a$ lies in the convex hull of the panel's support nodes,
-which always holds for $0<\eta_F<1$ and panels spanning the chord; the
-nonnegativity bound is nevertheless active: with $\eta_F = 1/4$ the closest
-feasible weights set the aft part of each panel to zero (about 25–30 % of the
-weights, `clamped_weight_fraction`, audit F48).
+stations it is $O(h)$ off).
 
 ## 4. Theorem 2: asymptotic conservation for deformations
 
@@ -212,17 +203,9 @@ Remarks.
 1. *(A3) for the CRM family.* For plain CRM,
    $\mu_a = |P_a|^{-1}\int_{P_a}I_h[(x-\bar x_a)(y-\bar y_a)]\,\mathrm dA = 0+O(h_s^2)$
    about the centroid (the P1 interpolation error of a quadratic), but CRM fails
-   (A1). For MC-CRM, (A3) is not enforced by (P.44); it is measured
-   (`stencil_moments.csv`, `max_mixed_moment_over_ch`). It is $O(h^2)$ when every
-   panel edge is a mesh line (matched meshes) and $O(c\,h)$ with a small constant
-   (about 0.8 % of $c\,h$) when panel edges cut cells, including the Table 3 plate
-   (Sec. 6). In that case Theorem 2 degrades to $|D| = O(h^2) + O(h)\,|\beta'|$.
-   The opt-in fourth constraint $\sum_iw_{ai}\Delta x_i\Delta y_i = 0$
-   (MC-CRM+$\mu$) makes (A3) exact ($\mu_a\equiv0$), so Theorem 2 holds on
-   any mesh. With $w\ge0$ the four equalities are feasible iff
-   $(x_a,y_a,0)$ lies in the convex hull of the lifted support points
-   $(x_i,y_i,\Delta x_i\Delta y_i)$. Panels where this fails fall back to the
-   three-constraint weights and are counted (`mixed_moment_fallback_panels`).
+   (A1). For MC-CRM$_\ell$, (A3) holds exactly: $\mu_a=\int_{\Gamma_a}\xi\eta\,\rho_a\,\mathrm ds=0$
+   on the unswept force line ($\xi\equiv0$ on $\Gamma_a$), and $O(h^2)$ on a swept line,
+   on any structural mesh (`stencil_moments.csv`, `max_mixed_moment_over_ch`).
 2. *RBF.* $e^T$ and $e^G$ are RBF interpolation errors, not stencil moments. With a
    fixed support radius $r$ and $h_s\to0$ (non-stationary) they converge; with
    $r\propto h_s$ (stationary) compactly supported RBF interpolation saturates
@@ -235,11 +218,11 @@ Remarks.
    camber mode that the one-panel lifting surface cannot exchange.
 4. *Transpose map.* With $\mathsf G = \mathsf T_F^{\mathsf T}$ the defect is zero
    identically, but the fluid geometry error is $E_T$: $O(1)$ for plain CRM (a
-   twist $\beta$ gives $e^T_a = \beta\,c/4$), $O(h^2)$ for MC-CRM only for
-   chord-affine fields, and the update defines only $\mathbf x_a$, not LE/TE.
+   twist $\beta$ gives $e^T_a = \beta\,c/4$), $O(h^2)$ for MC-CRM$_\ell$ and RBF only
+   for chord-affine fields, and the update defines only $\mathbf x_a$, not LE/TE.
    The separate operator trades an $O(h^2)$ work defect for an $O(h^2)$ geometry
    error at all chord stations; the transpose trades zero defect for the
-   geometry error of the load stencil (Fig. c).
+   geometry error of the load stencil.
 
 ## 5. Time-discrete statement (coupled runs)
 
@@ -268,47 +251,29 @@ contains the relaxation lag.
 
 ## 6. Numerical confirmation (summary)
 
-`results/operator/` and `tables/wc_table*.{csv,tex}` (regenerated with the line operator and the P2-trace geometry; the retired Shepard filter is no longer evaluated). The levels are n_span = 10…160, on matched and non-matching meshes and on the Table 3 plate:
+The numbers are in `results/operator/` and `tables/wc_*.{csv,tex}`. The pairs evaluated
+(loads / geometry) are CRM/CRM, RBF/RBF and MC-CRM$_\ell$/CRM (production). The levels
+are n_span = 10…160 on matched and non-matching meshes, plus the Table 3 plate.
 
-* **Rigid modes.** $e_W\le2\times10^{-16}$ for MC-CRM, MC-CRM+$\mu$, MC-CRM$_\ell$ and the Wendland-C2 RBF, with every geometry map (CRM, RBF, P2 trace). Plain CRM gives $1.6\times10^{-2}$, with $e_{M_y}=0.250$ exactly. Eq. (3) holds to $7\times10^{-16}$ relative.
-* **Twist on non-matching meshes** (order 80→160):
+* **Rigid modes.** $e_W\le2\times10^{-16}$ for MC-CRM$_\ell$/CRM and RBF/RBF. Plain CRM gives $1.6\times10^{-2}$, with $e_{M_y}=0.250$ exactly.
+* **Twist** (order between n_span 80 and 160):
 
-  | operator pair | order | note |
-  |---|---|---|
-  | MC-CRM | 1.31 | $\mu/(ch)=7\times10^{-3}$ |
-  | MC-CRM+$\mu$ | 2.03 | |
-  | MC-CRM$_\ell$ / CRM | 2.00 | |
-  | MC-CRM$_\ell$ / P2 trace | 2.00 | |
-  | RBF / RBF | 2.67 | |
-  | MC-CRM$_\ell$ / RBF | 0.16 | non-monotone through the RBF geometry |
+  | operator pair | matched | non-matching | note |
+  |---|---|---|---|
+  | CRM / CRM | 0.00 | 0.00 | defect stays 0.50: (A1) fails |
+  | RBF / RBF | 2.00 | 2.67 | $\mu/(ch)\approx10^{-2}$ on non-matching meshes; not a clean rate |
+  | MC-CRM$_\ell$ / CRM | 2.00 | 2.00 | $\mu=0$ by construction |
 
-* **The mixed-moment term (Theorem 2).** MC-CRM defect minus the predicted $D_\mu$ equals the MC-CRM+$\mu$ defect ($9.81$ against $9.85\times10^{-6}$ at n_span = 160).
 * **Bending.** Order ≈ 2 for every pair.
 * **Camber.** $e_W=O(1)$: model limit, excluded.
-* **Transpose map.** $e_W\le10^{-16}$ (an identity). The force-point geometry error of $T_F^{T}$ for twist on the Table 3 mesh:
+* **Transpose map.** $D\equiv0$ is an identity and is not evaluated further. Remark 4 gives its geometry error.
 
-  | operator | error |
-  |---|---|
-  | MC-CRM$_\ell$ | $1.7\times10^{-8}$ m |
-  | MC-CRM | $4.0\times10^{-7}$ m |
-  | RBF | $2.7\times10^{-7}$ m |
-  | CRM | $1.1\times10^{-3}$ m |
+## 7. The production line operator MC-CRM$_\ell$
 
-## 7. The line operator MC-CRM$_\ell$ and the P2-trace geometry
-
-* **Operator.** `force_transfer_mode: line_mccrm` (`coupling/utils/line_transfer.py`): $w_{ia}=\int_{\Gamma_a}N_i\rho_a\,ds$ on the quarter-chord segment of each panel, with the P2 basis and the loads on all P2 trace DOFs. Quadratic reproduction gives (H1), (H2) and $\mu_a=0$ (unswept), and $O(h^2)$ when swept, without any constraint or optimisation. The proof is in `tex/appendix_interface_work.tex`, section "Consequences for the operators".
-* **Consistency (MMS, `studies/mms/results/transfer_diagnostics/DIAGNOSIS.md`).** MC-CRM$_\ell$ converges at order 2.00 on aligned and cut meshes. MC-CRM / MC-CRM+$\mu$ diverge at the finest pair: their stencils keep a chordwise second moment $\approx0.036\,c^2$, a chord-distributed load rather than the line force. The Wendland-C2 RBF converges at 2.00 on aligned meshes and is non-monotone on cut meshes.
-* **Geometry.** `displacement_transfer_mode: trace` evaluates the P2 field exactly at the LE/TE stations (`TraceEvaluation`). It reproduces quadratics, has zero mixed moment by the LE/TE blend argument, and converges at order 3.00 at the stations (MMS). At the force points it is second order, limited by the aerodynamic station-to-node interpolation, and has the smallest force-point error of the three maps.
-* **Coupled smoke.** Cumulative relative defect:
-
-  | loads / geometry | defect |
-  |---|---|
-  | MC-CRM$_\ell$ / P2 trace | $3.7\times10^{-5}$ |
-  | RBF / RBF | $1.6\times10^{-4}$ |
-  | MC-CRM$_\ell$ / CRM | $2.2\times10^{-4}$ |
-  | RBF / CRM | $3.4\times10^{-4}$ |
-
-  The Table 3 `operators` set is still to be run.
-* **Manuscript.** The text is `tex/work_conservation_section.tex` and `tex/appendix_interface_work.tex`; the tables come from `analysis/work_conservation_analysis.py`.
+* **Operator.** `force_transfer_mode: line_mccrm` (`coupling/utils/line_transfer.py`) uses $w_{ia}=\int_{\Gamma_a}N_i\rho_a\,ds$ on the quarter-chord segment of each panel, with the P2 basis and the loads on all P2 trace DOFs. Quadratic reproduction gives (H1), (H2) and $\mu_a=0$ (unswept; $O(h^2)$ when swept) without any constraint or optimisation. The proof is in `tex/appendix_interface_work.tex`, section "Consequences for the operators".
+* **Geometry.** It is paired with the 1-D CRM LE/TE edge transfer. That map is exact for affine fields and has zero mixed moment by the LE/TE blend argument. On the Table 3 mesh its force-point error for twist is $1.3\times10^{-7}$ m, against $5.8\times10^{-7}$ m for the RBF geometry.
+* **Consistency** (MMS; `studies/mms/results/transfer_diagnostics/DIAGNOSIS.md`). MC-CRM$_\ell$ converges at order 2.00 on aligned and cut meshes. The Wendland-C2 RBF converges at 2.00 with a smaller constant on aligned meshes and is non-monotone on cut meshes. MC-CRM$_\ell$ is therefore not uniformly more accurate than RBF. Its advantages are exact conservation, a clean rate on every mesh family with no support-radius parameter, and setup cost (0.6 s against 188 s at n_span 160).
+* **Coupled** (Table 3 discretisation, 0.5 s, 499 intervals). The absolute cumulative defect is $5.9\times10^{-5}$ (CRM/CRM), $7.4\times10^{-5}$ (MC-CRM$_\ell$/CRM) and $7.5\times10^{-5}$ (RBF/RBF). The energy balance does not separate the pairs, but the moment residual does: the mean $e_M$ is $7.4\times10^{-2}$ for CRM against $10^{-15}$ for the others. This is one mesh and one window: a comparison, not convergence.
+* **Manuscript.** The text is in `tex/work_conservation_section.tex` and `tex/appendix_interface_work.tex`; the tables come from `analysis/work_conservation_analysis.py`.
 
 Reference: H. Wendland, *Scattered Data Approximation*, Cambridge Univ. Press, 2005.

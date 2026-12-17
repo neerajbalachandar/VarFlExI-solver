@@ -1,91 +1,84 @@
 # Work-conservation cleanup and publication gate
 
-This file is the local action list for the work-conservation study.  The
-coupled comparison is deliberately limited to these three pairs:
+This is the local action list for the work-conservation study.
 
-1. `CRM / CRM` - non-moment-conservative baseline.
-2. `RBF / RBF` - Wendland-C2 conservative baseline.
-3. `line_mccrm / CRM` - the current line-load MC-CRM_l implementation.
+**Decision (author):** the study keeps exactly three pairs (loads / geometry):
 
-The old MC-CRM, MC-CRM+mu, and additional geometry-map combinations remain
-useful **offline diagnostic controls**.  They are not required as coupled
-cases and must not be described as part of an 8- or 9-pair campaign.
+1. `CRM / CRM`: the non-moment-conservative baseline.
+2. `RBF / RBF`: the Wendland-C2 conservative baseline.
+3. `line_mccrm / CRM`: MC-CRM_l, the **production** pair.
+
+Everything else has been removed from `operator_verification.py`, the analysis, the tables, the
+docs and the results of this folder: MC-CRM, MC-CRM+mu, line P1, RBF-P2, the P2-trace geometry,
+the transpose-geometry columns, RBF/CRM and line/RBF. It is not a diagnostic control any more.
+The production pair stays `line_mccrm / CRM`; `line_mccrm / trace` is dropped.
+
+## Table names
+
+| old | new file (`tables/`) | label |
+|---|---|---|
+| Table 4 / `wc_table1_conservation` | `wc_operator_conservation` | `tab:wc_conservation` |
+| Table 4b / `wc_table2_refinement` | `wc_work_defect_refinement` | `tab:wc_refinement` |
+| Table 4c / `wc_table4_consistency` | `wc_force_transfer_consistency` | `tab:wc_consistency` |
+| Table 4d / `wc_table3_coupled` | `wc_coupled_energy_balance` (+ `coupled_operators.csv`) | `tab:wc_coupled` |
+
+In the paper pipeline (`studies/paper/tables/`) they are `table_wc_operator_conservation`,
+`table_wc_work_defect_refinement`, `table_wc_force_transfer_consistency` and
+`table_wc_coupled_energy_balance`.
 
 ## Immediate corrections
 
-- [ ] Fix the cumulative metric in `tables/wc_table3_coupled.tex` / paper
-  Table 4d.  Its caption defines an absolute quantity,
-  `abs(sum_k(W_f^k-W_s^k))/sum_k sum_a |F_a^k||Delta X_a^k|`, but the analysis
-  writes the signed value.  Choose one definition, implement it consistently
-  in `analysis/work_conservation_analysis.py`, the CSV, figure labels, and
-  captions.  For a conservation-error magnitude, publish the absolute value;
-  retain the signed cumulative defect only as a separately labelled diagnostic.
-- [ ] Restore or rerun the raw histories for the three `operators` cases.
-  The generated Table 4d reports 499 intervals, but
-  `studies/work_conservation/results/` is absent, so the values cannot now be
-  regenerated or audited.
-- [ ] Re-run `./run.sh --analyse-only` from those raw histories and copy the
-  resulting `wc_table3_coupled.tex` into the paper only after the metric fix.
-- [ ] Remove the redundant generated `tables/coupled_operators.tex`, and stop
-  `work_conservation_analysis.py` from regenerating it.  Keep
-  `coupled_operators.csv` as the machine-readable data behind Table 4d.
+- [x] Cumulative metric. The table publishes `abs_cum_relative_defect`
+  $=|\sum_k(W_f^k-W_s^k)|/\sum_k\sum_a|F_a^k||\Delta X_a^k|$, matching the caption.
+  `coupled_operators.csv` also keeps `signed_cum_relative_defect` (diagnostic) and
+  `cum_gross_work_J`.
+- [x] Raw histories. They are present locally (gitignored) in
+  `results/operators/{crm_crm,rbf_rbf,line_mccrm_crm}/results/coupling/`:
+  `interface_energy_history.csv` has 499 intervals and `coupling_history.csv` 500 steps.
+- [x] `./run.sh --analyse-only` reran from those histories after the metric fix.
+- [x] `tables/coupled_operators.tex` is deleted and no longer generated; `coupled_operators.csv` is kept.
 
 ## Documentation/configuration cleanup
 
-- [ ] Make `README.md`, `run.sh`, `cases.yaml` comments, `studies/TODO.md`,
-  `studies/COMMANDS.md`, `studies/STUDIES_OVERVIEW.md`, and
-  `studies/RESULTS_INDEX.md` agree on the actual campaign: three cases,
-  `n_span=80`, 50x150 plate, `dt=1e-3 s`, 0.5 s / 500 steps.
-- [ ] Remove stale statements such as "8 pairs", "9 pairs", "1.5 s", "not run
-  yet", and old port lists.  Do not remove the offline diagnostic operators
-  from `operator_verification.py` or Tables 1, 2, and 4.
-- [ ] Reconcile status wording: Table 4d currently exists as a populated,
-  provisional copy, whereas paper/status files call it "TO RUN".  After raw
-  results are available, mark it "reproduced"; until then, mark it
-  "provisional / raw histories missing".
+- [x] `README.md`, `run.sh`, the `cases.yaml` comments, `studies/TODO.md`, `studies/COMMANDS.md`,
+  `studies/STUDIES_OVERVIEW.md` and `studies/RESULTS_INDEX.md` now agree on the campaign:
+  three cases, `n_span=80`, a 50x150 plate, `dt=1e-3 s`, 0.5 s / 500 steps.
+- [x] Stale statements removed: 8/9 pairs, 1.5 s, "not run yet", old port lists.
+- [x] Status wording. The coupled table is **provisional**: reproduced from archived histories of
+  revision 708ee1cd (2026-12-08/09), from before the 2026-12-12 code changes. After the rerun
+  below, mark it "reproduced".
 
-## Technical questions requiring an author decision
+## Author decisions (settled)
 
-- [ ] Is the production pair to remain `line_mccrm / CRM`, or should it be
-  `line_mccrm / trace`?  The latter is documented as recommended elsewhere,
-  but has not had the Table-3 coupled campaign.  If it is the production
-  choice, add it as a fourth coupled case or replace the line/CRM case, run it,
-  and report that actual pair in Table 4d.
-- [ ] Decide the exact paper claim.  Current evidence supports: "MC-CRM_l
-  removes the legacy MC-CRM consistency plateau while conserving force and
-  moment to round-off."  It does **not** yet support: "MC-CRM_l is uniformly
-  more accurate than Wendland-C2 RBF."  The MMS table has lower raw response
-  errors for RBF in the reported test, although both are second order.
-- [ ] Decide whether the coupled record needs a refinement/time-window check
-  before a convergence claim is made.  One mesh and 0.5 s establishes a
-  coupled comparison, not coupled convergence.
+- [x] Production pair: `line_mccrm / CRM`.
+- [x] Paper claim. MC-CRM_l conserves force and moment to round-off and converges at second order
+  on aligned and cut meshes without a support radius. It is **not** uniformly more accurate than
+  Wendland-C2 RBF: RBF has the smaller MMS error constant and a comparable twist defect.
+- [x] Coupled record. One mesh and 0.5 s is a coupled comparison, not coupled convergence; the
+  section text says so.
 
-I JUST WANT OUR FINAL VERSION ALONG WITH RBF, CRM TO REMAIN STRICTLY, others all and any results on them is trash.
 ## Evidence still required before publication
 
-- [ ] Verify the three rerun cases have matching baseline/configuration,
-  identical interval counts, and archived `interface_energy_history.csv` plus
-  `coupling_history.csv`.
-- [ ] Confirm that Table 4d's reported force/moment residuals use the intended
-  physical force points and geometry map for each pair.
-- [ ] Check Table 4d after the sign fix: compare median and maximum
-  interval-work defect, absolute cumulative defect, mean `e_F`, mean `e_M`,
-  and CP-geometry RMS without declaring a winner from one metric alone.
-- [ ] Run an independent review of the derivation and ensure the manuscript
-  says the no-transpose result is conditional: exact for the stated rigid
-  modes and asymptotically second-order under its listed assumptions, not an
-  unrestricted identity for arbitrary `T_F` and `G`.
+- [x] The three cases have matching configuration: they differ only in the transfer modes and the
+  port. All use sphere_factor 2.5, nsteps_save 500, 0.5 s / 500 steps and 499 intervals, and the
+  histories are archived locally.
+- [x] Force/moment points. The coupled $e_F$, $e_M$ compare the aerodynamic force targets (c/4)
+  with the nodal loads at the nodes of each operator: CG1 force DOFs for CRM, P2 load points for
+  MC-CRM_l, interface nodes for RBF.
+- [x] Coupled table checked after the sign fix. The absolute cumulative defect is 5.9e-5 (CRM),
+  7.4e-5 (MC-CRM_l) and 7.5e-5 (RBF), with median $e_W^k$ 2.0-2.3e-3. No winner is declared from
+  the energy balance; the separating metric is the moment residual (mean $e_M$ 7.4e-2 for CRM,
+  1e-15 for the others).
+- [x] The manuscript says the no-transpose result is conditional: exact for rigid modes when
+  $T_F$ conserves force and moment, and second order under H1-H5
+  (`tex/work_conservation_section.tex`).
+- [ ] Rerun the three coupled cases at the current code revision (`./run.sh paper`, see
+  `README.md`), then run `./run.sh --analyse-only` and `cd ../paper && ./run.sh`.
+- [ ] Independent review of the derivation (`tex/appendix_interface_work.tex`).
 
-## Current facts to preserve
+## Facts to preserve
 
-- Legacy MC-CRM and MC-CRM+mu conserve resultant force/moment but plateau in
-  the force-transfer MMS at approximately `4e-4`; adding the mixed-moment
-  constraint does not cure this consistency failure.
-- MC-CRM_l has second-order MMS response convergence on aligned and cut meshes
-  and round-off resultant force/moment residuals in the offline checks.
-- The old Shepard filter is retired and must not re-enter comparisons.
-- The current Table 4d caption/number mismatch and missing raw result folder
-  mean its displayed coupled values are not yet publication evidence.
-
-
-CLEAN UP UNWANTED FILES IN THE WORK CONSERVATION FOLDER, THE MOST UPDATED ONES AND CONFIDENT ONES STAY. MAKE THE TABLE NAMES CLEAR INSTEAD OF 4A 4B 4C ETC ON WHAT THE TABLE IS. 
+- MC-CRM_l converges at second order in the MMS response on aligned and cut meshes, with
+  round-off force/moment residuals in the offline checks.
+- Plain CRM has $e_{M_y}=1/4$ and an O(1) twist work defect.
+- The Shepard filter is retired and must not re-enter comparisons.
