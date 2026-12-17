@@ -58,7 +58,7 @@ sets:
   # ------------------------------------------------- convergence (default)
   conv_dt:
     description: "combined space-time refinement at fixed lambda_vpm and p = 1: dt = 0.004/0.002/0.001/0.0005 s (r = 2), sigma = lambda U dt shrinks with dt; T = 1 s (t* = 66.7)"
-    analysis: {kind: convergence, parameter: dt, h_label: "$\\Delta t$ [s] (fixed $\\lambda$, $\\sigma\\propto\\Delta t$)", formal_order: 2,
+    analysis: {kind: convergence, parameter: dt, h_label: "$\\Delta t$ [s] (fixed $\\lambda$, $\\sigma\\propto\\Delta t$)", formal_order: 1,
                mean_window_tstar: [40.0, 66.67], fit_start_tstar: 20.0}
     cases:
       - name: dt_0.004

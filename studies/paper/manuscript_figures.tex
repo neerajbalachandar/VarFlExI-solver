@@ -1,5 +1,5 @@
 % Figure environments and caption drafts for the CMAME manuscript.
-% Files: studies/paper/figures/<stem>.pdf and figures/mms/<name>.pdf (written by paper_results.py); copy them to the
+% Files: studies/paper/figures/<stem>.pdf, figures/mms/<name>.pdf, figures/validation/<name>.pdf and figures/sweeps/<name>.pdf (written by paper_results.py); copy them to the
 % manuscript's figures/ folder. Numbers in the captions are from the result files of the run
 % recorded in studies/paper/tables/paper_results_report.md.
 
@@ -115,24 +115,61 @@
 \end{figure*}
 
 % --- Section 4.3 (validation, Heathcote et al. 2008) ----------------------------------------
+% Six single-axes files in figures/validation/ (80 x 62 mm each, written by validation_figures.py via
+% paper_results.py). Requires \usepackage{subcaption}. "inflexible" in the file names = the
+% "less flexible" plate of the text.
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{figures/fig6_heathcote_history.pdf}
-  \caption{Tip displacement over two heave periods at $k_G=1.82$ for the flexible (a) and inflexible (b)
-  plate: prescribed root motion, VarFlExI tip and the measurements of Heathcote et al.\ (2008). The
-  amplitude ratio is 1.864 (flexible) and 1.165 (inflexible) against 1.643 and 1.130 measured
-  (Table~\ref{tab:heathcote_results}).}
-  \label{fig:heathcote_history}
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/validation/val_history_flexible.pdf}
+    \caption{Flexible plate}
+    \label{fig:val_history_flexible}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/validation/val_history_inflexible.pdf}
+    \caption{Less flexible plate}
+    \label{fig:val_history_inflexible}
+  \end{subfigure}
+  \caption{Tip displacement over two heave periods at $k_G=1.82$, with $t/T=0$ at a maximum of the
+  root motion: prescribed root motion, tip computed by VarFlExI and tip measured by Heathcote et
+  al.\ (2008). Both plots use the same vertical scale. The amplitude ratio is 1.864 (flexible) and
+  1.165 (less flexible) against 1.643 and 1.130 measured (Table~\ref{tab:val_errors}).}
+  \label{fig:val_history}
 \end{figure*}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{figures/fig7_heathcote_sweep.pdf}
-  \caption{Tip-to-root amplitude ratio (a, b) and tip phase lag (c, d) against $k_G$ for the flexible
-  (left) and inflexible (right) plate, VarFlExI against Heathcote et al.\ (2008). For the flexible plate
-  the amplitude is over-predicted and the phase lag under-predicted above $k_G\approx1$ (13\,\% and
-  $10^\circ$ at $k_G=1.82$).}
-  \label{fig:heathcote_sweep}
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/validation/val_amplitude_flexible.pdf}
+    \caption{Amplitude ratio, flexible plate}
+    \label{fig:val_amplitude_flexible}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/validation/val_amplitude_inflexible.pdf}
+    \caption{Amplitude ratio, less flexible plate}
+    \label{fig:val_amplitude_inflexible}
+  \end{subfigure}\\[2mm]
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/validation/val_lag_flexible.pdf}
+    \caption{Tip phase lag, flexible plate}
+    \label{fig:val_lag_flexible}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/validation/val_lag_inflexible.pdf}
+    \caption{Tip phase lag, less flexible plate}
+    \label{fig:val_lag_inflexible}
+  \end{subfigure}
+  \caption{Tip-to-root amplitude ratio and tip phase lag against the reduced frequency $k_G$, VarFlExI
+  against Heathcote et al.\ (2008). The vertical ranges differ between the plates. For the flexible
+  plate the amplitude is over-predicted and the phase lag under-predicted above $k_G\approx1$ (by
+  13\,\% and $10^\circ$ at $k_G=1.82$).}
+  \label{fig:val_sweep}
 \end{figure*}
 
 % --- Section 4.4 (static divergence) --------------------------------------------------------
@@ -147,24 +184,107 @@
   \label{fig:divergence}
 \end{figure*}
 
-% --- Appendix A (discretisation convergence) ------------------------------------------------
+% --- Appendix A.1 (convergence of the coupled solution) -------------------------------------
+% Eleven single-axes figures from studies/parameter_sweeps (conv_* sets), drawn by sweep_figures.py.
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{figures/figA1_convergence.pdf}
-  \caption{Relative difference to the Richardson extrapolate of the mean lift and drag coefficients, mean
-  tip deflection and first structural frequency under refinement of (a) $\Delta t$, (b)
-  $N_\mathrm{span}$, (c) particles shed per step and (d) the plate mesh ($h/h_\mathrm{finest}=1$ is the
-  finest level). All differences are below 5\,\% on the coarsest level, and GCI$_\mathrm{fine}\le0.66$\,\%
-  (Table~\ref{tab:convergence_gci}).}
-  \label{fig:convergence}
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/sweeps/sweep_baseline_tip.pdf}
+    \caption{Tip deflection}
+    \label{fig:sweep_baseline_tip}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/sweeps/sweep_baseline_cl.pdf}
+    \caption{Lift coefficient}
+    \label{fig:sweep_baseline_cl}
+  \end{subfigure}
+  \caption{Impulsive start of the Table~3 wing ($\Delta t=1$\,ms, $N_\mathrm{span}=80$, 1 particle per step,
+  $50\times150$ elements). Grey: averaging window $t^*\in[40,66.7]$; the means are taken over the last six
+  fitted periods ($t^*\in[41.5,66.7]$). Dotted: static deflection $s^*_\infty=1.046\times10^{-3}$ of the damped
+  fit for $t^*\ge20$ ($f_1=15.90$\,Hz, logarithmic decrement 0.077).}
+  \label{fig:sweep_baseline}
 \end{figure*}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=\textwidth]{figures/figA2_sweep_solutions.pdf}
-  \caption{Solutions of the $N_\mathrm{span}$ refinement over the averaging window $t^*\in[40,66.7]$:
-  (a) tip deflection, (b) lift coefficient, (c) time-averaged sectional lift near the tip. $C_L$ decreases
-  monotonically with $N_\mathrm{span}$ (0.614, 0.609, 0.607 for $N_\mathrm{span}=40$, 80, 160), and the
+  \begin{subfigure}[t]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/sweeps/sweep_nspan_tip.pdf}
+    \caption{Tip deflection}
+    \label{fig:sweep_nspan_tip}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/sweeps/sweep_nspan_cl.pdf}
+    \caption{Lift coefficient}
+    \label{fig:sweep_nspan_cl}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/sweeps/sweep_nspan_sectional_cl.pdf}
+    \caption{Time-mean sectional lift}
+    \label{fig:sweep_nspan_sectional_cl}
+  \end{subfigure}
+  \caption{Spanwise refinement $N_\mathrm{span}=20$, 40, 80, 160 over the averaging window $t^*\in[40,66.7]$.
+  The mean lift coefficient decreases monotonically with $N_\mathrm{span}$ (0.623, 0.614, 0.609, 0.607), and the
   coarsest level over-predicts the tip-deflection amplitude.}
-  \label{fig:nspan_solutions}
+  \label{fig:sweep_nspan}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/sweeps/sweep_dt_tip.pdf}
+    \caption{Time step ($\sigma\propto\Delta t$ at fixed $\lambda$)}
+    \label{fig:sweep_dt_tip}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/sweeps/sweep_pps_tip.pdf}
+    \caption{Particles shed per step}
+    \label{fig:sweep_pps_tip}
+  \end{subfigure}
+  \caption{Start-up of the tip deflection under refinement of the time step and of the particles shed per step.
+  The impulsive start excites the first bending mode with an amplitude that depends on the discretisation (it
+  decreases with $\Delta t$ and is largest at 4 particles per step), while its decay is the same at every level
+  (logarithmic decrement 0.069--0.077). The mean tip deflection differs between the levels by at most 1.0\,\%
+  (time step) and 0.4\,\% (particles per step).}
+  \label{fig:sweep_transients}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/sweeps/sweep_error_dt.pdf}
+    \caption{Time step $\Delta t$}
+    \label{fig:sweep_error_dt}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/sweeps/sweep_error_nspan.pdf}
+    \caption{Spanwise panels $N_\mathrm{span}$}
+    \label{fig:sweep_error_nspan}
+  \end{subfigure}\\[2mm]
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/sweeps/sweep_error_pps.pdf}
+    \caption{Particles shed per step}
+    \label{fig:sweep_error_pps}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/sweeps/sweep_error_mesh.pdf}
+    \caption{Plate mesh}
+    \label{fig:sweep_error_mesh}
+  \end{subfigure}
+  \caption{Relative difference $|f_h-f_\mathrm{ext}|/|f_\mathrm{ext}|$ of the time-mean lift and drag
+  coefficients, mean tip deflection and first frequency to the Richardson extrapolate of the three finest levels;
+  the coarsest level is on the right. Open symbols: oscillatory convergence, extrapolated with the formal order
+  (1 for $\Delta t$, 2 for the particles per step and the plate mesh). Dashed: formal slope. The $13\times38$
+  plate mesh lies outside the GCI triplet. Observed orders and GCI in Table~\ref{tab:sweep_convergence}.}
+  \label{fig:sweep_errors}
 \end{figure*}

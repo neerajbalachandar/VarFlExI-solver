@@ -71,3 +71,5 @@ torch_extensions/
 
 # PNG check copies of the MMS paper figures
 studies/paper/figures/mms/.cache/
+studies/paper/figures/validation/.cache/
+studies/paper/figures/sweeps/.cache/

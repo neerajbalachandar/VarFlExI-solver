@@ -44,7 +44,8 @@ be updated; **TO RUN** = simulations not run yet (command in `studies/COMMANDS.m
 | (new) Table 6b cost exponents | `tables/table6b_tc_exponents.tex` | TO RUN | `time_complexity/tables/tc_fits.csv` (scaling sets, never smoke) |
 | Table 8 (now: Appendix A refinement levels) | `tables/table8_sweeps.tex` | CHANGES | `parameter_sweeps/cases.yaml` (conv_* + physical_stiffness) |
 | (new) Table A1 convergence: observed order + GCI | `tables/tableA1_convergence_gci.tex` | TO RUN | `parameter_sweeps/results/conv_*` |
-| (new) Fig. A1 convergence | `figures/figA1_convergence.pdf` | TO RUN | `parameter_sweeps/results/conv_*` |
+| (new) Figs. A.1 convergence (11 single-axes files, `sweep_figures.py`) | `figures/sweeps/sweep_*.pdf` | DONE | `parameter_sweeps/results/conv_*` |
+| (new) Tables A.1 / A.1b (p or formal + GCI; baseline vs extrapolate) | `tables/tabA1_convergence.tex`, `tables/tabA1b_baseline_error.tex` | DONE | `parameter_sweeps/results/conv_*` |
 | (new) Table A2 stiffness study | `tables/tableA2_physical_stiffness.tex` | TO RUN | `parameter_sweeps/results/physical_stiffness/` |
 | (new) Fig. flutter (U-sweep + p-k) | `figures/fig_flutter.pdf` | TO RUN | `flutter/results/u_sweep/`, `linear_pk/` |
 | (new) Table flutter | `tables/table_flutter.tex` | TO RUN | `flutter/results/u_sweep/` |

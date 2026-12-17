@@ -1,0 +1,17 @@
+\begin{table*}[t]
+\centering
+\caption{Observed order $p$ and GCI$_\mathrm{fine}$ ($F_s=1.25$, three finest levels, ratio $r=2$; Celik et al.\ 2008) of the time-averaged lift and drag coefficients, mean tip deflection and first structural frequency for each refined quantity, the others at Table~3. ``formal'': the convergence is oscillatory and the formal order (1 for $\Delta t$ and $N_\mathrm{span}$, 2 for the particles per step and the plate mesh) is used for the extrapolate and the GCI. ${}^\dagger$: the differences grow under refinement (divergent ratio) at the level of round-off of the time mean. Means over $t^*\in[40,66.7]$.}
+\label{tab:sweep_convergence}
+\begin{tabular}{lcccccccc}
+\toprule
+Refined quantity & \multicolumn{2}{c}{$\overline{C}_L$} & \multicolumn{2}{c}{$\overline{C}_D$} & \multicolumn{2}{c}{$\overline{s}_\mathrm{tip}$} & \multicolumn{2}{c}{$f_1$} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+ & $p$ & GCI$_\mathrm{fine}$ [\%] & $p$ & GCI$_\mathrm{fine}$ [\%] & $p$ & GCI$_\mathrm{fine}$ [\%] & $p$ & GCI$_\mathrm{fine}$ [\%] \\
+\midrule
+$\Delta t$ & formal & 0.475 & 1.44 & 0.264 & formal & 0.307 & 1.33 & 0.0682 \\
+$N_\mathrm{span}$ & 0.94 & 0.561 & 0.90 & 0.272 & 0.96 & 0.658 & 2.16 & $3.4\times10^{-3}$ \\
+particles per step & formal & 0.0826 & formal & 0.0917 & formal & 0.154 & 2.92 & $1.1\times10^{-3}$ \\
+plate mesh & formal & $8.4\times10^{-5}$ & 0.92${}^\dagger$ & $3.4\times10^{-4}$ & 3.82 & $2.8\times10^{-5}$ & 2.34 & $1.0\times10^{-4}$ \\
+\bottomrule
+\end{tabular}
+\end{table*}

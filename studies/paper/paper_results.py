@@ -20,9 +20,13 @@
 # figures and tables. It reads the results of the study folders and writes
 #
 # * `studies/paper/figures/` (drawn by `paper_figures.py`): `fig1_interface`, `fig2_time_step`,
-#   `fig3_work_conservation`, `fig6_heathcote_history`,
-#   `fig7_heathcote_sweep`, `fig8_divergence`, `figA1_convergence`, `figA2_sweep_solutions`,
-#   and the seven single-axes MMS figures in `figures/mms/` (drawn by `mms_figures.py`):
+#   `fig3_work_conservation`, `fig8_divergence`,
+#   the eleven single-axes Appendix A.1 figures in `figures/sweeps/` (drawn by `sweep_figures.py`):
+#   `sweep_baseline_{tip,cl}` (fig:sweep_baseline), `sweep_nspan_{tip,cl,sectional_cl}` (fig:sweep_nspan),
+#   `sweep_{dt,pps}_tip` (fig:sweep_transients), `sweep_error_{dt,nspan,pps,mesh}` (fig:sweep_errors),
+#   the six single-axes validation figures in `figures/validation/` (drawn by `validation_figures.py`):
+#   `val_history_{flexible,inflexible}` (fig:val_history) and `val_{amplitude,lag}_{flexible,inflexible}`
+#   (fig:val_sweep), and the seven single-axes MMS figures in `figures/mms/` (drawn by `mms_figures.py`):
 #   `mms_plate_space`, `mms_plate_time`, `mms_transfer`, `mms_particles` (fig:mms_components) and
 #   `mms_coupled_interface`, `mms_coupled_plate`, `mms_negative_control` (fig:mms_coupled),
 #   `fig_time_complexity` (only when the time-complexity set exists); the legacy
@@ -32,7 +36,8 @@
 #   `table_wc_work_defect_refinement`, `table_wc_force_transfer_consistency`,
 #   `table_wc_coupled_energy_balance`, `table5_heathcote`, `table5b_heathcote_results`,
 #   `table5c_heathcote_numerics`, `table6_time_complexity`, `table6b_tc_exponents`, `table7_mms_orders`,
-#   `table8_sweeps`, `tableA1_convergence_gci`, `tableA2_physical_stiffness`, `table8b_sweep_qois` (legacy),
+#   `table8_sweeps`, `tableA1_convergence_gci`, `tabA1_convergence`, `tabA1b_baseline_error`,
+#   `tableA2_physical_stiffness`, `table8b_sweep_qois` (legacy),
 #   `table9_reconstruction`, `table11_mms_parameters`, `table_flutter`, `table_finite_rotation_gate`
 #   (`.tex`, plus `.csv` for the measured ones);
 # * `studies/paper/tables/paper_results_report.md` : which item was written or skipped, and why.
@@ -360,20 +365,29 @@ done("Table 5 (Heathcote parameters)", p, "" if p else "heathcote cases.yaml mis
 hc_results = ha.collect(HC / "results", HC_SETS) if (HC / "results").is_dir() else []
 hc_exp = ha.load_experiment()
 hc_gci = ha.resolution_gci(hc_results)
-for _old in ("fig3_heathcote_tip_history", "fig4_heathcote_amplitude_ratio", "fig4b_heathcote_phase_lag"):
-    _forget(_old, FIG)                     # superseded by fig6_heathcote_history / fig7_heathcote_sweep
-p = PF.fig6_heathcote_history(ha, hc_results, hc_exp, save)
-if p:
-    done("Fig. 6 (Heathcote tip history, kG 1.82)", p)
+import validation_figures as VF  # noqa: E402
+
+for _old in ("fig3_heathcote_tip_history", "fig4_heathcote_amplitude_ratio", "fig4b_heathcote_phase_lag",
+             "fig6_heathcote_history", "fig7_heathcote_sweep"):
+    _forget(_old, FIG)                     # multi-panel figures, replaced by the six files in figures/validation/
+VAL_FIG = FIG / "validation"
+_VAL_ITEMS = {
+    "val_history_flexible": "Fig. validation tip history, flexible, kG 1.82 (fig:val_history)",
+    "val_history_inflexible": "Fig. validation tip history, less flexible, kG 1.82 (fig:val_history)",
+    "val_amplitude_flexible": "Fig. validation a_tip/a_root vs kG, flexible (fig:val_sweep)",
+    "val_amplitude_inflexible": "Fig. validation a_tip/a_root vs kG, less flexible (fig:val_sweep)",
+    "val_lag_flexible": "Fig. validation tip phase lag vs kG, flexible (fig:val_sweep)",
+    "val_lag_inflexible": "Fig. validation tip phase lag vs kG, less flexible (fig:val_sweep)",
+}
+if SMOKE:
+    for _name, _item in _VAL_ITEMS.items():
+        skip(_item, _name, VAL_FIG, "smoke mode: the validation figures use the paper sets only")
 else:
-    skip("Fig. 6 (Heathcote tip history, kG 1.82)", "fig6_heathcote_history", FIG,
-         "no completed fig3_kg182 case")
-p = PF.fig7_heathcote_sweep(ha, hc_results, hc_exp, save) if sum(1 for r in hc_results if "R" in r.info) >= 3 else None
-if p:
-    done("Fig. 7 (Heathcote a_tip/a_root and phase lag vs kG)", p)
-else:
-    skip("Fig. 7 (Heathcote a_tip/a_root and phase lag vs kG)", "fig7_heathcote_sweep", FIG,
-         "fewer than 3 fitted cases (run fig4_kg_sweep)")
+    for _name, (_p, _note) in VF.make_all(VAL_FIG, hc_results, hc_exp, verbose=False).items():
+        if _p:
+            done(_VAL_ITEMS[_name], _p, "PNG check copy in figures/validation/.cache/")
+        else:
+            skip(_VAL_ITEMS[_name], _name, VAL_FIG, _note)
 # The ramp-independence, wake-sphere and stability sets were dropped from the validation (only the
 # resolution check is kept, heathcote_validation/README.md).
 
@@ -886,7 +900,10 @@ done("Table 11 (MMS parameters)", p, "" if p else "mms_config.yaml has no target
 # paper_nspan; paper_pps) are replaced by the refinement sets conv_dt (dt, fixed lambda), conv_nspan,
 # conv_pps and conv_solid_mesh (r = 2; one quantity refined per set, the others at Table 3), each with
 # observed order, Richardson extrapolate and GCI_fine (F_s = 1.25). Table 8 lists the levels, Table A1 the
-# GCI, Fig. A1 the error vs h. Table A2 (E study) is skipped unless a physical_stiffness set exists.
+# GCI; the eleven single-axes figures and the tables tabA1_convergence (p or "formal", GCI_fine per refined
+# quantity) and tabA1b_baseline_error (Table 3 level vs extrapolate) are written by sweep_figures.py.
+# Formal orders (cases.yaml): 1 for dt (staggered exchange, first order in time) and N_span, 2 for the
+# particles per step and the plate mesh. Table A2 (E study) is skipped unless a physical_stiffness set exists.
 # The legacy Figs. 6-9 and Table 8b are drawn only if the paper_* sets exist.
 #
 # Time and deflection in convective units, t* = t U/c_ref and s* = s_tip/c_ref.
@@ -1071,26 +1088,47 @@ import matplotlib.ticker  # noqa: E402
 
 p = table8_sweeps()
 done("Table 8 (Appendix A refinement levels)", p, "" if p else "parameter_sweeps cases.yaml has no conv_* sets")
+import sweep_figures as SF  # noqa: E402
+
+for _old in ("figA1_convergence", "figA2_sweep_solutions"):
+    _forget(_old, FIG)                     # multi-panel figures, replaced by the eleven files in figures/sweeps/
+SWEEP_FIG = FIG / "sweeps"
+_SWEEP_ITEMS = {
+    "sweep_baseline_tip": "Fig. A.1 baseline tip deflection history (fig:sweep_baseline)",
+    "sweep_baseline_cl": "Fig. A.1 baseline lift history (fig:sweep_baseline)",
+    "sweep_nspan_tip": "Fig. A.1 N_span tip deflection, averaging window (fig:sweep_nspan)",
+    "sweep_nspan_cl": "Fig. A.1 N_span lift, averaging window (fig:sweep_nspan)",
+    "sweep_nspan_sectional_cl": "Fig. A.1 N_span time-mean sectional lift near the tip (fig:sweep_nspan)",
+    "sweep_dt_tip": "Fig. A.1 dt tip deflection start-up (fig:sweep_transients)",
+    "sweep_pps_tip": "Fig. A.1 particles-per-step tip deflection start-up (fig:sweep_transients)",
+    "sweep_error_dt": "Fig. A.1 relative error vs dt (fig:sweep_errors)",
+    "sweep_error_nspan": "Fig. A.1 relative error vs panel width (fig:sweep_errors)",
+    "sweep_error_pps": "Fig. A.1 relative error vs release spacing (fig:sweep_errors)",
+    "sweep_error_mesh": "Fig. A.1 relative error vs plate element size (fig:sweep_errors)",
+}
+_SWEEP_TABLES = {"tabA1_convergence": "Table A.1 (p or formal, GCI_fine per refined quantity)",
+                 "tabA1b_baseline_error": "Table A.1b (Table 3 level vs Richardson extrapolate)"}
 pA1, A_DATA = tableA1_gci()
 if pA1 is None:
     skip("Table A1 (convergence, observed order, GCI)", "tableA1_convergence_gci", TAB,
          "conv_* sets not run (parameter_sweeps ./run.sh paper)")
-    skip("Fig. A1 (convergence)", "figA1_convergence", FIG, "conv_* sets not run")
-    skip("Fig. A2 (N_span solutions: tip deflection, C_L, spanwise C_l per level)", "figA2_sweep_solutions", FIG,
-         "conv_* sets not run")
 else:
     done("Table A1 (convergence, observed order, GCI)", pA1)
-    p = PF.figA1_convergence(A_DATA, save)
-    if p:
-        done("Fig. A1 (convergence)", p)
-    else:
-        skip("Fig. A1 (convergence)", "figA1_convergence", FIG, "fewer than 2 completed levels")
-    p = PF.figA2_nspan_solutions(*A_DATA["conv_nspan"][:2], save) if "conv_nspan" in A_DATA else None
-    if p:
-        done("Fig. A2 (N_span solutions: tip deflection, C_L, spanwise C_l per level)", p)
-    else:
-        skip("Fig. A2 (N_span solutions: tip deflection, C_L, spanwise C_l per level)", "figA2_sweep_solutions", FIG,
-             "conv_nspan has fewer than 2 completed levels with station loads")
+if SMOKE or not A_DATA:
+    _why = "smoke mode: the Appendix A.1 figures use the conv_* sets only" if SMOKE else "conv_* sets not run"
+    for _name, _item in (_SWEEP_ITEMS | _SWEEP_TABLES).items():
+        skip(_item, _name, SWEEP_FIG if _name in _SWEEP_ITEMS else TAB, _why)
+else:
+    for _name, (_p, _note) in SF.make_all(A_DATA, SWEEP_FIG, verbose=False).items():
+        if _p:
+            done(_SWEEP_ITEMS[_name], _p, "PNG check copy in figures/sweeps/.cache/" + (f"; {_note}" if _note else ""))
+        else:
+            skip(_SWEEP_ITEMS[_name], _name, SWEEP_FIG, _note)
+    for _name, _p in SF.make_tables(A_DATA, TAB).items():
+        if _p:
+            done(_SWEEP_TABLES[_name], _p)
+        else:
+            skip(_SWEEP_TABLES[_name], _name, TAB, "no set with three levels")
 p = tableA2_stiffness()
 if p is None:
     skip("Table A2 (stiffness parameter study)", "tableA2_physical_stiffness", TAB, "set physical_stiffness not run")
@@ -1256,15 +1294,21 @@ copy_table("Table finite-rotation gate", STUDIES / "finite_rotations" / "tables"
 
 # %%
 RENAMED = [  # figure files replaced in the figure revision (old files are deleted by this script)
-    ("fig3_heathcote_tip_history", "fig6_heathcote_history"),
-    ("fig4_heathcote_amplitude_ratio + fig4b_heathcote_phase_lag", "fig7_heathcote_sweep"),
+    ("fig3_heathcote_tip_history, fig4_heathcote_amplitude_ratio, fig4b_heathcote_phase_lag, "
+     "fig6_heathcote_history (1x2), fig7_heathcote_sweep (2x2)",
+     "deleted; replaced by six single-axes files in figures/validation/: val_history_flexible, "
+     "val_history_inflexible (fig:val_history, 1x2 subfigures) and val_amplitude_flexible, "
+     "val_amplitude_inflexible, val_lag_flexible, val_lag_inflexible (fig:val_sweep, 2x2 subfigures)"),
     ("fig5_mms, fig5b_mms_finite, fig4_mms_components (1x4), fig5_mms_coupled (1x3)",
      "deleted; replaced by seven single-axes files in figures/mms/: mms_plate_space, mms_plate_time, "
      "mms_transfer, mms_particles (fig:mms_components, 2x2 subfigures) and mms_coupled_interface, "
      "mms_coupled_plate, mms_negative_control (fig:mms_coupled, 1x3 subfigures)"),
     ("fig_flutter", "fig8_divergence"),
-    ("figA1_convergence (old layout)", "figA1_convergence"),
-    ("figA2_sweep_solutions (4x4 with insets)", "figA2_sweep_solutions (N_span row only)"),
+    ("figA1_convergence (1x4), figA2_sweep_solutions (1x3)",
+     "deleted; replaced by eleven single-axes files in figures/sweeps/: sweep_baseline_tip, sweep_baseline_cl "
+     "(fig:sweep_baseline, 1x2), sweep_nspan_tip, sweep_nspan_cl, sweep_nspan_sectional_cl (fig:sweep_nspan, 1x3), "
+     "sweep_dt_tip, sweep_pps_tip (fig:sweep_transients, 1x2) and sweep_error_dt, sweep_error_nspan, "
+     "sweep_error_pps, sweep_error_mesh (fig:sweep_errors, 2x2); new tables tabA1_convergence, tabA1b_baseline_error"),
     ("(new)", "fig1_interface, fig2_time_step, fig3_work_conservation"),
 ]
 rep = pd.DataFrame(REPORT)

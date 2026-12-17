@@ -34,8 +34,7 @@ Labels used below:
 | 6 | `fig6_heathcote_history` | tip history at k_G 1.82 (replaces fig3_heathcote_tip_history) |
 | 7 | `fig7_heathcote_sweep` | R and phase lag vs k_G (replaces fig4 + fig4b) |
 | 8 | `fig8_divergence` | V–f, static twist, twist histories (replaces fig_flutter) |
-| A1 | `figA1_convergence` | errors vs refinement, 4 sets |
-| A2 | `figA2_sweep_solutions` | N_span solutions |
+| A.1 | `figures/sweeps/sweep_*` (11 files) | baseline histories (1x2), N_span solutions (1x3), dt / particles start-up (1x2), errors vs refinement (2x2) |
 
 
 | # | study | what was run | headline result | paper items | decision |
@@ -179,7 +178,9 @@ Status: **provisional**. These runs were made at revision 708ee1cd (2026-12-08/0
 - The no-transpose result is conditional: exact for rigid modes when T_F conserves force and moment, and second order under H1–H5.
 - In the text after the conservation table, change CRM e_M 1.17e-1 → 8.8e-2 and RBF e_M 3.15e-14 → 4.8e-15. Replace "Table ??" with `\ref{tab:work_conservation}`.
 
-### 2.5 Convergence of the coupled solution: Table 8, Table A1, Figs. A1 and A2 (APPENDIX)
+### 2.5 Convergence of the coupled solution: Table 8, Tables A1/A1b, the eleven `figures/sweeps/` files (APPENDIX)
+
+Since 2026-12-17 the formal order of the time step is 1 (`conv_dt`, staggered exchange, first order in time; it was 2). It enters only where the convergence is oscillatory (C_L, tip deflection), where it triples their GCI. Figs. A1/A2 were replaced by eleven single-axes files drawn by `sweep_figures.py` (fig:sweep_baseline, fig:sweep_nspan, fig:sweep_transients, fig:sweep_errors); new tables `tabA1_convergence` and `tabA1b_baseline_error`. The numbers below are those of the current tables.
 
 The Table 3 wing was started impulsively and run for 1 s, refining one quantity at a time with r = 2. Shared values on the baseline level:
 
@@ -194,32 +195,30 @@ GCI_fine (%) on the three finest levels:
 
 | refined quantity | C_L | C_D | tip defl. | f₁ | observed behaviour |
 |---|---|---|---|---|---|
-| dt (4 → 0.5 ms) | 0.16 | 0.26 | 0.10 | 0.07 | C_L and tip oscillatory (formal p = 2 used); C_D p 1.4; f₁ p 1.3 |
+| dt (4 → 0.5 ms) | 0.48 | 0.26 | 0.31 | 0.07 | C_L and tip oscillatory (formal p = 1 used); C_D p 1.4; f₁ p 1.3 |
 | N_span (20 → 160) | **0.56** | 0.27 | **0.66** | 0.003 | monotone, p 0.90–0.96 (formal 1): in the asymptotic range |
 | particles per step (1, 2, 4) | 0.08 | 0.09 | 0.15 | 0.001 | oscillatory, changes at the 0.1 % level |
 | plate mesh (13×38 → 100×300) | 8e-5 | 3e-4 | 3e-5 | 1e-4 | negligible |
 
-Error of the **baseline level itself** (Table 3 values, against the Richardson extrapolate; read off Fig. A1 at h/h_finest = 2, or at p = 1):
+Error of the **baseline level itself** (Table 3 values, against the Richardson extrapolate; `tabA1b_baseline_error`, signed there):
 
 | refined quantity | C_L | C_D | tip defl. |
 |---|---|---|---|
 | N_span (80 vs extrapolated) | 0.87 % | 0.41 % | 1.03 % |
-| dt (1 ms vs extrapolated) | 0.51 % | 0.57 % | 0.33 % |
-| particles per step (p = 1) | 0.07 % | 0.07 % | 0.35 % |
+| dt (1 ms vs extrapolated) | 0.76 % | 0.57 % | 0.49 % |
+| particles per step (p = 1) | 0.07 % | 0.08 % | 0.35 % |
 | plate mesh (50×150) | < 0.001 % | < 0.001 % | < 0.001 % |
 
 **For the text:**
 - GCI_fine is the uncertainty of the *finest* level (N_span 160, dt 0.5 ms). The production runs use the baseline (N_span 80, dt 1 ms), whose error is about 1 % in C_L and tip deflection, mainly from N_span. Quote both: "the finest levels are converged to below 0.7 %; the Table 3 discretisation carries about 1 %".
-- N_span dominates the uncertainty, and it converges at its formal first order (clean slope-1 lines in Fig. A1).
-- Particles per step and plate mesh are converged at the baseline; their curves in Fig. A1 are non-monotone only because the changes are at the 0.1 % (particles) and 1e-6 (mesh) level.
-- The "oscillatory" and "divergent" labels (the plate-mesh C_D) occur only where the changes are at or below 0.3 %. State that the formal order is used there (Table A1 does this).
+- N_span dominates the uncertainty, and it converges at its formal first order (clean slope-1 lines in `sweep_error_nspan`).
+- Particles per step and plate mesh are converged at the baseline; their error curves are non-monotone only because the changes are at the 0.1 % (particles) and 1e-6 (mesh) level.
+- The "oscillatory" and "divergent" labels (the plate-mesh C_D) occur only where the changes are at or below 0.3 %. State that the formal order is used there (`tabA1_convergence` writes "formal").
 
-**Fig. A2 (`figures/figA2_sweep_solutions.pdf`): the N_span solutions.** Since the figure revision it has only the N_span row (the parameter that dominates the uncertainty), in 3 panels without insets: (a) tip deflection and (b) C_L over the averaging window t* 40–66.7, (c) time-mean sectional C_l for y/b ≥ 0.7. The dt, particles-per-step and plate-mesh solutions overlap at print size, so their observations below are text only.
-
-Fig. A1 gives the numbers and Fig. A2 shows what converges. Show both: A2 first ("the solutions"), then A1 ("their errors").
+**The solution figures.** `sweep_nspan_{tip,cl,sectional_cl}` show the N_span solutions over the averaging window (the parameter that dominates the uncertainty); `sweep_dt_tip` and `sweep_pps_tip` show only the start-up transients; `sweep_baseline_{tip,cl}` show the full Table 3 histories with the averaging window and the fitted static deflection. The plate-mesh solutions overlap at print size and have no history figure. Show the solutions first, then the errors (`sweep_error_*`).
 
 What the solutions show (worth one sentence each in the text):
-- **dt:** only Δt = 4 ms stands apart, with C_L about 1.2 % high, larger drag peaks near the tips, and a tip oscillation that decays more slowly. At 4 ms the 16 Hz plate mode gets only 16 steps per period. The other three levels lie on top of each other.
+- **dt:** only Δt = 4 ms stands apart in the means (C_L about 1.2 % high, larger drag peaks near the tips). The start-up oscillation amplitude is not converged in Δt (peak-to-peak in the window 0.93, 0.70, 0.40, 0.24 ×1e-3 c for 4 → 0.5 ms; it follows the depth of the C_L dip after the impulsive start, 0.51 → 0.09), but its decay is (log decrement 0.073–0.077). At 4 ms the 16 Hz plate mode gets only 16 steps per period. The other three levels lie on top of each other.
 - **N_span:** N_span = 20 is visibly off (C_L 0.623 vs 0.610, larger tip deflection, C_l too high near the tips). 40, 80 and 160 differ by under 1 %, and the converging differences are visible only in the zoom.
 - **Particles per step:** the means agree within 0.3 %. However, p = 4 has a larger start-up transient (tip deflection up to 1.7e-3 c vs 1.35e-3 c) that has not fully decayed in the window, and its C_L wiggles at t* < 15. Note this if you quote p = 4.
 - **Plate mesh:** all four levels coincide.

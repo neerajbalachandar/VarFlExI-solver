@@ -50,9 +50,10 @@ and a gust Strouhal sweep (the baseline gust amplitude is zero, so the gust freq
 changes nothing). Both become meaningful only after the authors enable a viscous scheme or
 a gust in the baseline.
 
-Formal orders used for the reference slope (`analysis.formal_order`; to be confirmed by
-the authors): 2 for dt (generalized-alpha + second-order load extrapolation, RK3 rVPM;
-a loosely coupled staggered scheme may reduce this to 1), 2 for p and the combined path
+Formal orders used for the reference slope and, where the convergence is oscillatory, for the
+Richardson extrapolate and the GCI (`analysis.formal_order`): 1 for dt (the coupled scheme is a
+staggered exchange, first order in time; see the coupled MMS of the paper, Section 6; generalized-alpha
+and RK3 rVPM alone are higher order), 2 for p and the combined path
 (Gaussian core smoothing error O(sigma^2) at fixed overlap), 1 for N_span (uniform VLM
 with the tip singularity), 2 for the P2 Reissner-Mindlin plate (pointwise deflection /
 frequency).
